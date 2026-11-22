@@ -121,6 +121,7 @@ local ACTION_ARMS = {
 	UG_VictoryChest = "None",
 	UG_VictoryBow = "None",
 	UG_VictoryTrophy = "None",
+	UG_VictoryBelt = "None",
 	Gym_Rest = "None",
 	Slip_L = "None",
 	Slip_R = "None",

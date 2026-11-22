@@ -174,7 +174,7 @@ end
 ------------------------------------------------------------------------------------------
 local function ignoreList(brain)
 	local ignore = { brain.model }
-	if brain.owner.Character then
+	if brain.owner and brain.owner.Character then
 		table.insert(ignore, brain.owner.Character)
 	end
 	return ignore
@@ -766,7 +766,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			-- the last hit landed: mastery (the brain's unlocks), and a FINISHER moment
 			if index == #hits and #victims > 0 and not brain.possessedBy then
-				local profile = services.PlayerDataService:Get(brain.owner)
+				local profile = brain.owner and services.PlayerDataService:Get(brain.owner)
 				if profile and profile.ComboMastery and not brain.model:GetAttribute("DevBuild") then
 					local count = (profile.ComboMastery[def.Action] or 0) + 1
 					profile.ComboMastery[def.Action] = count
@@ -1845,7 +1845,7 @@ end
 ------------------------------------------------------------------------------------------
 -- Registration (called by NightmareSpawnService)
 ------------------------------------------------------------------------------------------
-function NightmareAIService:Register(model: Model, owner: Player, stats, info)
+function NightmareAIService:Register(model: Model, owner: Player?, stats, info)
 	local root = model.PrimaryPart
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 
@@ -1902,9 +1902,18 @@ function NightmareAIService:Register(model: Model, owner: Player, stats, info)
 		nextIdleAction = now + math.random(NM.IdleActionInterval[1], NM.IdleActionInterval[2]),
 	}
 	brains[model] = brain
-	brainByPlayer[owner] = brain
 	model:SetAttribute("Command", "Defend")
-	self:ApplyStyle(owner)
+	if owner then
+		brainByPlayer[owner] = brain
+		self:ApplyStyle(owner)
+	else
+		-- (no Handler: a CHAMPION'S CHALLENGE fighter, driven by UGChallengeService)
+		brain.personality = COMBAT.Personalities[COMBAT.AutoPersonality(model)]
+		brain.mode = COMBAT.Modes.Balanced
+		brain.scripted = true
+		brain.ringWork = true
+	end
+	return brain
 end
 
 -- Reads the owner's chosen fighting style (profile.NightmareStyle) onto their brain;

@@ -44,6 +44,7 @@ local TKO = Config.Underground.TKO
 local SLIP_ACTIONS = { Left = "Slip_L", Right = "Slip_R", Back = "PullBack", In = "RollUnder" }
 
 local fighters: { [Model]: any } = {} -- [body] = its fight state
+local bots: { [Model]: boolean } = {} -- CHAMPION'S CHALLENGE bodies: UGChallengeService plays them
 
 local function newState(player: Player)
 	return {
@@ -110,7 +111,7 @@ end
 
 -- Counts something for the scorecard (UndergroundService:Stat: only in a live round).
 local function stat(self, player: Player?, key: string, amount: number?)
-	if player then
+	if player and player:IsA("Player") then
 		self.Services.UndergroundService:Stat(player, key, amount or 1)
 	end
 end
@@ -169,6 +170,10 @@ function UndergroundFightService:OnKnockdown(attacker: Model, target: Model, rul
 	self.Services.UndergroundService:Knockdown(state.Player, attackerState and attackerState.Player, {
 		Count = state.Downs, Duration = rule.Duration, TKO = rule.TKO, Move = rule.Move, Why = rule.Why,
 	})
+	-- (the Champion's Challenge keeps its own count: it isn't a DuelService match)
+	if self.KnockdownHook then
+		task.spawn(self.KnockdownHook, attacker, target, rule, state.Downs)
+	end
 end
 
 -- The blow that finished it (CombatService, just before the health goes): what kind of
@@ -180,6 +185,43 @@ function UndergroundFightService:NoteFinish(attacker: Model?, target: Model, par
 		local move = params.Move
 		self.Services.UndergroundService:Finish(attackerState.Player, move and move.Display or "POWER SHOT")
 	end
+end
+
+-- A CHAMPION'S CHALLENGE body (UGChallengeService): a fighter with no player, its moves
+-- made by passing the body where a player would go (Action / Guard / Dodge / Throw).
+function UndergroundFightService:RegisterBot(model: Model)
+	bots[model] = true
+	self:Register(model, nil :: any)
+end
+
+function UndergroundFightService:UnregisterBot(model: Model)
+	bots[model] = nil
+	fighters[model] = nil
+end
+
+-- A champion's string: the next press (os.clock based, like a player's).
+function UndergroundFightService:BotPress(model: Model, kind: string): boolean
+	local brain, state = self:Fighter(model :: any)
+	if not brain or not self:CanAct(model :: any, brain) or self.Services.BlockService:IsHolding(model) or self.Services.NightmareAIService:IsBusy(brain) then
+		return false
+	end
+	return self:Throw(model :: any, brain, state, kind, os.clock())
+end
+
+-- An ability was cast by a fighter (AbilityService:Execute): some open a string of their own
+-- (Config.Underground.Fight AbilityStarts: the tentacle lash is "T", the ABYSSAL GRAPPLE).
+function UndergroundFightService:NoteAbility(model: Model, abilityId: string?, busyUntil: number)
+	local state = fighters[model]
+	local token = abilityId and F.AbilityStarts and F.AbilityStarts[abilityId]
+	if state and token then
+		state.Chain = token
+		state.ChainResetAt = busyUntil + F.ResetTime
+	end
+end
+
+-- The fight state of a body (the champion's AI reads its own stamina and string).
+function UndergroundFightService:StateOf(model: Model)
+	return fighters[model]
 end
 
 function UndergroundFightService:IsFighter(model: Model?): boolean
@@ -219,7 +261,18 @@ local function gain(model: Model, state, amount: number)
 end
 
 -- The body this player is driving in the Underground, and its state (nil if not fighting).
+-- `player` is a Player (bound to its Nightmare), or a CHAMPION'S CHALLENGE body (RegisterBot):
+-- the champion goes through the same strikes, guard and slips as anyone.
 function UndergroundFightService:Fighter(player: Player)
+	if typeof(player) == "Instance" and player:IsA("Model") then
+		local model = player :: any
+		local brain = bots[model] and self.Services.NightmareAIService:GetBrainByModel(model)
+		local state = brain and fighters[model]
+		if not state or brain.humanoid.Health <= 0 then
+			return nil
+		end
+		return brain, state
+	end
 	if not self.Services.PossessionService:IsBound(player) then
 		return nil
 	end
@@ -231,6 +284,16 @@ function UndergroundFightService:Fighter(player: Player)
 	return brain, state
 end
 
+-- Has this body got one of these abilities (its parts': Ability1Id / Ability2Id)?
+local function hasAbility(model: Model, needs): boolean
+	for _, id in needs do
+		if model:GetAttribute("Ability1Id") == id or model:GetAttribute("Ability2Id") == id then
+			return true
+		end
+	end
+	return false
+end
+
 local function movesFor(brain)
 	return brain.model:GetAttribute("Archetype") == "Quadruped" and F.Moves.Quadruped or F.Moves.Biped
 end
@@ -239,6 +302,7 @@ end
 function UndergroundFightService:CanAct(player: Player, brain): boolean
 	local services = self.Services
 	return not services.DuelService:IsFrozen(player)
+		and not services.UGChallengeService:IsFrozen(player)
 		and not brain.model:GetAttribute("Ragdolled")
 		and not services.StatusService:IsStaggered(brain.model)
 		and not services.BlockService:IsBroken(brain.model)
@@ -257,6 +321,11 @@ function UndergroundFightService:Throw(player: Player, brain, state, kind: strin
 		seq = kind
 	end
 	local def = movesFor(brain)[F.Strings[seq]]
+	-- (a strike that needs a part this body hasn't got, a bite or a tentacle: the string starts over)
+	if def and def.Needs and not hasAbility(brain.model, def.Needs) then
+		seq = kind
+		def = movesFor(brain)[F.Strings[seq]]
+	end
 	if not def then
 		return false
 	end
@@ -270,7 +339,8 @@ function UndergroundFightService:Throw(player: Player, brain, state, kind: strin
 			return false
 		end
 	end
-	local target = ai:RageTarget(brain)
+	-- (a champion fights the one it was set against: UGChallengeService sets brain.target)
+	local target = (bots[brain.model] and brain.target) or ai:RageTarget(brain)
 	if not ai:StartString(brain, def, target, now) then
 		return false
 	end
@@ -450,12 +520,32 @@ function UndergroundFightService:Dodge(player: Player, direction: string?)
 	state.SlipUntil = now + slip.Invulnerable
 	state.SlipCredited = false
 	state.Buffered = nil
+	-- (a slip opens a string: PREDATOR'S REVENGE from a slip back or in, THUNDER RUSH from the side)
+	state.Chain = (direction == "Left" or direction == "Right") and "Z" or "S"
+	state.ChainResetAt = now + cfg.Time + F.CounterWindow
 	spend(brain.model, state, slip.Cost, now)
 	brain.busyUntil = now + cfg.Time + 0.06
 	brain.cancelableAt = brain.busyUntil
 	ai:PlayAction(brain, SLIP_ACTIONS[direction], 0, 0.5)
 	-- (the client moves the body: it's theirs. Let the burst through the speed check.)
 	services.PossessionService:AllowBurst(brain.model, cfg.Time + 0.4)
+	-- (a champion's body is the server's: the slip is pushed here)
+	if bots[brain.model] then
+		local root = brain.root
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		local right = root.CFrame.RightVector * Vector3.new(1, 0, 1)
+		local dir = (direction == "Left" and -right) or (direction == "Right" and right) or (direction == "In" and look) or -look
+		dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.zero
+		local untilAt = now + cfg.Time
+		local conn
+		conn = game:GetService("RunService").Heartbeat:Connect(function()
+			if os.clock() >= untilAt or not root.Parent then
+				conn:Disconnect()
+				return
+			end
+			root.AssemblyLinearVelocity = dir * cfg.Speed + Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+		end)
+	end
 end
 
 ------------------------------------------------------------------------------------------

@@ -58,6 +58,7 @@ local LOAD_ORDER = {
 	"UndergroundFightService",
 	"UGRankedService",
 	"UGTournamentService",
+	"UGChallengeService",
 	"CraftingService",
 	"ChallengeService",
 	"PartyService",

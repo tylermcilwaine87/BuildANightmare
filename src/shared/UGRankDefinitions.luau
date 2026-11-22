@@ -82,6 +82,9 @@ function UGRank.TitleFor(id: string)
 		return { Id = id, Text = ("S%s CHAMPION"):format(season), Color = RGB(255, 205, 70), Aura = "Gold", Rank = 100 }
 	elseif kind == "Top20" then
 		return { Id = id, Text = ("S%s TOP 20"):format(season), Color = RGB(225, 232, 245), Aura = "Silver", Rank = 90 }
+	elseif kind == "Championship" then
+		-- (won the season's NIGHTMARE CHAMPIONSHIP: UGTournamentService)
+		return { Id = id, Text = ("S%s CHAMPIONSHIP WINNER"):format(season), Color = RGB(255, 150, 60), Aura = "Gold", Rank = 95 }
 	end
 	local division = UGRank.ById[kind]
 	return division and { Id = id, Text = ("S%s %s"):format(season, division.Name), Color = division.Color, Rank = division.Index } or nil

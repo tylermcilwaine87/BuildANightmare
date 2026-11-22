@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local UGRank = require(Shared:WaitForChild("UGRankDefinitions"))
 
 local UGTournamentService = {}
 
@@ -54,7 +55,7 @@ end
 -- What the clients draw: who's in, and the bracket so far.
 function UGTournamentService:Snapshot(viewer: Player?)
 	if not tourney then
-		return { Phase = "None", Champion = lastChampion, Minimum = minimum(), Size = T.Size }
+		return { Phase = "None", Champion = lastChampion, Minimum = minimum(), Size = T.Size, ChampionshipLive = self:ChampionshipLive(), CanChampionship = viewer ~= nil and self:Qualifies(viewer), MinRating = T.Championship.MinRating }
 	end
 	local rounds = {}
 	for r, round in tourney.Rounds do
@@ -70,7 +71,7 @@ function UGTournamentService:Snapshot(viewer: Player?)
 		rounds[r] = fights
 	end
 	return {
-		Phase = tourney.Phase, Host = tourney.Host and tourney.Host.DisplayName, Entrants = names(tourney.Entrants), Size = T.Size,
+		Phase = tourney.Phase, Host = tourney.Host and tourney.Host.DisplayName, Entrants = names(tourney.Entrants), Size = T.Size, Kind = tourney.Kind,
 		Minimum = minimum(), Round = tourney.Round, Rounds = rounds, Champion = tourney.Champion and tourney.Champion.DisplayName or lastChampion,
 		Joined = viewer ~= nil and table.find(tourney.Entrants, viewer) ~= nil, IsHost = viewer ~= nil and tourney.Host == viewer,
 		NextAt = tourney.NextAt,
@@ -109,7 +110,23 @@ end
 ------------------------------------------------------------------------------------------
 -- Sign-ups
 ------------------------------------------------------------------------------------------
-function UGTournamentService:Join(player: Player)
+-- THE NIGHTMARE CHAMPIONSHIP: on the weekend (UTC), always in Studio.
+function UGTournamentService:ChampionshipLive(): boolean
+	if RunService:IsStudio() then
+		return true
+	end
+	return table.find(T.Championship.Days, tonumber(os.date("!%w")) + 1) ~= nil
+end
+
+-- High-ranked enough for it (anyone, in Studio).
+function UGTournamentService:Qualifies(player: Player): boolean
+	return RunService:IsStudio() or (self.Services.UGRankedService:Rating(player) or 1000) >= T.Championship.MinRating
+end
+
+function UGTournamentService:Join(player: Player, kind: string?)
+	if self.Services.UGChallengeService:IsFighting(player) then
+		return { Ok = false, Error = "Finish the Champion's Challenge fight first." }
+	end
 	if self.Services.DuelService:IsInMatch(player) then
 		return { Ok = false, Error = "Finish your fight first." }
 	end
@@ -117,7 +134,18 @@ function UGTournamentService:Join(player: Player)
 		return { Ok = false, Error = "This tournament has already started. Watch it from the WATCH LIVE terminal." }
 	end
 	if not tourney then
-		tourney = { Phase = "Signup", Entrants = {}, Host = player, Rounds = {}, Round = 0, Id = os.clock() }
+		-- (the first to sign up picks the kind: an open tournament, or the NIGHTMARE CHAMPIONSHIP
+		-- while it's on)
+		if kind == "Championship" and not self:ChampionshipLive() then
+			return { Ok = false, Error = "The Nightmare Championship runs on the weekend." }
+		end
+		tourney = { Phase = "Signup", Entrants = {}, Host = player, Rounds = {}, Round = 0, Id = os.clock(), Kind = kind == "Championship" and "Championship" or "Open" }
+	end
+	if tourney.Kind == "Championship" and not self:Qualifies(player) then
+		if #tourney.Entrants == 0 then
+			tourney = nil
+		end
+		return { Ok = false, Error = ("The Championship is for fighters rated %d and up."):format(T.Championship.MinRating) }
 	end
 	if table.find(tourney.Entrants, player) then
 		return { Ok = true }
@@ -212,7 +240,7 @@ function UGTournamentService:Begin()
 	tourney.Rounds = { first }
 	tourney.Round = 1
 	tourney.Seeded = entrants
-	announce(self, ("THE UNDERGROUND TOURNAMENT IS ON: %d fighters. Watch from the WATCH LIVE terminal."):format(#entrants))
+	announce(self, ("%s IS ON: %d fighters. Watch from the WATCH LIVE terminal."):format(tourney.Kind == "Championship" and "THE NIGHTMARE CHAMPIONSHIP" or "THE UNDERGROUND TOURNAMENT", #entrants))
 	self:PlayRound()
 end
 
@@ -342,11 +370,25 @@ function UGTournamentService:Crown(champion: Player?)
 		if profile then
 			profile.Underground = profile.Underground or {}
 			profile.Underground.TournamentWins = (profile.Underground.TournamentWins or 0) + 1
-			profile.Coins = (profile.Coins or 0) + T.PrizeCoins
+			local championship = tourney.Kind == "Championship"
+			profile.Coins = (profile.Coins or 0) + (championship and T.Championship.Prize or T.PrizeCoins)
+			if championship then
+				-- (the season's CHAMPIONSHIP WINNER title: UGRankDefinitions.TitleFor)
+				local record = self.Services.UGRankedService:Record(champion)
+				if record then
+					record.Titles = record.Titles or {}
+					record.Titles[("S%d_Championship"):format(UGRank.Season.Id)] = true
+				end
+			end
 			self.Services.NightmareBuildService:PushState(champion)
 		end
-		announce(self, ("%s WINS THE UNDERGROUND TOURNAMENT!"):format(string.upper(champion.DisplayName)))
-		tell(self, champion, ("Tournament champion: +%d coins, and THE TROPHY LIFT is yours in the Locker Room."):format(T.PrizeCoins))
+		if tourney.Kind == "Championship" then
+			announce(self, ("%s IS THE NIGHTMARE CHAMPION!"):format(string.upper(champion.DisplayName)))
+			tell(self, champion, ("Nightmare Championship: +%d coins and the S%d CHAMPIONSHIP WINNER title (wear it at the Fighter Stats terminal)."):format(T.Championship.Prize, UGRank.Season.Id))
+		else
+			announce(self, ("%s WINS THE UNDERGROUND TOURNAMENT!"):format(string.upper(champion.DisplayName)))
+			tell(self, champion, ("Tournament champion: +%d coins, and THE TROPHY LIFT is yours in the Locker Room."):format(T.PrizeCoins))
+		end
 	end
 	self:Publish()
 	-- (the bracket stays up a while, then sign-ups open again)
@@ -368,7 +410,9 @@ end
 ------------------------------------------------------------------------------------------
 function UGTournamentService:Request(player: Player, action)
 	if action == "Join" then
-		return self:Join(player)
+		return self:Join(player, "Open")
+	elseif action == "JoinChampionship" then
+		return self:Join(player, "Championship")
 	elseif action == "Leave" then
 		return self:Leave(player)
 	elseif action == "Start" then

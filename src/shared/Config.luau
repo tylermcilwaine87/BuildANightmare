@@ -883,7 +883,39 @@ Config.Underground = {
 	-- THE UNDERGROUND TOURNAMENT (UGTournamentService): a knockout bracket for this server's
 	-- players; the host starts it once Minimum have signed up (Studio: StudioMinimum), it starts
 	-- by itself at Size
-	Tournament = { Size = 8, Minimum = 4, StudioMinimum = 2, BestOf = 3, NextRoundDelay = 12, PrizeCoins = 500, ShowResultFor = 60 },
+	Tournament = { Size = 8, Minimum = 4, StudioMinimum = 2, BestOf = 3, NextRoundDelay = 12, PrizeCoins = 500, ShowResultFor = 60,
+		-- THE NIGHTMARE CHAMPIONSHIP: the same bracket, for high-ranked fighters only (MinRating;
+		-- not in Studio), on the weekend (Days, UTC: 1 = Sunday ... 7 = Saturday; always on in Studio). The
+		-- winner: ChampionshipPrize coins and the season's CHAMPIONSHIP WINNER title.
+		Championship = { MinRating = 1400, Days = { 1, 7 }, Prize = 2000 },
+	},
+	-- THE CHAMPION'S CHALLENGE (UGChallengeService): one fight at a time up a ladder of
+	-- AI-controlled Nightmares, each harder than the last. A fight is one round (RoundTime):
+	-- knockout, TKO (Config.Underground.TKO), or at the bell the healthier fighter wins.
+	-- Champion fields: Health; Power (x its build's attack power); Reaction (seconds before it
+	-- answers a strike it sees coming); Guard / Slip (chance it guards / slips one); Aggression
+	-- (0-1: how soon it attacks again); Strings (what it throws, L / H presses); Prize (coins,
+	-- the first time it's beaten).
+	Challenge = {
+		RoundTime = 120, CountdownTime = 4, ResultsTime = 6,
+		Ladder = {
+			{ Id = "KidChrome", Name = "KID CHROME", Nick = "the rookie-killer", Parts = { Core = "ReinforcedCore", Head = "ScrapVisor", LeftArm = "RustyClaw", RightArm = "RustyClaw", Legs = "ScrapLegs" },
+				Health = 460, Power = 0.75, Reaction = 0.5, Guard = 0.18, Slip = 0, Aggression = 0.35, Prize = 150,
+				Strings = { "L", "LL", "LLL", "LH" } },
+			{ Id = "RustbucketRex", Name = "RUSTBUCKET REX", Nick = "the scrapyard brawler", Parts = { Core = "WoodenBody", Head = "CrackedSkull", LeftArm = "RustyClaw", RightArm = "TitanHammerArm", Legs = "JellyLegs", Tail = "BentMetalTail" },
+				Health = 540, Power = 0.85, Reaction = 0.4, Guard = 0.28, Slip = 0.05, Aggression = 0.5, Prize = 250,
+				Strings = { "LL", "LLH", "H", "LH", "LLLL" } },
+			{ Id = "MotherMandible", Name = "MOTHER MANDIBLE", Nick = "the thing in the vents", Parts = { Core = "CrystalShell", Head = "ElectricJaw", Legs = "VenomousSpiderLegs", Tail = "ScorpionTail" },
+				Health = 600, Power = 0.9, Reaction = 0.33, Guard = 0.32, Slip = 0.12, Aggression = 0.6, Prize = 350,
+				Strings = { "LL", "LHH", "LLLH", "H", "LHL" } },
+			{ Id = "GraveBaron", Name = "THE GRAVE BARON", Nick = "undefeated after dark", Parts = { Core = "ObsidianHeart", Head = "FrostHorns", LeftArm = "DemonicClaws", RightArm = "DemonicClaws", Legs = "PhantomLegs", Back = "VoidWings" },
+				Health = 650, Power = 1.0, Reaction = 0.26, Guard = 0.4, Slip = 0.2, Aggression = 0.7, Prize = 500,
+				Strings = { "LLH", "LLLH", "LHLHH", "LHH", "HH" } },
+			{ Id = "Ironjaw", Name = "IRONJAW", Nick = "31-0, the champion", Parts = { Core = "ReactorHeart", Head = "DragonSkull", LeftArm = "MagneticClaw", RightArm = "TitanHammerArm", Legs = "ScrapLegs", Tail = "ScorpionTail" },
+				Health = 720, Power = 1.08, Reaction = 0.2, Guard = 0.45, Slip = 0.28, Aggression = 0.8, Prize = 1000,
+				Strings = { "LLH", "LLLH", "LHLHH", "HH", "LLLL", "LHH" } },
+		},
+	},
 	CountdownTime = 4, -- in your corner, in control, frozen until FIGHT (round 1 opens on the face-off)
 	RoundTime = 90, -- then a decision
 	BetweenRoundsTime = 7, -- the scorecard is up, the knocked-out body stays down this long
@@ -1019,6 +1051,48 @@ Config.Underground = {
 		PowerCooldown = 0.9, -- after a power shot, before the next one
 	},
 }
+
+-- THE PART COMBINATIONS (the spec's advanced combos that need a body's own weapons). Needs: the
+-- abilities (from its parts) a body must have for the strike; without one the string starts
+-- over. Opened by a slip (S: back / in, Z: to the side) or an ability (AbilityStarts).
+--   PREDATOR'S REVENGE  slip, claw rake, bite, heavy throw          (a biting head)
+--   THUNDER RUSH        side slip, shock jab, lunging strike, charged finisher (an electric part)
+--   ABYSSAL GRAPPLE     tentacle lash (the ability), drag in, bite, slam       (a tentacle)
+do
+	local F = Config.Underground.Fight
+	local BITERS, SHOCK, TENTACLE = { "Bite", "ChargedBite" }, { "ChargedBite", "EnergyOverload" }, { "TentacleLash" }
+	local moves = {
+		UG_ClawRake = { Action = "Ability_RustySlash", Duration = 0.9, Recovery = 0.12, Display = "CLAW RAKE", Cost = 8, Height = "Head", Hits = { { 0.3, 1.1, 8 } } },
+		UG_PredatorBite = { Action = "Ability_Bite", Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = BITERS, Hits = { { 0.3, 1.3, 4 } } },
+		UG_HeavyThrow = { Action = "Rage_GrabSlam", Duration = 1.9, Recovery = 0.3, Display = "HEAVY THROW", Cost = 18, Height = "Head", Power = true, Needs = BITERS, Tags = { "Finisher" }, Hits = { { 1.12, 2.4, 0, true, { Lift = 26, Push = 18, Spin = 2 } } } },
+		UG_ShockJab = { Action = "UG_Jab", Duration = 0.62, Recovery = 0.1, Display = "SHOCK JAB", Cost = 7, Height = "Head", Needs = SHOCK, Hits = { { 0.2, 1.05, 6 } } },
+		UG_LungeStrike = { Action = "Rage_Haymaker", Duration = 1.0, Recovery = 0.16, Display = "LUNGING STRIKE", Cost = 10, Height = "Head", Needs = SHOCK, Hits = { { 0.36, 1.3, 12 } } },
+		UG_ChargedFinisher = { Action = "UG_Launcher", Duration = 1.1, Recovery = 0.36, Display = "CHARGED FINISHER", Cost = 20, Height = "Head", Power = true, Needs = SHOCK, Tags = { "Finisher" }, Hits = { { 0.44, 2.5, 0, true, { Lift = 30, Push = 14, Spin = 3 }, { Force = true, Up = 3 } } } },
+		UG_TentaclePull = { Action = "Ability_MagnetPull", Duration = 1.6, Recovery = 0.2, Display = "DRAG IN", Cost = 8, Height = "Body", Needs = TENTACLE, Hits = { { 0.4, 0.8, -10 } } },
+		UG_AbyssBite = { Action = "Ability_Bite", Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = TENTACLE, Hits = { { 0.3, 1.3, 4 } } },
+		UG_AbyssalSlam = { Action = "Rage_GrabSlam", Duration = 1.9, Recovery = 0.3, Display = "ABYSSAL SLAM", Cost = 18, Height = "Head", Power = true, Needs = TENTACLE, Tags = { "GuardBreak" }, Hits = { { 1.12, 2.4, 20, true } } },
+	}
+	for name, def in moves do
+		F.Moves.Biped[name] = def
+		F.Moves.Quadruped[name] = table.clone(def)
+	end
+	for seq, move in {
+		SL = "UG_ClawRake", SLL = "UG_PredatorBite", SLLH = "UG_HeavyThrow",
+		ZL = "UG_ShockJab", ZLL = "UG_LungeStrike", ZLLH = "UG_ChargedFinisher",
+		TL = "UG_TentaclePull", TLL = "UG_AbyssBite", TLLH = "UG_AbyssalSlam",
+	} do
+		F.Strings[seq] = move
+	end
+	for seq, name in { SLL = "CLAW AND BITE", SLLH = "PREDATOR'S REVENGE", ZLL = "SHOCK AND LUNGE", ZLLH = "THUNDER RUSH", TLL = "DRAGGED IN AND BITTEN", TLLH = "ABYSSAL GRAPPLE" } do
+		F.Names[seq] = name
+	end
+	F.Ends.SLLH, F.Ends.ZLLH, F.Ends.TLLH = true, true, true
+	F.AbilityStarts = { TentacleLash = "T" }
+	local reactions = Config.Nightmare.Reactions
+	for action, react in { UG_ClawRake = "HookL", UG_PredatorBite = "Heavy", UG_HeavyThrow = "Heavy", UG_ShockJab = "Jab", UG_LungeStrike = "Cross", UG_ChargedFinisher = "Upper", UG_TentaclePull = "Body", UG_AbyssBite = "Heavy", UG_AbyssalSlam = "Heavy" } do
+		reactions[action] = reactions[action] or { react }
+	end
+end
 
 -- how each Underground strike lands on the body it hits (NightmarePoses Reactions)
 do

@@ -2346,6 +2346,27 @@ local UG = {
 			},
 		}
 	end)(),
+	-- THE BELT (the Champion's Challenge conquered): a belt held up wide between both hands,
+	-- high over the head, shown to one side and the other; strapped round the waist with both
+	-- hands; then a fist driven up at the crowd
+	UG_VictoryBelt = (function()
+		local HOLD = { Joint_CorePos = { 0, 0.32, 0.05 }, Joint_Core = { 12, 0, 0 }, Joint_Legs = { -6, 0, 0 }, Joint_Head = { 24, 0, 0 }, Sub_Head_Jaw = { -30, 0, 0 }, Joint_RightArm = { 160, 0, 46 }, Sub_RightArm_Fore = { 34, 0, 0 }, Joint_LeftArm = { 160, 0, -46 }, Sub_LeftArm_Fore = { 34, 0, 0 } }
+		local STRAP = { Joint_CorePos = { 0, 0.12, 0 }, Joint_Core = { -8, 0, 0 }, Joint_Legs = { 6, 0, 0 }, Joint_Head = { -16, 0, 0 }, Joint_RightArm = { 18, 0, -30 }, Sub_RightArm_Fore = { 82, 0, 0 }, Joint_LeftArm = { 18, 0, 30 }, Sub_LeftArm_Fore = { 82, 0, 0 } }
+		return {
+			Duration = 2.6,
+			Curve = "Spline",
+			Markers = { { 0.5, "StepL" }, { 1.0, "StepR" }, { 2.0, "StepL" } },
+			Keys = {
+				pose(0),
+				at(0.4, BOXER, HOLD),
+				at(0.8, BOXER, with(HOLD, { Joint_Core = { 12, 26, 0 }, Joint_Legs = { -6, -26, 0 }, Joint_Head = { 22, 14, 0 } })),
+				at(1.2, BOXER, with(HOLD, { Joint_Core = { 12, -26, 0 }, Joint_Legs = { -6, 26, 0 }, Joint_Head = { 22, -14, 0 } })),
+				at(1.6, BOXER, STRAP),
+				at(2.05, BOXER, { Joint_CorePos = { 0, 0.28, 0.05 }, Joint_Core = { 10, 0, 0 }, Joint_Legs = { -4, 0, 0 }, Joint_Head = { 18, 0, 0 }, Sub_Head_Jaw = { -36, 0, 0 }, Joint_RightArm = { 150, 0, 30 }, Sub_RightArm_Fore = { 12, 0, 0 }, Joint_LeftArm = { 18, 0, 30 }, Sub_LeftArm_Fore = { 82, 0, 0 } }),
+				pose(2.6),
+			},
+		}
+	end)(),
 	-- THE BOW: upright, then a deep bow from the waist to the beaten fighter, held; back up
 	-- with one fist raised
 	UG_VictoryBow = {

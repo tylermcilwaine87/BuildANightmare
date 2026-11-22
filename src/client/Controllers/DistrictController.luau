@@ -148,11 +148,14 @@ function DistrictController:OpenDuel()
 			count += 1
 			local rival = rivals[tostring(player.UserId)]
 			local row = UIKit.New("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = rival and RGB(70, 34, 44) or C.PanelLight, LayoutOrder = count, Parent = ui.DuelList }, { UIKit.Corner(6) })
-			UIKit.Label({ Text = player.DisplayName, Position = UDim2.fromOffset(10, rival and 2 or 0), Size = UDim2.new(0.6, -10, rival and 0.55 or 1, 0), MaxTextSize = 16, Parent = row })
+			UIKit.Label({ Text = player.DisplayName, Position = UDim2.fromOffset(10, rival and 2 or 0), Size = UDim2.new(0.48, -10, rival and 0.55 or 1, 0), MaxTextSize = 16, Parent = row })
 			if rival then
-				UIKit.Label({ Text = ("RIVAL  ·  you're %d-%d-%d against them"):format(rival.W or 0, rival.L or 0, rival.D or 0), Position = UDim2.new(0, 10, 0.55, 0), Size = UDim2.new(0.6, -10, 0.4, 0), TextColor3 = RGB(255, 120, 140), Font = UIKit.FontSmall, MaxTextSize = 12, Parent = row })
+				UIKit.Label({ Text = ("RIVAL  ·  you're %d-%d-%d against them"):format(rival.W or 0, rival.L or 0, rival.D or 0), Position = UDim2.new(0, 10, 0.55, 0), Size = UDim2.new(0.48, -10, 0.4, 0), TextColor3 = RGB(255, 120, 140), Font = UIKit.FontSmall, MaxTextSize = 12, Parent = row })
 			end
-			UIKit.Button({ Text = "CHALLENGE", Position = UDim2.new(0.62, 0, 0.14, 0), Size = UDim2.new(0.36, 0, 0.72, 0), BackgroundColor3 = RGB(140, 60, 190), MaxTextSize = 14, Parent = row }, function()
+			UIKit.Button({ Text = "CARD", Position = UDim2.new(0.5, 0, 0.14, 0), Size = UDim2.new(0.2, 0, 0.72, 0), BackgroundColor3 = RGB(40, 50, 70), MaxTextSize = 14, Parent = row }, function()
+				self:OpenCard(player.UserId) -- (their fighter card)
+			end)
+			UIKit.Button({ Text = "CHALLENGE", Position = UDim2.new(0.72, 0, 0.14, 0), Size = UDim2.new(0.27, 0, 0.72, 0), BackgroundColor3 = RGB(140, 60, 190), MaxTextSize = 14, Parent = row }, function()
 				ui.DuelMessage.Text = "Sending..."
 				local result = controllers.PvPController:Request("UGChallenge", player.UserId)
 				ui.DuelMessage.Text = result.Ok and ("Challenge sent to %s: waiting for them to accept."):format(player.DisplayName) or (result.Error or "Couldn't send.")
@@ -198,8 +201,11 @@ function DistrictController:OpenStats()
 			ui.StatRows[i] = UIKit.Label({ Position = UDim2.new(0.6, 0, 0, y), Size = UDim2.new(0.4, -8, 0, 20), TextXAlignment = Enum.TextXAlignment.Right, Font = UIKit.FontSmall, TextColor3 = C.Text, MaxTextSize = 14, Parent = left })
 		end
 		ui.StatAccuracy = UIKit.Label({ Position = UDim2.fromOffset(0, 22 + #STAT_LINES * 20 + 4), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, MaxTextSize = 15, Parent = left })
-		UIKit.Button({ Position = UDim2.fromOffset(0, 22 + #STAT_LINES * 20 + 30), Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = RGB(60, 40, 30), TextColor3 = GOLD, MaxTextSize = 15, Text = "LOCKER ROOM  ·  ENTRANCES & VICTORY POSES", Parent = left }, function()
+		UIKit.Button({ Position = UDim2.fromOffset(0, 22 + #STAT_LINES * 20 + 30), Size = UDim2.new(0.5, -4, 0, 30), BackgroundColor3 = RGB(60, 40, 30), TextColor3 = GOLD, MaxTextSize = 15, Text = "LOCKER ROOM", Parent = left }, function()
 			self:OpenLocker()
+		end)
+		UIKit.Button({ Position = UDim2.new(0.5, 4, 0, 22 + #STAT_LINES * 20 + 30), Size = UDim2.new(0.5, -4, 0, 30), BackgroundColor3 = RGB(40, 50, 70), TextColor3 = RGB(150, 210, 255), MaxTextSize = 15, Text = "FIGHTER CARD", Parent = left }, function()
+			self:OpenCard(nil)
 		end)
 
 		-- RIGHT: the ranked league card
@@ -349,6 +355,19 @@ function DistrictController:OpenLocker()
 						ui.LockerMessage.Text = reply and reply.Error or "Couldn't change that."
 					end
 				end)
+			elseif def.Price then
+				-- (not earned yet: it can be bought with coins instead)
+				UIKit.Button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, 32), BackgroundColor3 = RGB(120, 90, 20), Text = ("BUY  %d"):format(def.Price), MaxTextSize = 14, Parent = row }, function()
+					local reply = controllers.PvPController:Request("UGBuy", kind, def.Id)
+					if reply and reply.Ok then
+						ui.LockerMessage.Text = ""
+						task.delay(0.4, function()
+							self:OpenLocker()
+						end)
+					else
+						ui.LockerMessage.Text = reply and reply.Error or "Couldn't buy that."
+					end
+				end)
 			end
 		end
 	end
@@ -442,7 +461,9 @@ function DistrictController:TourneyUpdate(state)
 	local phase = state.Phase
 	if phase == "None" or phase == "Signup" then
 		local entrants = state.Entrants or {}
-		ui.TourneyState.Text = phase == "None" and "SIGN-UPS OPEN  ·  nobody yet" or ("SIGN-UPS OPEN  ·  %d / %d fighters  ·  host: %s"):format(#entrants, state.Size or 8, state.Host or "?")
+		local label = state.Kind == "Championship" and "THE NIGHTMARE CHAMPIONSHIP" or "SIGN-UPS OPEN"
+		ui.TourneyState.Text = phase == "None" and ("SIGN-UPS OPEN  ·  nobody yet" .. (state.ChampionshipLive and "  ·  THE NIGHTMARE CHAMPIONSHIP IS ON" or "")) or ("%s  ·  %d / %d fighters  ·  host: %s"):format(label, #entrants, state.Size or 8, state.Host or "?")
+		ui.TourneyState.TextColor3 = state.Kind == "Championship" and RGB(255, 150, 60) or C.Text
 		ui.TourneyNote.Text = ("Knockout, best of 3 every fight, never ranked. The host starts it with %d or more; it starts by itself at %d.%s"):format(state.Minimum or 4, state.Size or 8, state.Champion and ("   Last champion: " .. state.Champion) or "")
 		local grid = UIKit.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = ui.TourneyBody }, { UIKit.Grid and UIKit.Grid(UDim2.fromOffset(200, 36), UDim2.fromOffset(8, 8)) or nil })
 		if not grid:FindFirstChildOfClass("UIGridLayout") then
@@ -459,7 +480,15 @@ function DistrictController:TourneyUpdate(state)
 				tourneyButton(("START  (%d)"):format(#entrants), 160, RGB(40, 110, 50), "Start")
 			end
 		else
-			tourneyButton("SIGN UP", 0, RGB(150, 90, 20), "Join")
+			if phase == "None" or state.Kind ~= "Championship" then
+				tourneyButton(phase == "None" and "OPEN TOURNAMENT" or "SIGN UP", 0, RGB(150, 90, 20), "Join")
+			end
+			-- (the weekend's NIGHTMARE CHAMPIONSHIP: high-ranked fighters only)
+			if (phase == "None" and state.ChampionshipLive) or state.Kind == "Championship" then
+				if state.CanChampionship ~= false then
+					tourneyButton(phase == "None" and "CHAMPIONSHIP" or "SIGN UP", phase == "None" and 160 or 0, RGB(170, 70, 20), "JoinChampionship")
+				end
+			end
 		end
 		return
 	end
@@ -470,7 +499,7 @@ function DistrictController:TourneyUpdate(state)
 		total += 1
 	end
 	if phase == "Done" then
-		ui.TourneyState.Text = ("CHAMPION:  %s"):format(string.upper(state.Champion or "nobody"))
+		ui.TourneyState.Text = ("%s:  %s"):format(state.Kind == "Championship" and "NIGHTMARE CHAMPION" or "CHAMPION", string.upper(state.Champion or "nobody"))
 		ui.TourneyState.TextColor3 = GOLD
 		ui.TourneyNote.Text = "The bracket stays up for a minute, then sign-ups open again."
 	else
@@ -504,9 +533,228 @@ function DistrictController:TourneyUpdate(state)
 	end
 end
 
+-- THE CHAMPION'S CHALLENGE (UGChallengeService): the ladder of AI champions, bottom to top.
+-- FIGHT on the next one up, or again on any you've beaten.
+function DistrictController:OpenChampion()
+	if not ui.Champion then
+		local gui, body = panel("THE CHAMPION'S CHALLENGE", RGB(255, 80, 60), Vector2.new(640, 520))
+		ui.Champion = gui
+		UIKit.Label({ Size = UDim2.new(1, 0, 0, 36), TextColor3 = C.SubText, Font = UIKit.FontBody, MaxTextSize = 13, TextWrapped = true, Parent = body,
+			Text = "Five AI champions, one fight each, every one harder: they read your shots, guard, slip and counter. One round: knock them out, stop them, or have more left at the bell." })
+		ui.ChampionList = UIKit.New("Frame", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -72), BackgroundTransparency = 1, Parent = body }, { UIKit.List(6) })
+		ui.ChampionMessage = UIKit.Label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 24), TextColor3 = C.Warn, MaxTextSize = 14, Parent = body })
+	end
+	for _, child in ui.ChampionList:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	ui.ChampionMessage.Text = ""
+	local reply = controllers.PvPController:Request("UGChampion", "State")
+	local rungs = reply and reply.Ok and reply.Rungs or {}
+	-- (the top of the ladder at the top)
+	for i = #rungs, 1, -1 do
+		local rung = rungs[i]
+		local row = UIKit.New("Frame", { LayoutOrder = #rungs - i, Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = rung.Next and RGB(70, 30, 26) or C.PanelLight, BackgroundTransparency = rung.Locked and 0.45 or 0, Parent = ui.ChampionList }, { UIKit.Corner(6), rung.Next and UIKit.Stroke(RGB(255, 80, 60), 2, 0) or nil })
+		UIKit.Label({ Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -150, 0, 26), MaxTextSize = 19, TextColor3 = rung.Beaten and GOLD or (rung.Locked and C.SubText or C.Text),
+			Text = ("%d.  %s%s"):format(i, rung.Beaten and "✓ " or (rung.Locked and "🔒 " or ""), rung.Name), Parent = row })
+		UIKit.Label({ Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -150, 0, 24), Font = UIKit.FontBody, MaxTextSize = 13, TextColor3 = C.SubText,
+			Text = ("%s  ·  %s"):format(rung.Nick or "", rung.Beaten and "beaten" or ("first win: +" .. tostring(rung.Prize) .. " coins")), Parent = row })
+		if not rung.Locked then
+			UIKit.Button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, 38), BackgroundColor3 = rung.Next and RGB(160, 50, 40) or RGB(70, 60, 60), Text = rung.Next and "FIGHT" or "REMATCH", MaxTextSize = 16, Parent = row }, function()
+				local result = controllers.PvPController:Request("UGChampion", "Fight", i)
+				if result and result.Ok then
+					ui.Champion.Enabled = false
+				else
+					ui.ChampionMessage.Text = result and result.Error or "Couldn't start that fight."
+				end
+			end)
+		end
+	end
+	ui.Champion.Enabled = true
+end
+
+-- THE FIGHTER CARD: yours (the Fighter Stats terminal: pick its background) or anyone's in the
+-- server (the Private Duel station's CARD). A turning portrait of their Nightmare, their
+-- name, title, division, record and what they've won (UndergroundService:CardData).
+local function cardPattern(parent: Instance, card)
+	if card.Pattern == "Rings" then
+		for i = 1, 4 do
+			local size = 120 + i * 90
+			local ring = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.82, 0.2), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Parent = parent }, { UIKit.Stroke(card.Trim, 2, 0.55 + i * 0.08) })
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.5, 0) -- (a true circle)
+			round.Parent = ring
+		end
+	elseif card.Pattern == "Stripes" then
+		for i = 0, 7 do
+			UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 60 + i * 90, 0.5, 0), Size = UDim2.fromOffset(18, 700), Rotation = 30, BackgroundColor3 = card.Trim, BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = parent })
+		end
+	elseif card.Pattern == "Grid" then
+		for i = 0, 12 do
+			UIKit.New("Frame", { Position = UDim2.new(i / 12, 0, 0, 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = card.Trim, BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = parent })
+			UIKit.New("Frame", { Position = UDim2.new(0, 0, i / 12, 0), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = card.Trim, BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = parent })
+		end
+	elseif card.Pattern == "Rays" then
+		for i = 0, 11 do
+			UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.2, 0.45), Size = UDim2.fromOffset(26, 600), Rotation = i * 30, BackgroundColor3 = card.Trim, BackgroundTransparency = 0.86, BorderSizePixel = 0, Parent = parent })
+		end
+	end
+end
+
+local function portraitOf(userId: number): Model?
+	for _, model in CollectionService:GetTagged("Nightmare") do
+		if model:GetAttribute("OwnerUserId") == userId and model.Parent then
+			return model
+		end
+	end
+	return nil
+end
+
+function DistrictController:OpenCard(userId: number?)
+	if not ui.Card then
+		local gui, body, heading = panel("FIGHTER CARD", RGB(150, 210, 255), Vector2.new(700, 620))
+		ui.Card, ui.CardHeading = gui, heading
+		ui.CardHolder = UIKit.New("Frame", { Size = UDim2.new(1, 0, 0, 360), BackgroundTransparency = 1, Parent = body })
+		ui.CardPicker = UIKit.New("ScrollingFrame", { Position = UDim2.fromOffset(0, 372), Size = UDim2.new(1, 0, 1, -400), BackgroundTransparency = 1, ScrollBarThickness = 5, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.X, Parent = body })
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.Padding = UDim.new(0, 6)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = ui.CardPicker
+		ui.CardMessage = UIKit.Label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 22), TextColor3 = C.Warn, MaxTextSize = 13, Parent = body })
+		gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if not gui.Enabled and ui.CardSpin then
+				ui.CardSpin:Disconnect()
+				ui.CardSpin = nil
+			end
+		end)
+	end
+	for _, holder in { ui.CardHolder, ui.CardPicker } do
+		for _, child in holder:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+	end
+	if ui.CardSpin then
+		ui.CardSpin:Disconnect()
+		ui.CardSpin = nil
+	end
+	ui.CardMessage.Text = ""
+	local data = controllers.PvPController:Request("UGCard", userId)
+	if not data or not data.Ok then
+		ui.CardMessage.Text = data and data.Error or "Couldn't load that card."
+		ui.Card.Enabled = true
+		return
+	end
+	local mine = data.UserId == localPlayer.UserId
+	ui.CardHeading.Text = mine and "YOUR FIGHTER CARD" or "FIGHTER CARD"
+	local card = UGCosmetics.CardById[data.Card] or UGCosmetics.CardById[UGCosmetics.DefaultCard]
+
+	-- the card: its background, trim and pattern
+	local face = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(640, 360), BackgroundColor3 = card.Bottom, BackgroundTransparency = 0, ClipsDescendants = true, Parent = ui.CardHolder }, { UIKit.Corner(14), UIKit.Stroke(card.Trim, 3, 0) })
+	-- (the two-tone: the top colour fading down into the bottom one)
+	local glowTop = UIKit.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = card.Top, BackgroundTransparency = 0, BorderSizePixel = 0, Parent = face }, { UIKit.Corner(14) })
+	local gradient = Instance.new("UIGradient")
+	gradient.Transparency = NumberSequence.new(0, 1)
+	gradient.Rotation = 90
+	gradient.Parent = glowTop
+	cardPattern(face, card)
+
+	-- the portrait: their Nightmare, turning
+	local view = UIKit.New("ViewportFrame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(230, 328), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, Ambient = Color3.fromRGB(170, 170, 180), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1, -1), Parent = face }, { UIKit.Corner(10), UIKit.Stroke(card.Trim, 2, 0.3) })
+	local source = portraitOf(data.UserId)
+	local clone = nil
+	if source then
+		local ok, result = pcall(function()
+			source.Archivable = true
+			return source:Clone()
+		end)
+		clone = ok and result or nil
+	end
+	if clone then
+		for _, d in clone:GetDescendants() do
+			if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("BillboardGui") then
+				d:Destroy()
+			end
+		end
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 35
+		cam.Parent = view
+		view.CurrentCamera = cam
+		clone.Parent = view
+		clone:PivotTo(CFrame.new())
+		local size = clone:GetExtentsSize()
+		local distance = math.max(size.Y, size.X) * 1.9 + 3
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, size.Y * 0.08, -distance), Vector3.new(0, size.Y * 0.05, 0))
+		local started = os.clock()
+		ui.CardSpin = game:GetService("RunService").RenderStepped:Connect(function()
+			local t = os.clock() - started
+			clone:PivotTo(CFrame.Angles(0, t * 0.6, 0) * CFrame.new(0, math.sin(t * 2) * 0.15, 0))
+		end)
+	else
+		UIKit.Label({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.SubText, MaxTextSize = 13, Text = "(their Nightmare isn't nearby)", Parent = view })
+	end
+
+	-- the words
+	local right = UIKit.New("Frame", { Position = UDim2.fromOffset(262, 16), Size = UDim2.new(1, -278, 1, -32), BackgroundTransparency = 1, Parent = face })
+	local function line(y: number, h: number, text: string, color: Color3, size: number, font)
+		UIKit.Label({ Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, h), Text = text, TextColor3 = color, MaxTextSize = size, Font = font, TextStrokeTransparency = 0.4, Parent = right })
+	end
+	line(0, 44, string.upper(data.Name or "?"), Color3.new(1, 1, 1), 40, UIKit.FontDisplay)
+	line(44, 22, ("with %s"):format(string.upper(data.Nightmare or "their Nightmare")), C.SubText, 16)
+	line(68, 24, data.Title and ("★ " .. data.Title) or "", data.TitleColor or GOLD, 18)
+	line(96, 26, data.Division and ("%s  ·  %d"):format(data.Division, data.Rating or 0) or "UNRANKED", data.DivisionColor or C.Text, 22, UIKit.FontDisplay)
+	line(132, 30, ("%d  –  %d  –  %d"):format(data.Wins, data.Losses, data.Draws), Color3.new(1, 1, 1), 28, UIKit.FontDisplay)
+	line(162, 18, "WINS  –  LOSSES  –  DRAWS", C.SubText, 12)
+	line(190, 22, ("KNOCKOUTS %d   ·   TKOs %d   ·   FIGHTS %d"):format(data.KOs, data.TKOs, data.Fights), C.Text, 16)
+	line(216, 22, ("TOURNAMENTS WON %d   ·   CHAMPION'S CHALLENGE %d / 5"):format(data.TournamentWins, data.ChallengeBest), card.Trim, 15)
+	if data.VsYou then
+		line(246, 22, ("AGAINST YOU  %d – %d – %d"):format(data.VsYou.W, data.VsYou.L, data.VsYou.D), RGB(255, 120, 140), 16)
+	end
+	line(300, 20, ("— %s —"):format(card.Name), card.Trim, 13)
+
+	-- your own card: pick its background (earned, or bought with coins)
+	if mine then
+		local profile = controllers.ClientState.Profile
+		for order, def in UGCosmetics.Cards do
+			local unlocked, have, need = UGCosmetics.Progress(def, profile)
+			local isOn = def.Id == card.Id
+			local tile = UIKit.New("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(150, 120), BackgroundColor3 = def.Bottom, Parent = ui.CardPicker }, { UIKit.Corner(8), UIKit.Stroke(isOn and GOLD or def.Trim, isOn and 3 or 1, isOn and 0 or 0.4) })
+			UIKit.Label({ Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 22), Text = def.Name, TextColor3 = def.Trim, MaxTextSize = 14, Parent = tile })
+			UIKit.Label({ Position = UDim2.fromOffset(8, 28), Size = UDim2.new(1, -16, 0, 44), Text = unlocked and def.Desc or ("🔒 %s (%d/%d)"):format(def.Unlock.Text, have, need), TextColor3 = C.SubText, Font = UIKit.FontBody, MaxTextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = tile })
+			local text, action = nil, nil
+			if isOn then
+				text = "✓ ON YOUR CARD"
+			elseif unlocked then
+				text, action = "USE", "UGCosmetic"
+			elseif def.Price then
+				text, action = ("BUY  %d"):format(def.Price), "UGBuy"
+			end
+			if text then
+				UIKit.Button({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -16, 0, 30), Text = text, MaxTextSize = 13, BackgroundColor3 = action == "UGBuy" and RGB(120, 90, 20) or C.PanelLight, Parent = tile }, function()
+					if not action then
+						return
+					end
+					local reply = controllers.PvPController:Request(action, "Card", def.Id)
+					if reply and reply.Ok then
+						task.delay(0.4, function()
+							self:OpenCard(nil)
+						end)
+					else
+						ui.CardMessage.Text = reply and reply.Error or "Couldn't change that."
+					end
+				end)
+			end
+		end
+	end
+	ui.Card.Enabled = true
+end
+
 -- A fight is starting: the station panels get out of the way.
 function DistrictController:CloseAll()
-	for _, gui in { ui.Duel, ui.Stats, ui.Locker, ui.Watch, ui.Tourney } do
+	for _, gui in { ui.Duel, ui.Stats, ui.Locker, ui.Watch, ui.Tourney, ui.Champion, ui.Card } do
 		if gui then
 			gui.Enabled = false
 		end
@@ -524,6 +772,8 @@ function DistrictController:Start()
 			self:OpenWatch()
 		elseif prompt.Name == "UGTourney" then
 			self:OpenTourney()
+		elseif prompt.Name == "UGChampion" then
+			self:OpenChampion()
 		end
 	end)
 end

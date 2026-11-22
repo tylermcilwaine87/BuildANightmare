@@ -81,6 +81,14 @@ function fighters(): (Model?, Model?)
 			end
 		end
 	end
+	-- (the Champion's Challenge: the champion is an "Enemy" with no owner)
+	if not theirs then
+		for _, model in CollectionService:GetTagged("Enemy") do
+			if model:GetAttribute("DuelId") == duelId and model:GetAttribute("DuelSide") ~= mySide then
+				theirs = model
+			end
+		end
+	end
 	return mine, theirs
 end
 

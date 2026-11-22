@@ -834,6 +834,8 @@ function AbilityService:Execute(brain, slot: number, target: Model?)
 	brain.model:SetAttribute(("Ability%dReadyAt"):format(slot), Workspace:GetServerTimeNow() + def.Cooldown)
 	brain.castToken = (brain.castToken or 0) + 1
 	local castToken = brain.castToken
+	-- (NIGHTMARE UNDERGROUND: an ability can open a string, e.g. the tentacle for the ABYSSAL GRAPPLE)
+	self.Services.UndergroundFightService:NoteAbility(brain.model, brain.abilities[slot], now + AbilityDefinitions.Length(def))
 
 	local ai = self.Services.NightmareAIService
 	local telegraphs = self.Services.TelegraphService

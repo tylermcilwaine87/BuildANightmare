@@ -245,6 +245,9 @@ local function isBusy(self, player: Player): (boolean, string?)
 	if self.Services.BossService:GetEncounter(player) then
 		return true, "in a boss fight"
 	end
+	if self.Services.UGChallengeService:IsFighting(player) then
+		return true, "in the Champion's Challenge"
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
@@ -1014,6 +1017,11 @@ end
 
 -- FORFEIT forfeits for your whole side (team duels included).
 function DuelService:Forfeit(player: Player)
+	-- (the Champion's Challenge isn't a match: giving up there is a loss to the champion)
+	if self.Services.UGChallengeService:IsFighting(player) then
+		self.Services.UGChallengeService:Forfeit(player)
+		return
+	end
 	local match = playerMatch[player]
 	if not match or match.State == "Ended" then
 		return
@@ -1160,6 +1168,8 @@ function DuelService:Start()
 			return self.Services.UGRankedService:EquipTitle(player, a1) -- (the stats terminal)
 		elseif action == "UGAfter" then
 			return self.Services.UndergroundService:After(player, a1) -- (REMATCH / QUEUE AGAIN)
+		elseif action == "UGChampion" then
+			return self.Services.UGChallengeService:Request(player, a1, a2) -- (the CHAMPION'S CHALLENGE terminal)
 		elseif action == "UGTourney" then
 			return self.Services.UGTournamentService:Request(player, a1) -- (the TOURNAMENT terminal)
 		elseif action == "UGLive" then
@@ -1173,6 +1183,10 @@ function DuelService:Start()
 			return self.Services.UndergroundService:SkipIntro(player) -- (both skip: straight to the corners)
 		elseif action == "UGCosmetic" then
 			return self.Services.UndergroundService:EquipCosmetic(player, a1, a2) -- (the locker room)
+		elseif action == "UGBuy" then
+			return self.Services.UndergroundService:BuyCosmetic(player, a1, a2) -- (the locker room, with coins)
+		elseif action == "UGCard" then
+			return self.Services.UndergroundService:CardData(player, a1) -- (a fighter card)
 		elseif action == "LeaveQueue" then
 			self.Services.RankedService:Leave(player, "You stopped searching.")
 			return { Ok = true }

@@ -655,6 +655,9 @@ end
 -- kind: "Casual" (default) or "Ranked". Using the same kind of terminal again cancels; the
 -- other kind moves you over.
 function UndergroundService:Join(player: Player, kind: string?)
+	if self.Services.UGChallengeService:IsFighting(player) then
+		return
+	end
 	self:StopSpectating(player, true)
 	kind = kind == "Ranked" and "Ranked" or "Casual"
 	local duel = self.Services.DuelService
@@ -955,7 +958,7 @@ end
 -- THE LOCKER ROOM: wear an entrance ("Intro") or a victory pose ("Victory") you've earned.
 function UndergroundService:EquipCosmetic(player: Player, kind, id)
 	local profile = self.Services.PlayerDataService:Get(player)
-	local list = kind == "Intro" and UGCosmetics.IntroById or kind == "Victory" and UGCosmetics.VictoryById or nil
+	local list = type(kind) == "string" and UGCosmetics.ByKind(kind) or nil
 	if not profile or not list or type(id) ~= "string" or not list[id] then
 		return { Ok = false, Error = "There's no such thing to wear." }
 	end
@@ -966,6 +969,62 @@ function UndergroundService:EquipCosmetic(player: Player, kind, id)
 	profile.Underground[kind] = id
 	self.Services.NightmareBuildService:PushState(player)
 	return { Ok = true }
+end
+
+
+-- BUY one with coins (UGCosmetics Price: cosmetic only; the prestige ones can't be bought).
+function UndergroundService:BuyCosmetic(player: Player, kind, id)
+	local profile = self.Services.PlayerDataService:Get(player)
+	local list = type(kind) == "string" and UGCosmetics.ByKind(kind) or nil
+	local def = list and type(id) == "string" and list[id]
+	if not profile or not def then
+		return { Ok = false, Error = "There's no such thing to buy." }
+	end
+	if UGCosmetics.Unlocked(def, profile) then
+		return { Ok = false, Error = "You already have that." }
+	end
+	if not def.Price then
+		return { Ok = false, Error = "That one can only be earned." }
+	end
+	if (profile.Coins or 0) < def.Price then
+		return { Ok = false, Error = ("That's %d coins: you have %d."):format(def.Price, profile.Coins or 0) }
+	end
+	profile.Coins -= def.Price
+	profile.Underground = profile.Underground or {}
+	profile.Underground.Owned = profile.Underground.Owned or {}
+	profile.Underground.Owned[kind .. ":" .. id] = true
+	profile.Underground[kind] = id -- (and wear it)
+	self.Services.NightmareBuildService:PushState(player)
+	return { Ok = true }
+end
+
+-- A FIGHTER CARD (yours from the stats terminal, anyone's from the Private Duel station): what
+-- the card shows. Only for players in this server.
+function UndergroundService:CardData(viewer: Player, userId)
+	local target = typeof(userId) == "number" and Players:GetPlayerByUserId(userId) or viewer
+	local profile = target and self.Services.PlayerDataService:Get(target)
+	if not profile then
+		return { Ok = false, Error = "They're not here." }
+	end
+	local ug = profile.Underground or {}
+	local ranked = self.Services.UGRankedService:Record(target)
+	local division = ranked and (UGRank.ById[ranked.Division] or UGRank.DivisionFor(ranked.Rating))
+	local title = ranked and ranked.Title and UGRank.TitleFor(ranked.Title)
+	local card = UGCosmetics.CardFor(profile)
+	local rival = viewer ~= target and ug.Rivals and ug.Rivals[tostring(viewer.UserId)] or nil
+	return {
+		Ok = true, UserId = target.UserId, Name = target.DisplayName, Card = card.Id,
+		Title = title and title.Text or nil, TitleColor = title and title.Color or nil,
+		Division = division and (ranked.Placements > 0 and "PLACEMENTS" or division.Name) or nil, Rating = ranked and ranked.Rating or nil, DivisionColor = division and division.Color or nil,
+		Wins = ug.Wins or 0, Losses = ug.Losses or 0, Draws = ug.Draws or 0, KOs = ug.KOs or 0, TKOs = ug.TKOs or 0,
+		Fights = ug.Fights or 0, TournamentWins = ug.TournamentWins or 0, ChallengeBest = ug.ChallengeBest or 0,
+		Nightmare = (function()
+			local body = fighterOf(self, target)
+			return body and body:GetAttribute("NightmareName") or nil
+		end)(),
+		-- (their record against you: their wins, their losses)
+		VsYou = rival and { W = rival.W, L = rival.L, D = rival.D } or nil,
+	}
 end
 
 -- STUDIO ONLY (DevBridge): wear any entrance / victory pose, earned or not (to film them all).
@@ -1019,6 +1078,9 @@ end
 
 function UndergroundService:Spectate(player: Player, matchId)
 	local duel = self.Services.DuelService
+	if self.Services.UGChallengeService:IsFighting(player) then
+		return { Ok = false, Error = "You're in the Champion's Challenge." }
+	end
 	if duel:IsInMatch(player) then
 		return { Ok = false, Error = "You're in a fight yourself." }
 	end
