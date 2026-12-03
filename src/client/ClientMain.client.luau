@@ -23,6 +23,7 @@ local LOAD_ORDER = {
 	"RewardController",
 	"PvPController",
 	"UndergroundController",
+	"UGQueueController",
 	"SpectatorController",
 	"DistrictController",
 	"CraftingController",

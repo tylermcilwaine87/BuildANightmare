@@ -248,6 +248,9 @@ local function isBusy(self, player: Player): (boolean, string?)
 	if self.Services.UGChallengeService:IsFighting(player) then
 		return true, "in the Champion's Challenge"
 	end
+	if self.Services.UndergroundService:IsMatchFound(player) then
+		return true, "about to fight (MATCH FOUND)"
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
@@ -263,6 +266,15 @@ end
 
 function DuelService:HasLegalBuild(player: Player): boolean
 	return #legalBuilds(self, player) > 0
+end
+
+-- (the Underground queue screen: CHANGE NIGHTMARE)
+function DuelService:LegalBuilds(player: Player): { number }
+	return legalBuilds(self, player)
+end
+
+function DuelService:BuildSummaries(player: Player)
+	return buildSummaries(self, player)
 end
 
 local function setDuelAttributes(self, match, player: Player, enabled: boolean)
@@ -943,6 +955,9 @@ function DuelService:EndMatch(match, winnerSide: number?, reason: string)
 					local record = match.Mode == "Underground" and profile.Underground or profile.PvP
 					record[key] = (record[key] or 0) + 1
 					if match.Mode == "Underground" then
+						-- (the win streak the queue screen shows: a draw or a loss ends it)
+						record.Streak = key == "Wins" and (record.Streak or 0) + 1 or 0
+						record.BestStreak = math.max(record.BestStreak or 0, record.Streak)
 						self.Services.UndergroundService:AddCareer(match, player, record) -- (the career numbers)
 					end
 					if eligible then
@@ -1187,6 +1202,15 @@ function DuelService:Start()
 			return self.Services.UndergroundService:BuyCosmetic(player, a1, a2) -- (the locker room, with coins)
 		elseif action == "UGCard" then
 			return self.Services.UndergroundService:CardData(player, a1) -- (a fighter card)
+		elseif action == "UGReady" then
+			return self.Services.UndergroundService:Ready(player, a1, a2 == true) -- (MATCH FOUND: accept / decline)
+		elseif action == "UGLeaveQueue" then
+			self.Services.UndergroundService:Leave(player, "You left the Underground queue.") -- (the queue screen's CANCEL)
+			return { Ok = true }
+		elseif action == "UGQueueBuilds" then
+			return self.Services.UndergroundService:QueueBuilds(player) -- (CHANGE NIGHTMARE)
+		elseif action == "UGQueueBuild" then
+			return self.Services.UndergroundService:QueueBuild(player, a1)
 		elseif action == "LeaveQueue" then
 			self.Services.RankedService:Leave(player, "You stopped searching.")
 			return { Ok = true }

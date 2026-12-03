@@ -605,7 +605,14 @@ function PvPController:Start()
 			queueState = data
 			self:RefreshRanked()
 		elseif kind == "UGQueue" then
-			controllers.UndergroundController:SetQueue(data)
+			controllers.UGQueueController:SetQueue(data) -- (the queue screen)
+			controllers.UndergroundController:SetQueue(data) -- (the pill, when the screen is minimised)
+		elseif kind == "UGFound" then
+			controllers.UGQueueController:Found(data) -- (MATCH FOUND)
+		elseif kind == "UGFoundReady" then
+			controllers.UGQueueController:FoundReady(data)
+		elseif kind == "UGFoundClosed" then
+			controllers.UGQueueController:FoundClosed(data)
 		elseif kind == "UGCount" then
 			controllers.UndergroundController:Count(data)
 		elseif kind == "UGRound" then
