@@ -37,6 +37,24 @@ local BLEND = TweenInfo.new(2.5, Enum.EasingStyle.Sine)
 
 local effects = {}
 local currentRegion: string? = nil
+local appliedLook = nil -- (an arena's own look, while it's applied: ApplyLook)
+local savedWater = nil -- (the world's own water, while an arena's look has changed it)
+
+-- An arena look's water (THE DROWNED VAULT's), or the world's own back (nil).
+local function applyWater(water)
+	local terrain = Workspace.Terrain
+	if water then
+		savedWater = savedWater or { WaterColor = terrain.WaterColor, WaterTransparency = terrain.WaterTransparency, WaterReflectance = terrain.WaterReflectance, WaterWaveSize = terrain.WaterWaveSize, WaterWaveSpeed = terrain.WaterWaveSpeed }
+		for key, value in water do
+			(terrain :: any)[key] = value
+		end
+	elseif savedWater then
+		for key, value in savedWater do
+			(terrain :: any)[key] = value
+		end
+		savedWater = nil
+	end
+end
 local seenRegions = {}
 local revealed = {}
 local busyCamera = false
@@ -100,11 +118,18 @@ end
 -- same fields as a region's Lighting, and its ambience. ResetRegion hands back to the regions.
 function WorldController:ApplyLook(look, ambience: string?)
 	currentRegion = "__look"
+	appliedLook = look
+	applyWater(look.Water)
 	Lighting.ClockTime = look.ClockTime
 	TweenService:Create(Lighting, BLEND, { Brightness = look.Brightness, Ambient = look.Ambient, OutdoorAmbient = look.OutdoorAmbient, ExposureCompensation = look.Exposure or 0 }):Play()
 	TweenService:Create(effects.Atmosphere, BLEND, look.Atmosphere):Play()
 	TweenService:Create(effects.Grading, BLEND, look.Grading):Play()
 	TweenService:Create(effects.Bloom, BLEND, look.Bloom):Play()
+	-- (an open-air venue brings its own sky: STORMBREAK SUMMIT's storm clouds)
+	local clouds = look.Clouds and Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		TweenService:Create(clouds, BLEND, look.Clouds):Play()
+	end
 	local audio = controllers.AudioController
 	if audio and audio.SetAmbience then
 		audio:SetAmbience(ambience)
@@ -112,6 +137,8 @@ function WorldController:ApplyLook(look, ambience: string?)
 end
 
 function WorldController:ResetRegion()
+	appliedLook = nil
+	applyWater(nil)
 	currentRegion = nil -- (the next check applies wherever you are)
 end
 
@@ -168,32 +195,45 @@ function WorldController:IsCameraBusy(): boolean
 end
 
 ------------------------------------------------------------------------------------------
--- Lightning (Storm region)
+-- Lightning (the Storm region; STORMBREAK SUMMIT's look)
 ------------------------------------------------------------------------------------------
-local function lightningFlash()
+-- A flash and a bolt. Out in the distance (150-400 studs from where you're looking), or, with
+-- `near`, close by it: a strike right beside the fight. look.LightningLight (an arena's look)
+-- also throws the flash onto the fighters: a burst of cold light over them.
+local function lightningFlash(near: Vector3?, strength: number?)
+	local power = strength or 1
 	local grading = effects.Grading
 	local base = grading.Brightness
-	grading.Brightness = base + 0.35
+	grading.Brightness = base + 0.35 * power
 	TweenService:Create(grading, TweenInfo.new(0.35), { Brightness = base }):Play()
-	-- a bolt somewhere in the distance
-	local character = localPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return
+	local focus: Vector3
+	if near then
+		focus = near
+	elseif currentRegion == "__look" then
+		focus = camera.Focus.Position
+	else
+		local character = localPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		focus = root.Position
 	end
 	local rng = Random.new()
 	local a = rng:NextNumber(0, math.pi * 2)
-	local at = root.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(150, 400)
+	local at = focus + Vector3.new(math.cos(a), 0, math.sin(a)) * (near and rng:NextNumber(46, 70) or rng:NextNumber(150, 400))
 	local bolt = Instance.new("Model")
 	bolt.Name = "LightningBolt"
-	local prev = at + Vector3.new(0, 260, 0)
+	local top = near and 150 or 260
+	local prev = at + Vector3.new(0, top, 0)
 	for k = 1, 8 do
-		local p = at + Vector3.new(rng:NextNumber(-14, 14), 260 * (1 - k / 8) - 40, rng:NextNumber(-14, 14))
+		local p = at + Vector3.new(rng:NextNumber(-14, 14), top * (1 - k / 8) - (near and 2 or 40), rng:NextNumber(-14, 14))
 		local len = (p - prev).Magnitude
 		local seg = Instance.new("Part")
 		seg.Anchored = true
 		seg.CanCollide = false
 		seg.CanQuery = false
+		seg.CanTouch = false
 		seg.CastShadow = false
 		seg.Material = Enum.Material.Neon
 		seg.Color = Color3.fromRGB(215, 240, 255)
@@ -203,9 +243,34 @@ local function lightningFlash()
 		prev = p
 	end
 	bolt.Parent = Workspace:FindFirstChild("ClientEffects") or Workspace
-	task.delay(0.18, function()
+	if currentRegion == "__look" and appliedLook and appliedLook.LightningLight then
+		local light = Instance.new("Part")
+		light.Anchored, light.CanCollide, light.CanQuery, light.CanTouch = true, false, false, false
+		light.Transparency, light.Size = 1, Vector3.new(1, 1, 1)
+		light.Position = focus + Vector3.new(0, 26, 0)
+		local flash = Instance.new("PointLight")
+		flash.Color = Color3.fromRGB(200, 215, 255)
+		flash.Range = 60
+		flash.Brightness = 5 * power
+		flash.Parent = light
+		light.Parent = bolt
+		-- (a double flicker, like the real thing)
+		TweenService:Create(flash, TweenInfo.new(0.08), { Brightness = 0.6 }):Play()
+		task.delay(0.1, function()
+			flash.Brightness = 3.5 * power
+			TweenService:Create(flash, TweenInfo.new(0.3), { Brightness = 0 }):Play()
+		end)
+	end
+	task.delay(near and 0.45 or 0.18, function()
 		bolt:Destroy()
 	end)
+	return at
+end
+
+-- A strike beside the fight (UndergroundController: a knockdown at STORMBREAK SUMMIT). Returns
+-- where it hit, for the thunder.
+function WorldController:Lightning(near: Vector3?, strength: number?): Vector3?
+	return lightningFlash(near, strength)
 end
 
 ------------------------------------------------------------------------------------------
@@ -398,8 +463,8 @@ function WorldController:Start()
 				end
 			end
 
-			local region = currentRegion and WorldDefinitions.Regions[currentRegion] -- (nil for an arena's own look)
-			local look = region and region.Lighting
+			local region = currentRegion and WorldDefinitions.Regions[currentRegion]
+			local look = (currentRegion == "__look" and appliedLook) or (region and region.Lighting)
 			if look and look.Lightning and os.clock() >= nextFlash then
 				nextFlash = os.clock() + Random.new():NextNumber(4, 10)
 				lightningFlash()

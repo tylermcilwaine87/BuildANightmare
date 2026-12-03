@@ -638,6 +638,36 @@ local THEME_LOOKS = {
 		Grading = { Brightness = 0, Contrast = 0.16, Saturation = 0.12, TintColor = RGB(255, 236, 220) },
 		Bloom = { Intensity = 0.6, Size = 26, Threshold = 1.5 },
 	},
+	-- the summit: a black storm sky, cold blue-violet, lightning now and then (WorldController:
+	-- the flash lights the fighters too)
+	StormbreakSummit = {
+		Ambience = "StormAmbience",
+		ClockTime = 0, Brightness = 1.1, Exposure = 0.3, Ambient = RGB(78, 82, 120), OutdoorAmbient = RGB(70, 72, 112),
+		Atmosphere = { Density = 0.42, Offset = 0, Color = RGB(96, 100, 140), Decay = RGB(34, 30, 64), Glare = 0, Haze = 2.2 },
+		Grading = { Brightness = 0, Contrast = 0.2, Saturation = -0.05, TintColor = RGB(228, 232, 255) },
+		Bloom = { Intensity = 0.6, Size = 26, Threshold = 1.5 },
+		Clouds = { Cover = 0.92, Density = 0.8, Color = RGB(46, 48, 70) },
+		Lightning = true,
+		LightningLight = true,
+	},
+	-- the hall of mirrors: cool, bright and clean (nothing hazy between you and the fight)
+	MirrorChamber = {
+		Ambience = "MirrorAmbience",
+		ClockTime = 0, Brightness = 1.2, Exposure = 0.4, Ambient = RGB(116, 112, 146), OutdoorAmbient = RGB(100, 98, 130),
+		Atmosphere = { Density = 0.18, Offset = 0, Color = RGB(200, 200, 235), Decay = RGB(80, 70, 120), Glare = 0, Haze = 0.6 },
+		Grading = { Brightness = 0.02, Contrast = 0.16, Saturation = 0.02, TintColor = RGB(244, 246, 255) },
+		Bloom = { Intensity = 0.7, Size = 24, Threshold = 1.3 },
+	},
+	-- the drowned vault: deep teal murk, the glow of things growing in it
+	DrownedVault = {
+		Ambience = "AbyssAmbience",
+		ClockTime = 0, Brightness = 0.9, Exposure = 0.42, Ambient = RGB(76, 116, 122), OutdoorAmbient = RGB(60, 96, 104),
+		Atmosphere = { Density = 0.36, Offset = 0, Color = RGB(40, 104, 110), Decay = RGB(12, 36, 46), Glare = 0, Haze = 1.7 },
+		Grading = { Brightness = 0, Contrast = 0.18, Saturation = 0.08, TintColor = RGB(225, 250, 248) },
+		Bloom = { Intensity = 0.7, Size = 26, Threshold = 1.3 },
+		-- (clear teal water, lit from underneath: WorldController puts the world's back after)
+		Water = { WaterColor = RGB(22, 120, 118), WaterTransparency = 0.55, WaterReflectance = 0.35, WaterWaveSize = 0.06, WaterWaveSpeed = 4 },
+	},
 }
 
 -- a burst of particles at `position` (dust in the Pit, sparks in the Furnace)
@@ -709,6 +739,33 @@ local function venueImpact(data)
 		controllers.AudioController:Play("MetalClang", position)
 	elseif theme == "ColossusDome" and data.KnockedDown then
 		controllers.AudioController:Play("Victory") -- (the stadium erupts)
+	elseif theme == "StormbreakSummit" then
+		-- the storm answers a knockdown: lightning strikes right beside the deck, the thunder
+		-- from out there (where it hit, so it sits under the fight's own sounds); a guard
+		-- broken gets a flash off in the distance
+		if data.KnockedDown then
+			local hit = controllers.WorldController:Lightning(position, 1.4)
+			if hit then
+				controllers.AudioController:Play("LightningCrack", hit)
+			end
+		elseif data.GuardBroken then
+			controllers.WorldController:Lightning(nil, 0.6)
+		end
+	elseif theme == "MirrorChamber" then
+		-- glass: a glitter of shards off the blow, a chime (a knockdown: the crack of a mirror)
+		burst(position, "rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(200, 240, 255), data.KnockedDown and 60 or 26, 16, 0.5, true)
+		controllers.AudioController:Play(data.KnockedDown and "GlassShatter" or "CrystalChime", position)
+	elseif theme == "DrownedVault" then
+		-- the old stone cracks, spray goes up; a knockdown stirs something in the abyss
+		burst(floor, "rbxasset://textures/particles/smoke_main.dds", Color3.fromRGB(150, 220, 215), data.KnockedDown and 26 or 10, 12, 1.6)
+		controllers.AudioController:Play("RockDebris", position)
+		if data.KnockedDown then
+			local away = (position - Workspace.CurrentCamera.CFrame.Position) * Vector3.new(1, 0, 1)
+			away = away.Magnitude > 0.1 and away.Unit or Vector3.xAxis
+			task.delay(0.6, function()
+				controllers.AudioController:Play("BeastRoar", position + away * 120 - Vector3.new(0, 40, 0))
+			end)
+		end
 	end
 end
 
@@ -721,9 +778,90 @@ end
 -- SPACE (or the button) asks to skip; when both fighters have, the server moves on.
 local GOLD_LIGHT = RGB(255, 205, 90)
 
+-- THE MIRROR CHAMBER's entrances: a pane of mirror-glass stands beside the walk-out (on the far
+-- side from the camera) and the fighter's reflection walks out in it, step for step: every
+-- visible part copied and reflected across the pane each frame.
+local function clearMirror()
+	if ui.Mirror then
+		ui.Mirror.Folder:Destroy()
+		ui.Mirror = nil
+	end
+end
+
+local function mirrorWalk(model: Model, stop: CFrame, h: number)
+	local look, right = stop.LookVector, stop.RightVector
+	if not ui.Mirror or ui.Mirror.Model ~= model then
+		clearMirror()
+		local origin = stop.Position - right * (h * 0.55 + 4)
+		local folder = Instance.new("Model")
+		folder.Name = "UGMirror"
+		local center = origin - look * 12 + Vector3.new(0, h * 0.8 + 1, 0)
+		local frame = CFrame.lookAt(center, center + right)
+		local size = Vector3.new(36, h * 1.6 + 4, 0.3)
+		local function piece(cf: CFrame, partSize: Vector3, color: Color3, material: Enum.Material, transparency: number)
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.CFrame, p.Size, p.Color, p.Material, p.Transparency = cf, partSize, color, material, transparency
+			p.Parent = folder
+			return p
+		end
+		-- (a clear sheet, barely tinted, in a lit frame: Glass would blur the reflection)
+		local pane = piece(frame, size, RGB(200, 225, 255), Enum.Material.SmoothPlastic, 1)
+		for _, y in { -1, 1 } do
+			piece(frame * CFrame.new(0, y * size.Y / 2, 0), Vector3.new(size.X, 0.3, 0.4), RGB(130, 235, 255), Enum.Material.Neon, 0)
+		end
+		for _, x in { -1, 1 } do
+			piece(frame * CFrame.new(x * size.X / 2, 0, 0), Vector3.new(0.3, size.Y, 0.4), RGB(130, 235, 255), Enum.Material.Neon, 0)
+		end
+		local ghost = Instance.new("Model")
+		ghost.Name = "Reflection"
+		ghost.Parent = folder
+		local links = {}
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 0.95 and part.Name ~= "HumanoidRootPart" then
+				local copy = part:Clone()
+				if copy then
+					for _, child in copy:GetChildren() do
+						if not (child:IsA("DataModelMesh") or child:IsA("SurfaceAppearance") or child:IsA("Decal")) then
+							child:Destroy()
+						end
+					end
+					copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch, copy.CastShadow = true, false, false, false, false
+					copy.Transparency = math.max(part.Transparency, 0.3)
+					copy.Color = part.Color:Lerp(RGB(190, 230, 255), 0.3)
+					copy.Parent = ghost
+					table.insert(links, { part, copy })
+				end
+			end
+		end
+		-- (a cold outline round the reflection, so it reads as the fighter's double)
+		local outline = Instance.new("Highlight")
+		outline.FillColor, outline.FillTransparency = RGB(150, 230, 255), 0.75
+		outline.OutlineColor, outline.OutlineTransparency = RGB(170, 240, 255), 0.15
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Adornee = ghost
+		outline.Parent = ghost
+		folder.Parent = Workspace
+		TweenService:Create(pane, TweenInfo.new(0.6), { Transparency = 0.9 }):Play()
+		ui.Mirror = { Model = model, Folder = folder, Links = links, Origin = origin, Normal = right }
+	end
+	local m = ui.Mirror
+	local n = m.Normal
+	for _, link in m.Links do
+		local cf = link[1].CFrame
+		local pos = cf.Position
+		local up = cf.UpVector - n * (2 * cf.UpVector:Dot(n))
+		local back = -cf.LookVector + n * (2 * cf.LookVector:Dot(n))
+		-- (a mirror image is a left-handed frame: this is it flipped along the part's own X too,
+		-- which a reflection at this size doesn't show)
+		link[2].CFrame = CFrame.fromMatrix(pos - n * (2 * (pos - m.Origin):Dot(n)), up:Cross(back), up, back)
+	end
+end
+
 local function stopEntrance(restoreCamera: boolean)
 	ui.IntroToken = (ui.IntroToken or 0) + 1
 	RunService:UnbindFromRenderStep("UGEntranceCam")
+	clearMirror()
 	if ui.Spot then
 		ui.Spot:Destroy()
 		ui.Spot = nil
@@ -851,6 +989,7 @@ function UndergroundController:Intro(data)
 		local which = t < sweep and 1 or (t < sweep + beat and 2 or (t < sweep + beat * 2 and 3 or 4))
 		if which >= 4 then
 			-- (the server's countdown takes over in a moment: hold the last shot)
+			clearMirror()
 			return
 		end
 		-- the card for this beat
@@ -867,6 +1006,7 @@ function UndergroundController:Intro(data)
 				ui.Spot:Destroy()
 				ui.Spot = nil
 			end
+			clearMirror()
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
 		if which == 1 then
@@ -903,6 +1043,9 @@ function UndergroundController:Intro(data)
 		local focus = root and (root.Position + Vector3.new(0, h * 0.08, 0)) or (stop.Position + Vector3.new(0, 3, 0))
 		camera.FieldOfView = 55
 		camera.CFrame = CFrame.lookAt(eye, focus)
+		if ui.Theme == "MirrorChamber" and root then
+			mirrorWalk(model, stop, h)
+		end
 		-- a key light on whoever is walking out (the house lights are down), in its corner's
 		-- colour from behind and white from the front
 		if root then
