@@ -1034,7 +1034,8 @@ function UndergroundService:DevCosmetic(player: Player, kind: string, id: string
 		return false
 	end
 	local profile = self.Services.PlayerDataService:Get(player)
-	local def = (kind == "Intro" and UGCosmetics.IntroById or UGCosmetics.VictoryById)[id]
+	local list = UGCosmetics.ByKind(kind)
+	local def = list and list[id]
 	if not profile or not def then
 		return false
 	end

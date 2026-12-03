@@ -294,6 +294,19 @@ local function hasAbility(model: Model, needs): boolean
 	return false
 end
 
+-- Is this chain just an ability's opening (AbilityStarts: "T" for the tentacle lash)?
+local function abilityToken(chain: string?): boolean
+	if not chain or chain == "" or not F.AbilityStarts then
+		return false
+	end
+	for _, token in F.AbilityStarts do
+		if token == chain then
+			return true
+		end
+	end
+	return false
+end
+
 local function movesFor(brain)
 	return brain.model:GetAttribute("Archetype") == "Quadruped" and F.Moves.Quadruped or F.Moves.Biped
 end
@@ -380,7 +393,9 @@ function UndergroundFightService:Action(player: Player, kind: string)
 	local ai = services.NightmareAIService
 	if ai:IsBusy(brain) then
 		local wait = brain.busyUntil - now
-		if wait > 0 and wait <= F.BufferTime then
+		-- (a press during an ability that opens a string is held longer: AbilityFollowBuffer)
+		local window = (abilityToken(state.Chain) and F.AbilityFollowBuffer) or F.BufferTime
+		if wait > 0 and wait <= window then
 			state.Buffered = kind
 			local token = (state.BufferToken or 0) + 1
 			state.BufferToken = token

@@ -318,9 +318,32 @@ function PossessionService:PossessedGuard(player: Player, wanted: boolean, low: 
 	end
 end
 
-function PossessionService:PossessedAbility(player: Player, slot: number)
-	local brain = activeBrain(self, player)
+function PossessionService:PossessedAbility(player: Player, slot: number, heldUntil: number?)
+	local brain, busyBrain = activeBrain(self, player)
+	local state = states[player]
 	if not brain then
+		-- (busy: mid-blow, or flinching from one. The press is held until it's free, up to
+		-- AbilityHold, rather than lost: a later press replaces it)
+		local now = os.clock()
+		heldUntil = heldUntil or now + P.AbilityHold
+		if busyBrain and state and now < heldUntil and not self.Services.BlockService:IsHolding(busyBrain.model) then
+			local token = (state.abilityToken or 0) + 1
+			state.abilityToken = token
+			local wait = math.clamp(busyBrain.busyUntil - now, 0.03, heldUntil - now)
+			task.delay(wait + 0.01, function()
+				if state.abilityToken == token then
+					self:PossessedAbility(player, slot, heldUntil)
+				end
+			end)
+		end
+		return
+	end
+	if state then
+		state.abilityToken = (state.abilityToken or 0) + 1 -- (this press goes now: drop a held one)
+	end
+	-- NIGHTMARE UNDERGROUND: a bound fighter casts under the fight's rules (not while it's down,
+	-- staggered, guard-broken, or frozen in its corner)
+	if state and state.Bound and not self.Services.UndergroundFightService:CanAct(player, brain) then
 		return
 	end
 	local abilities = self.Services.AbilityService

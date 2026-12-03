@@ -752,6 +752,9 @@ Config.Possession = {
 	HandlerDamageReduction = 0.5, -- channelling Handler takes half damage (not immune)
 	InterruptKnockback = 30, -- hits this strong (or Heavy) on the Handler break possession
 	Gains = { HandlerHit = 5, NightmareHit = 2, CommandedHit = 3, AbilityHit = 4, PerfectDodge = 15 },
+	-- an ability pressed while the Nightmare is busy (mid-blow, flinching) is held this long for
+	-- it to come free, instead of being lost
+	AbilityHold = 0.6,
 	MaxDistanceFromHandler = 90,
 	SpeedTolerance = 1.8, -- anti-teleport: max allowed speed = MoveSpeed x this (+ dodge)
 	DodgeCooldown = 1.0,
@@ -1091,6 +1094,9 @@ do
 	end
 	F.Ends.SLLH, F.Ends.ZLLH, F.Ends.TLLH = true, true, true
 	F.AbilityStarts = { TentacleLash = "T" }
+	-- (after an ability that opens a string, a press any time in its last AbilityFollowBuffer
+	-- seconds is held for the moment it ends: players click while the tentacle is still out)
+	F.AbilityFollowBuffer = 1.0
 	local reactions = Config.Nightmare.Reactions
 	for action, react in { UG_ClawRake = "HookL", UG_PredatorBite = "Heavy", UG_HeavyThrow = "Heavy", UG_ShockJab = "Jab", UG_LungeStrike = "Cross", UG_ChargedFinisher = "Upper", UG_TentaclePull = "Body", UG_AbyssBite = "Heavy", UG_AbyssalSlam = "Heavy" } do
 		reactions[action] = reactions[action] or { react }

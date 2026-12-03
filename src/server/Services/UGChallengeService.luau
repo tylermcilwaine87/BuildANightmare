@@ -425,6 +425,21 @@ end
 ------------------------------------------------------------------------------------------
 -- Requests and the clock
 ------------------------------------------------------------------------------------------
+-- Studio (DevBridge): set how far up the ladder a test player has got ("Best", n), so any rung
+-- can be fought in a test.
+function UGChallengeService:Dev(player: Player, what: string, value)
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local profile = self.Services.PlayerDataService:Get(player)
+	if what == "Best" and profile then
+		profile.Underground = profile.Underground or {}
+		profile.Underground.ChallengeBest = math.clamp(tonumber(value) or 0, 0, #LADDER)
+		return profile.Underground.ChallengeBest
+	end
+	return nil
+end
+
 function UGChallengeService:Request(player: Player, action, index)
 	if action == "State" then
 		return self:State(player)
