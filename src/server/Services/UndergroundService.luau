@@ -860,8 +860,14 @@ function UndergroundService:Propose(a: Player, b: Player, kind: string, opts)
 		Start = opts and opts.Start or nil, -- (cross-server: UGMatchmakingService starts it its own way)
 		OnClosed = opts and opts.OnClosed or nil,
 	}
+	-- (the wait a newcomer can expect: whoever was searching first. The other one found a
+	-- fighter already waiting, a wait of nothing that nobody sitting on the queue screen sees.)
+	local longest = 0
 	for _, player in entry.Players do
-		noteWait(kind, now - entry.Joined[player])
+		longest = math.max(longest, now - entry.Joined[player])
+	end
+	noteWait(kind, longest)
+	for _, player in entry.Players do
 		joinedAt[player] = nil
 		pending[player] = entry
 	end
@@ -954,7 +960,9 @@ function UndergroundService:CloseFound(entry, why: string, by: Player?)
 	else
 		for _, player in entry.Players do
 			if player.Parent then
-				if entry.Accepted[player] and player ~= by then
+				-- (only whoever turned it down, walked away or let it run out is to blame)
+				local blamed = player == by or (why == "Timeout" and not entry.Accepted[player])
+				if not blamed then
 					duel.DuelEvent:FireClient(player, "UGFoundClosed", { Id = entry.Id, Text = "Your opponent didn't accept. Back in the queue, at the front." })
 					self:Requeue(player, entry.Kind, entry.Joined[player])
 				else
@@ -1501,6 +1509,7 @@ function UndergroundService:Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		self:Leave(player, nil)
+		lockedOut[player] = nil
 		publishQueue(self)
 	end)
 

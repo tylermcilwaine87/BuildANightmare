@@ -48,6 +48,7 @@ local controllers
 local ui = {}
 local queue = nil -- the last "UGQueue" while searching (nil: not searching)
 local minimised = false
+local pillSecond = -1 -- (the pill's clock, last second shown)
 local found = nil -- the MATCH FOUND on screen
 local spinning = {} -- [portrait clone] = when it started turning
 
@@ -148,6 +149,7 @@ local function buildScreen()
 	ui.Division = UIKit.Label({ Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.6, 0, 0, 30), Font = UIKit.FontDisplay, MaxTextSize = 28, Parent = division })
 	ui.Rating = UIKit.Label({ Position = UDim2.new(0.6, 0, 0, 10), Size = UDim2.new(0.4, -12, 0, 24), Font = UIKit.FontSmall, TextXAlignment = RIGHT, TextColor3 = C.Text, MaxTextSize = 18, Parent = division })
 	ui.DivBar = UIKit.Bar({ Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 10), Color = GOLD, Parent = division })
+	ui.DivBar.Label.Visible = false -- (the note under it says how far)
 	ui.DivNote = UIKit.Label({ Position = UDim2.fromOffset(12, 55), Size = UDim2.new(1, -24, 0, 15), Font = UIKit.FontSmall, TextColor3 = C.SubText, MaxTextSize = 11, Parent = division })
 	local record = UIKit.New("Frame", { Position = UDim2.fromOffset(0, 136), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = right })
 	ui.Wins = statBox(record, 0, "WINS")
@@ -202,6 +204,7 @@ end
 
 function UGQueueController:Minimise()
 	minimised = true
+	pillSecond = -1
 	if ui.Gui then
 		ui.Gui.Enabled = false
 	end
@@ -266,15 +269,29 @@ function UGQueueController:Refresh()
 		line ..= ("  ·  %d in other servers"):format(queue.Elsewhere)
 	end
 	ui.Line1.Text = line
-	ui.Line3.Text = queue.Estimate and ("ESTIMATED WAIT  ~%s  (from recent fights found here)"):format(clock(queue.Estimate)) or ""
+	if queue.Estimate then
+		local wait = queue.Estimate < 10 and "under 10 seconds" or ("about " .. clock(queue.Estimate))
+		ui.Line3.Text = ("ESTIMATED WAIT  %s  (from recent fights found here)"):format(wait)
+	else
+		ui.Line3.Text = ""
+	end
 end
 
--- Every frame while the screen is up: the clock, the dots, the ranked window widening.
+-- Every frame while searching: the clock, the dots, the ranked window widening (minimised:
+-- just the pill's clock, once a second).
 local function tick()
-	if not queue or not ui.Gui or not ui.Gui.Enabled then
+	if not queue then
 		return
 	end
 	local waited = Workspace:GetServerTimeNow() - (queue.Since or Workspace:GetServerTimeNow())
+	if not ui.Gui or not ui.Gui.Enabled then
+		local second = math.max(0, math.floor(waited))
+		if minimised and second ~= pillSecond then
+			pillSecond = second
+			controllers.UndergroundController:SetQueue(queue, second)
+		end
+		return
+	end
 	ui.Timer.Text = clock(waited)
 	ui.Status.Text = "SEARCHING" .. string.rep(".", 1 + math.floor(os.clock() * 2) % 3)
 	if queue.Kind == "Ranked" then
@@ -330,6 +347,7 @@ function UGQueueController:SetQueue(data)
 	if data.Searching then
 		local fresh = queue == nil
 		queue = data
+		pillSecond = -1 -- (the pill was just redrawn without its clock: put it back next frame)
 		if fresh and not minimised then
 			self:Open() -- (you just started searching)
 		elseif ui.Gui and ui.Gui.Enabled then
@@ -378,6 +396,7 @@ local function buildFound()
 	ui.FoundVs = UIKit.Label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 220), Size = UDim2.fromOffset(80, 60), Font = UIKit.FontPunch, TextXAlignment = CENTER, TextColor3 = GOLD, TextStrokeTransparency = 0.1, MaxTextSize = 56, Text = "VS", Parent = frame })
 	ui.FoundRival = UIKit.Label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 422), Size = UDim2.new(1, 0, 0, 20), Font = UIKit.FontSmall, TextXAlignment = CENTER, TextColor3 = RGB(255, 150, 120), MaxTextSize = 15, Parent = frame })
 	ui.FoundBar = UIKit.Bar({ Position = UDim2.new(0.5, -300, 0, 448), Size = UDim2.fromOffset(600, 10), Color = GOLD, Parent = frame })
+	ui.FoundBar.Label.Visible = false
 	ui.FoundClock = UIKit.Label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 458), Size = UDim2.fromOffset(200, 18), Font = UIKit.FontSmall, TextXAlignment = CENTER, TextColor3 = C.SubText, MaxTextSize = 13, Parent = frame })
 	ui.Accept = UIKit.Button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -10, 0, 482), Size = UDim2.fromOffset(240, 54), BackgroundColor3 = RGB(40, 130, 60), Text = "ACCEPT", MaxTextSize = 26, Parent = frame }, function()
 		UGQueueController:Answer(true)
