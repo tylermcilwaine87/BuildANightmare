@@ -159,9 +159,14 @@ function UndergroundController:BuildGui()
 	-- the queue pill (outside a match)
 	local queueGui = UIKit.New("ScreenGui", { Name = "UndergroundQueueGui", ResetOnSpawn = false, DisplayOrder = 16, Enabled = false, Parent = localPlayer.PlayerGui })
 	ui.QueueGui = queueGui
-	local pill = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(560, 40), BackgroundColor3 = STEEL, BackgroundTransparency = 0.1, Parent = queueGui }, { UIKit.Corner(20), UIKit.Stroke(RED, 2, 0.2) })
+	local pill = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(640, 40), BackgroundColor3 = STEEL, BackgroundTransparency = 0.1, Parent = queueGui }, { UIKit.Corner(20), UIKit.Stroke(RED, 2, 0.2) })
 	UIKit.AutoScale(pill)
 	ui.QueueText = UIKit.Label({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.Text, MaxTextSize = 15, Parent = pill })
+	-- (click it: the queue screen again, UGQueueController)
+	local reopen = UIKit.New("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", Parent = pill })
+	reopen.Activated:Connect(function()
+		controllers.UGQueueController:Open()
+	end)
 
 	self:BuildCount(gui)
 	self:BuildCard(gui)
@@ -1223,14 +1228,17 @@ function UndergroundController:ApplyState(data)
 	ui.Score.Text = ("%d — %d"):format(data.MyScore or 0, data.OpponentScore or 0)
 end
 
-function UndergroundController:SetQueue(data)
+-- waited: seconds searched so far (UGQueueController ticks it while the screen is minimised)
+function UndergroundController:SetQueue(data, waited: number?)
 	if not ui.QueueGui then
 		return
 	end
-	local searching = data.Searching == true and not state
+	-- (the pill only while the queue screen is minimised)
+	local searching = data.Searching == true and not state and not controllers.UGQueueController:IsOpen()
 	ui.QueueGui.Enabled = searching
 	if searching then
-		ui.QueueText.Text = ("NIGHTMARE UNDERGROUND  ·  %ssearching for an opponent  ·  %d in the queue"):format(data.Kind == "Ranked" and "RANKED  ·  " or "", data.Waiting or 1)
+		local clock = waited and ("%d:%02d  ·  "):format(waited // 60, waited % 60) or "·  "
+		ui.QueueText.Text = ("NIGHTMARE UNDERGROUND  ·  %ssearching  %s%d in the queue  ·  click to open"):format(data.Kind == "Ranked" and "RANKED  ·  " or "", clock, data.Waiting or 1)
 	end
 end
 

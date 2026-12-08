@@ -883,6 +883,14 @@ Config.Underground = {
 	-- the crowd (Sweep), then each fighter in turn (Beat): it walks out to ringside (Walk) and
 	-- performs its entrance (UGCosmetics). Both players pressing SKIP ends it early.
 	Entrance = { Sweep = 2.6, Beat = 5.2, Walk = 2.8 },
+	-- MATCH FOUND: both fighters get ReadyTime seconds to ACCEPT. Whoever declines (or lets it
+	-- run out, or leaves) is out of the queue and can't queue again for DeclineLockout seconds;
+	-- whoever accepted goes back to the FRONT of the queue, keeping the time they'd waited.
+	Ready = { Time = 12, DeclineLockout = 20 },
+	-- the queue screen's ESTIMATED WAIT: only from real waits (how long the last fighters
+	-- matched in this server searched), at least EstimateMin of them in the last EstimateWindow
+	-- seconds; otherwise no estimate is shown
+	Queue = { EstimateSamples = 12, EstimateWindow = 900, EstimateMin = 3 },
 	-- THE UNDERGROUND TOURNAMENT (UGTournamentService): a knockout bracket for this server's
 	-- players; the host starts it once Minimum have signed up (Studio: StudioMinimum), it starts
 	-- by itself at Size
