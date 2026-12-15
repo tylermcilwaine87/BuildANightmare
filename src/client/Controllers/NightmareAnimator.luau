@@ -263,6 +263,33 @@ local function jointsOf(def)
 	return joints
 end
 
+-- the joints a clip takes from the gait: all it keys, but a leg it never turns more than
+-- STANDING_LEG degrees stays the gait's (it's standing on it)
+local STANDING_LEG = 25
+local clipTakes = setmetatable({}, { __mode = "k" })
+local function clipJoints(def)
+	local joints = clipTakes[def]
+	if not joints then
+		local swing = {}
+		for _, key in def.Keys do
+			for name, value in key do
+				if type(value) == "table" and name:sub(1, 9) == "Sub_Legs_" then
+					swing[name] = math.max(swing[name] or 0, math.abs(value[1] or 0), math.abs(value[2] or 0), math.abs(value[3] or 0))
+				end
+			end
+		end
+		joints = {}
+		for name in jointsOf(def) do
+			-- (and the body height stays the gait's to correct, so that standing foot stays in reach)
+			if name ~= "Joint_Core" and not (swing[name] and swing[name] <= STANDING_LEG) then
+				joints[name] = true
+			end
+		end
+		clipTakes[def] = joints
+	end
+	return joints
+end
+
 local function hitTime(def): number
 	for _, marker in def.Markers or {} do
 		if marker[2] == "Hit" then
@@ -791,7 +818,10 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			end
 		end
 		if state.pose then
-			keep(jointsOf(state.pose.Def))
+			-- (a leg the clip only shifts a little is the one it stands on: the gait keeps that
+			-- foot planted; a leg it swings, a kick or a knee, is the clip's. Measured live: the
+			-- roundhouse's standing foot slid 1 stud when the clip had both legs)
+			keep(clipJoints(state.pose.Def))
 		end
 		if state.track then
 			keep(state.trackJoints)
