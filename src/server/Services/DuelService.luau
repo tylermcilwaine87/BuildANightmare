@@ -251,6 +251,9 @@ local function isBusy(self, player: Player): (boolean, string?)
 	if self.Services.UndergroundService:IsMatchFound(player) then
 		return true, "about to fight (MATCH FOUND)"
 	end
+	if self.Services.UGMatchmakingService:IsTravelling(player) then
+		return true, "on the way to a fight in another server"
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
@@ -467,6 +470,10 @@ function DuelService:Challenge(from: Player, targetUserId, bestOf, team)
 end
 
 function DuelService:Respond(player: Player, requestId, accept)
+	-- (a challenge from a friend in another server: UGMatchmakingService)
+	if type(requestId) == "string" and string.sub(requestId, 1, 2) == "X:" then
+		return self.Services.UGMatchmakingService:AnswerInvite(player, string.sub(requestId, 3), accept == true)
+	end
 	local request = type(requestId) == "string" and requests[requestId]
 	if not request or request.To ~= player then
 		return { Ok = false, Error = "That request has expired." }
@@ -608,6 +615,7 @@ function DuelService:StartMatch(a, b, bestOf: number, opts)
 		Ranked = ranked,
 		UGRanked = mode == "Underground" and opts and opts.UGRanked == true or nil, -- (the Underground ranked queue)
 		Tournament = mode == "Underground" and opts and opts.Tournament or nil, -- (UGTournamentService: its bracket slot)
+		UGCross = mode == "Underground" and opts and opts.UGCross or nil, -- (UGMatchmakingService: a fight in an arena server, its match id)
 		BestOf = bestOf,
 		Teams = teams,
 		TeamSize = #teams[1],
@@ -1030,6 +1038,17 @@ function DuelService:Cleanup(match)
 	end
 end
 
+-- A fight that has run far past any sane length (an arena server's watchdog,
+-- UGMatchmakingService: a stuck match): called off as a draw.
+function DuelService:CallOff(match)
+	if match.State == "Ended" or match.Closed then
+		return
+	end
+	match.Token += 1 -- (stops the round's own timers)
+	self:Broadcast(match, "Banner", { Title = "THE FIGHT IS CALLED OFF", Subtitle = "It ran far past the time limit: a draw." })
+	self:EndMatch(match, nil, "Decision")
+end
+
 -- FORFEIT forfeits for your whole side (team duels included).
 function DuelService:Forfeit(player: Player)
 	-- (the Champion's Challenge isn't a match: giving up there is a loss to the champion)
@@ -1179,6 +1198,8 @@ function DuelService:Start()
 			return self.Services.RankedService:Join(player)
 		elseif action == "UGChallenge" then
 			return self:ChallengeUnderground(player, a1) -- (the district's private duel station)
+		elseif action == "UGChallengeFriend" then
+			return self.Services.UGMatchmakingService:Invite(player, a1) -- (a friend in another server)
 		elseif action == "UGTitle" then
 			return self.Services.UGRankedService:EquipTitle(player, a1) -- (the stats terminal)
 		elseif action == "UGAfter" then

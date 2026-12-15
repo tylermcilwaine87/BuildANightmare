@@ -404,7 +404,7 @@ local function buildFound()
 	ui.Decline = UIKit.Button({ Position = UDim2.new(0.5, 10, 0, 482), Size = UDim2.fromOffset(180, 54), BackgroundColor3 = RGB(70, 40, 40), Text = "DECLINE", MaxTextSize = 20, Parent = frame }, function()
 		UGQueueController:Answer(false)
 	end)
-	ui.FoundNote = UIKit.Label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 540), Size = UDim2.new(1, 0, 0, 18), Font = UIKit.FontBody, TextXAlignment = CENTER, TextColor3 = C.SubText, MaxTextSize = 13, Parent = frame })
+	ui.FoundNote = UIKit.Label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 540), Size = UDim2.new(0.8, 0, 0, 34), Font = UIKit.FontBody, TextXAlignment = CENTER, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.SubText, MaxTextSize = 13, Parent = frame })
 	ui.Flash = UIKit.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 10, Parent = gui })
 end
 
@@ -456,6 +456,9 @@ function UGQueueController:Found(data)
 	local rival = data.Rival
 	ui.FoundRival.Text = rival and ("YOU'VE MET BEFORE  ·  YOUR RECORD AGAINST THEM  %d - %d - %d"):format(rival.W or 0, rival.L or 0, rival.D or 0) or ""
 	ui.FoundNote.Text = ("Accept to fight. Turning it down takes you out of the queue for %ds."):format(Config.Underground.Ready.DeclineLockout)
+	if data.Elsewhere then
+		ui.FoundNote.Text ..= "  They're in another server: you'll both go to an arena server, then come back."
+	end
 	ui.FoundNote.TextColor3 = C.SubText
 	ui.Accept.Visible, ui.Decline.Visible = true, true
 	ui.Accept.Text = "ACCEPT"
@@ -515,7 +518,7 @@ function UGQueueController:FoundClosed(data)
 		ui.FoundTitle.Text = "GET READY"
 		ui.FoundScale.Scale = 1.4
 		TweenService:Create(ui.FoundScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		ui.FoundNote.Text = "Into the arena..."
+		ui.FoundNote.Text = data.Elsewhere and "Travelling to the arena server..." or "Into the arena..."
 		controllers.AudioController:Play("DuelBell")
 	else
 		ui.FoundTitle.Text = "NO FIGHT"
@@ -523,12 +526,48 @@ function UGQueueController:FoundClosed(data)
 		ui.FoundNote.Text = data.Text or "The match didn't happen."
 		ui.FoundNote.TextColor3 = C.Warn
 	end
-	task.delay(data.Go and 1.6 or 2.8, function()
+	task.delay(data.Go and (data.Elsewhere and 6 or 1.6) or 2.8, function()
 		if found and found.Id == id then
 			found = nil
 			ui.Found.Enabled = false
 		end
 	end)
+end
+
+------------------------------------------------------------------------------------------
+-- An arena server (UGMatchmakingService): you're here, waiting for the other fighter
+------------------------------------------------------------------------------------------
+local arrival = nil -- { Deadline (server time), Opponent }
+
+-- DuelEvent "UGArrive": { Waiting, Opponent, Kind, Deadline } or { Done = true }
+function UGQueueController:Arrive(data)
+	if type(data) ~= "table" then
+		return
+	end
+	if data.Done then
+		arrival = nil
+		if ui.Arrive then
+			ui.Arrive.Enabled = false
+		end
+		return
+	end
+	if not ui.Arrive then
+		local gui = UIKit.New("ScreenGui", { Name = "UGArriveGui", ResetOnSpawn = false, DisplayOrder = 39, IgnoreGuiInset = true, Parent = localPlayer:WaitForChild("PlayerGui") })
+		UIKit.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = gui })
+		local frame = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(700, 200), BackgroundTransparency = 1, Parent = gui })
+		UIKit.AutoScale(frame)
+		UIKit.Label({ Size = UDim2.new(1, 0, 0, 70), Font = UIKit.FontDisplay, TextXAlignment = CENTER, TextColor3 = GOLD, TextStrokeTransparency = 0.1, MaxTextSize = 64, Text = "THE ARENA", Parent = frame })
+		ui.ArriveKind = UIKit.Label({ Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, 24), Font = UIKit.FontSmall, TextXAlignment = CENTER, TextColor3 = C.Text, MaxTextSize = 17, Parent = frame })
+		ui.ArriveText = UIKit.Label({ Position = UDim2.fromOffset(0, 110), Size = UDim2.new(1, 0, 0, 26), Font = UIKit.FontBody, TextXAlignment = CENTER, TextColor3 = C.Text, MaxTextSize = 19, Parent = frame })
+		ui.ArriveClock = UIKit.Label({ Position = UDim2.fromOffset(0, 142), Size = UDim2.new(1, 0, 0, 20), Font = UIKit.FontSmall, TextXAlignment = CENTER, TextColor3 = C.SubText, MaxTextSize = 14, Parent = frame })
+		ui.Arrive = gui
+	end
+	arrival = { Deadline = data.Deadline or (Workspace:GetServerTimeNow() + 60), Opponent = tostring(data.Opponent or "your opponent") }
+	local kind = KIND[data.Kind] or { Title = "PRIVATE DUEL", Color = RGB(200, 120, 255) }
+	ui.ArriveKind.Text = ("%s  ·  BEST OF %d  ·  AN ARENA SERVER OF YOUR OWN"):format(kind.Title, Config.Underground.BestOf)
+	ui.ArriveKind.TextColor3 = kind.Color
+	ui.ArriveText.Text = ("Waiting for %s to arrive..."):format(arrival.Opponent)
+	ui.Arrive.Enabled = true
 end
 
 ------------------------------------------------------------------------------------------
@@ -543,6 +582,11 @@ function UGQueueController:Start()
 				local t = os.clock() - started
 				clone:PivotTo(CFrame.Angles(0, t * 0.6, 0) * CFrame.new(0, math.sin(t * 2) * 0.15, 0))
 			end
+		end
+		-- the arena server's arrival clock
+		if arrival and ui.Arrive and ui.Arrive.Enabled then
+			local left = math.max(0, arrival.Deadline - Workspace:GetServerTimeNow())
+			ui.ArriveClock.Text = ("If they haven't arrived in %ds, no result: you go back to the hub."):format(math.ceil(left))
 		end
 		-- MATCH FOUND's clock
 		if found and not found.Closed and ui.Found and ui.Found.Enabled then

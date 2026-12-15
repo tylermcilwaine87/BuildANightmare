@@ -157,6 +157,24 @@ Monetization.Products = {
 		Id = 0, Price = 99, Name = "Server Luck (15 min)", Icon = "🌟", Category = "Gym", Luck = true,
 		Text = "EVERYONE in this server gets 2x gym luck for 15 minutes, and they'll know it was you.", ServerLuck = 900,
 	},
+
+	-- NIGHTMARE UNDERGROUND cosmetics for Robux: the Fighting District's LOCKER (entrances,
+	-- victory poses) and your FIGHTER CARD picker sell these next to their coin price (not the
+	-- SHOP tabs: Category "Underground" isn't one). Only the ones that can also be bought with
+	-- coins (UGCosmetics Price); the prestige ones can only ever be earned. Cosmetic only: they
+	-- change nothing in a fight. UGCosmetic = "Kind:Id" (UGCosmetics); bought, it's yours and
+	-- worn at once. A receipt for one you already have (earned it meanwhile) is refunded as its
+	-- coin price instead.
+	UG_Intro_Champion = { Id = 0, Price = 99, Name = "THE CHAMPION (entrance)", Icon = "🥊", Category = "Underground", UGCosmetic = "Intro:Champion" },
+	UG_Intro_Beast = { Id = 0, Price = 129, Name = "THE BEAST (entrance)", Icon = "🥊", Category = "Underground", UGCosmetic = "Intro:Beast" },
+	UG_Intro_Machine = { Id = 0, Price = 129, Name = "THE MACHINE (entrance)", Icon = "🥊", Category = "Underground", UGCosmetic = "Intro:Machine" },
+	UG_Intro_Predator = { Id = 0, Price = 149, Name = "THE PREDATOR (entrance)", Icon = "🥊", Category = "Underground", UGCosmetic = "Intro:Predator" },
+	UG_Victory_Flex = { Id = 0, Price = 49, Name = "Victory pose: FLEX", Icon = "🏆", Category = "Underground", UGCosmetic = "Victory:Flex" },
+	UG_Victory_ChestPound = { Id = 0, Price = 79, Name = "Victory pose: CHEST POUND", Icon = "🏆", Category = "Underground", UGCosmetic = "Victory:ChestPound" },
+	UG_Victory_Bow = { Id = 0, Price = 69, Name = "Victory pose: THE BOW", Icon = "🏆", Category = "Underground", UGCosmetic = "Victory:Bow" },
+	UG_Card_Neon = { Id = 0, Price = 79, Name = "Fighter card: NEON RING", Icon = "🎴", Category = "Underground", UGCosmetic = "Card:Neon" },
+	UG_Card_Furnace = { Id = 0, Price = 99, Name = "Fighter card: FURNACE", Icon = "🎴", Category = "Underground", UGCosmetic = "Card:Furnace" },
+	UG_Card_Pit = { Id = 0, Price = 79, Name = "Fighter card: THE PIT", Icon = "🎴", Category = "Underground", UGCosmetic = "Card:Pit" },
 }
 
 -- Shop tabs, in order.
@@ -182,6 +200,17 @@ function Monetization.ById(kind: string, id: number)
 	local list = kind == "Pass" and Monetization.Passes or Monetization.Products
 	for _, def in list do
 		if def.Id ~= 0 and def.Id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+-- The Robux product for an Underground cosmetic (kind "Intro" / "Victory" / "Card"), if any.
+function Monetization.ForUGCosmetic(kind: string, id: string)
+	local mark = kind .. ":" .. id
+	for _, def in Monetization.Products do
+		if def.UGCosmetic == mark then
 			return def
 		end
 	end

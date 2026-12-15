@@ -44,6 +44,7 @@ local Util = require(Shared:WaitForChild("Util"))
 local Monetization = require(Shared:WaitForChild("MonetizationDefinitions"))
 local GymDefinitions = require(Shared:WaitForChild("GymDefinitions"))
 local PartDefinitions = require(Shared:WaitForChild("PartDefinitions"))
+local UGCosmetics = require(Shared:WaitForChild("UGCosmetics"))
 
 local MonetizationService = {}
 
@@ -257,6 +258,28 @@ function MonetizationService:ApplyProduct(player: Player, def)
 			if boost then
 				table.insert(lines, ("%s: +%d min"):format(boost.Name, seconds // 60))
 			end
+		end
+	end
+	if def.UGCosmetic then
+		-- An Underground entrance / victory pose / fighter card: yours for good, and worn.
+		-- (Earned it in the meantime? The receipt still has to be honoured: its coin price.)
+		local kind, id = def.UGCosmetic:match("^(%a+):(%w+)$")
+		local list = kind and UGCosmetics.ByKind(kind)
+		local cosmetic = list and list[id]
+		if cosmetic then
+			if UGCosmetics.Unlocked(cosmetic, profile) then
+				local refund = cosmetic.Price or 1000
+				profile.Coins += refund
+				table.insert(lines, ("You already had %s: +%s coins instead"):format(cosmetic.Name, Util.FormatNumber(refund)))
+			else
+				profile.Underground = profile.Underground or {}
+				profile.Underground.Owned = profile.Underground.Owned or {}
+				profile.Underground.Owned[def.UGCosmetic] = true
+				profile.Underground[kind] = id
+				table.insert(lines, ("Unlocked and equipped: %s"):format(cosmetic.Name))
+			end
+		else
+			warn(("[Shop] %s grants unknown Underground cosmetic %s"):format(def.Key or "?", def.UGCosmetic))
 		end
 	end
 	return lines

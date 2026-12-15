@@ -20,6 +20,8 @@ local TweenService = game:GetService("TweenService")
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local UGRank = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UGRankDefinitions"))
 local UGCosmetics = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UGCosmetics"))
+local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MonetizationDefinitions"))
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
 
 local DistrictController = {}
 
@@ -30,6 +32,22 @@ local RED, GOLD, STEEL = RGB(255, 60, 70), RGB(255, 200, 80), RGB(18, 16, 20)
 
 local controllers
 local ui = {}
+local awaitingRobux = nil -- "Kind:Id" bought with Robux, until the profile shows it (then the panels redraw)
+
+-- The Robux product for an Underground cosmetic, when it can be bought right now (live ids;
+-- Studio sells the Id = 0 ones as free test purchases).
+local function robuxFor(kind: string, id: string)
+	local product = Monetization.ForUGCosmetic(kind, id)
+	if product and (product.Id ~= 0 or IS_STUDIO) then
+		return product
+	end
+	return nil
+end
+
+local function buyWithRobux(product)
+	awaitingRobux = product.UGCosmetic
+	controllers.ShopController:Buy(product)
+end
 
 function DistrictController:Init(registry)
 	controllers = registry
@@ -164,8 +182,40 @@ function DistrictController:OpenDuel()
 		end
 	end
 	if count == 0 then
-		UIKit.Label({ Text = "Nobody else is here yet.", Size = UDim2.new(1, -8, 0, 40), TextColor3 = C.SubText, MaxTextSize = 15, Parent = ui.DuelList })
+		UIKit.Label({ Text = "Nobody else is here yet.", Size = UDim2.new(1, -8, 0, 40), TextColor3 = C.SubText, MaxTextSize = 15, LayoutOrder = 1, Parent = ui.DuelList })
 	end
+	-- FRIENDS IN OTHER SERVERS of this game: a challenge takes you both to an arena server
+	-- (UGMatchmakingService; the server checks you really are friends)
+	local list = ui.DuelList
+	task.spawn(function()
+		local ok, friends = pcall(localPlayer.GetFriendsOnline, localPlayer, 50)
+		if not ok or type(friends) ~= "table" or not list.Parent then
+			return
+		end
+		local elsewhere = {}
+		for _, friend in friends do
+			if friend.PlaceId == game.PlaceId and friend.GameId and friend.GameId ~= game.JobId and not Players:GetPlayerByUserId(friend.VisitorId) then
+				table.insert(elsewhere, friend)
+			end
+		end
+		if #elsewhere == 0 then
+			return
+		end
+		UIKit.Label({ Text = "FRIENDS IN OTHER SERVERS", Size = UDim2.new(1, -8, 0, 26), TextColor3 = RGB(200, 160, 255), Font = UIKit.FontSmall, MaxTextSize = 13, LayoutOrder = 1000, Parent = list })
+		for i, friend in elsewhere do
+			local name = friend.DisplayName or friend.UserName or "Friend"
+			local rival = rivals[tostring(friend.VisitorId)]
+			local row = UIKit.New("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = RGB(44, 36, 60), LayoutOrder = 1000 + i, Parent = list }, { UIKit.Corner(6) })
+			UIKit.Label({ Text = name, Position = UDim2.fromOffset(10, 2), Size = UDim2.new(0.66, -10, 0.55, 0), MaxTextSize = 16, Parent = row })
+			UIKit.Label({ Text = rival and ("another server  ·  RIVAL  %d-%d-%d"):format(rival.W or 0, rival.L or 0, rival.D or 0) or "in another server", Position = UDim2.new(0, 10, 0.55, 0), Size = UDim2.new(0.66, -10, 0.4, 0), TextColor3 = C.SubText, Font = UIKit.FontSmall, MaxTextSize = 12, Parent = row })
+			UIKit.Button({ Text = "CHALLENGE", Position = UDim2.new(0.72, 0, 0.14, 0), Size = UDim2.new(0.27, 0, 0.72, 0), BackgroundColor3 = RGB(110, 60, 170), MaxTextSize = 14, Parent = row }, function()
+				ui.DuelMessage.Text = "Sending..."
+				local result = controllers.PvPController:Request("UGChallengeFriend", friend.VisitorId)
+				ui.DuelMessage.Text = result.Ok and ("Challenge sent to %s in their server: waiting for them to accept."):format(name) or (result.Error or "Couldn't send.")
+				ui.DuelMessage.TextColor3 = result.Ok and C.Good or C.Bad
+			end)
+		end
+	end)
 	ui.DuelMessage.Text = ""
 	ui.Duel.Enabled = true
 end
@@ -356,8 +406,15 @@ function DistrictController:OpenLocker()
 					end
 				end)
 			elseif def.Price then
-				-- (not earned yet: it can be bought with coins instead)
-				UIKit.Button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, 32), BackgroundColor3 = RGB(120, 90, 20), Text = ("BUY  %d"):format(def.Price), MaxTextSize = 14, Parent = row }, function()
+				-- (not earned yet: it can be bought with coins instead, or with Robux)
+				local product = robuxFor(kind, def.Id)
+				if product then
+					UIKit.Button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 36), Size = UDim2.fromOffset(120, 28), BackgroundColor3 = RGB(30, 120, 60), Text = ("R$ %d"):format(product.Price), MaxTextSize = 14, Parent = row }, function()
+						ui.LockerMessage.Text = ""
+						buyWithRobux(product)
+					end)
+				end
+				UIKit.Button({ AnchorPoint = Vector2.new(1, product and 0 or 0.5), Position = product and UDim2.new(1, -10, 0, 4) or UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(120, product and 28 or 32), BackgroundColor3 = RGB(120, 90, 20), Text = ("BUY  %d"):format(def.Price), MaxTextSize = 14, Parent = row }, function()
 					local reply = controllers.PvPController:Request("UGBuy", kind, def.Id)
 					if reply and reply.Ok then
 						ui.LockerMessage.Text = ""
@@ -649,6 +706,7 @@ function DistrictController:OpenCard(userId: number?)
 		return
 	end
 	local mine = data.UserId == localPlayer.UserId
+	ui.CardMine = mine
 	ui.CardHeading.Text = mine and "YOUR FIGHTER CARD" or "FIGHTER CARD"
 	local card = UGCosmetics.CardById[data.Card] or UGCosmetics.CardById[UGCosmetics.DefaultCard]
 
@@ -732,8 +790,17 @@ function DistrictController:OpenCard(userId: number?)
 			elseif def.Price then
 				text, action = ("BUY  %d"):format(def.Price), "UGBuy"
 			end
+			-- (a background you can buy: coins on the left, Robux on the right)
+			local product = action == "UGBuy" and robuxFor("Card", def.Id) or nil
+			if product then
+				UIKit.Button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -6), Size = UDim2.new(0.5, -9, 0, 30), Text = ("R$ %d"):format(product.Price), MaxTextSize = 13, BackgroundColor3 = RGB(30, 120, 60), Parent = tile }, function()
+					ui.CardMessage.Text = ""
+					buyWithRobux(product)
+				end)
+				text = ("🪙 %d"):format(def.Price)
+			end
 			if text then
-				UIKit.Button({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -16, 0, 30), Text = text, MaxTextSize = 13, BackgroundColor3 = action == "UGBuy" and RGB(120, 90, 20) or C.PanelLight, Parent = tile }, function()
+				UIKit.Button({ AnchorPoint = Vector2.new(product and 0 or 0.5, 1), Position = product and UDim2.new(0, 6, 1, -6) or UDim2.new(0.5, 0, 1, -6), Size = product and UDim2.new(0.5, -9, 0, 30) or UDim2.new(1, -16, 0, 30), Text = text, MaxTextSize = 13, BackgroundColor3 = action == "UGBuy" and RGB(120, 90, 20) or C.PanelLight, Parent = tile }, function()
 					if not action then
 						return
 					end
@@ -763,6 +830,21 @@ end
 
 function DistrictController:Start()
 	startScreens()
+	-- A Robux purchase is granted by the server whenever Roblox confirms it: once the profile
+	-- shows it, redraw whichever of the locker / your card is open.
+	controllers.ClientState.Changed:Connect(function(profile)
+		local owned = awaitingRobux and profile and profile.Underground and profile.Underground.Owned
+		if not (owned and owned[awaitingRobux]) then
+			return
+		end
+		awaitingRobux = nil
+		if ui.Locker and ui.Locker.Enabled then
+			self:OpenLocker()
+		end
+		if ui.Card and ui.Card.Enabled and ui.CardMine then
+			self:OpenCard(nil)
+		end
+	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "UGPrivateDuel" then
 			self:OpenDuel()

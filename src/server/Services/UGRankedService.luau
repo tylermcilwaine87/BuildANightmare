@@ -113,13 +113,19 @@ function UGRankedService:CanPair(a: Player, b: Player, waitedA: number, waitedB:
 	if not ra or not rb then
 		return false
 	end
+	return self:CanPairRatings(ra.Rating, ra.Placements, rb.Rating, rb.Placements, waitedA, waitedB)
+end
+
+-- The same, from the numbers alone (UGMatchmakingService: a fighter in another server is just
+-- their ticket's rating and placements).
+function UGRankedService:CanPairRatings(ratingA: number, placingA: number, ratingB: number, placingB: number, waitedA: number, waitedB: number): boolean
 	local window = math.min(UGRank.SearchRange(waitedA), UGRank.SearchRange(waitedB))
-	if math.abs(ra.Rating - rb.Rating) > window then
+	if math.abs(ratingA - ratingB) > window then
 		return false
 	end
 	-- a fighter still placing never meets the very top
 	local protect = UGRank.Search.ProtectFrom
-	if (ra.Placements > 0 and rb.Rating >= protect) or (rb.Placements > 0 and ra.Rating >= protect) then
+	if (placingA > 0 and ratingB >= protect) or (placingB > 0 and ratingA >= protect) then
 		return false
 	end
 	return true
