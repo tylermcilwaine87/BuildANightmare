@@ -77,8 +77,8 @@ local function run(kind, label, duration, drive)
 	local seed = 7
 	local yaw = 0
 	local pos = Vector3.new(0, 5, 0)
-	local s = { drift = 0, sink = 0, hover = 0, clear = math.huge, steps = 0, slips = 0, low = math.huge, high = -math.huge }
-	local plantedAt, wasPlanted, slipped = {}, {}, {}
+	local s = { drift = 0, sink = 0, hover = 0, clear = math.huge, steps = 0, slips = 0, low = math.huge, high = -math.huge, touches = 0, skims = 0 }
+	local plantedAt, wasPlanted, slipped, byHeight = {}, {}, {}, {}
 	for _ = 1, 30 do -- (stand a moment first)
 		Gait.Body(state, root, dt, t, { stance = 0 }, nil)
 		t += dt
@@ -113,12 +113,29 @@ local function run(kind, label, duration, drive)
 		local g = state.gait
 		s.low, s.high = math.min(s.low, g.heave + g.dip), math.max(s.high, g.heave + g.dip)
 		if air then
-			wasPlanted = {}
+			wasPlanted, byHeight = {}, {}
 		elseif t > 0.6 then
 			for _, leg in g.legs or {} do
 				local f = footWorld(state, root, leg)
 				local h = f.Y - (root.CFrame.Y + leg.floor)
 				s.sink = math.min(s.sink, h)
+				-- as the game test sees it: a foot touching the floor (within 0.02) counts as down, however
+				-- the gait labels it (catches a foot skimming the floor at the end of a swing)
+				local e = byHeight[leg]
+				if h < 0.02 then
+					if not e then
+						byHeight[leg] = { at = f, worst = 0 }
+						s.touches += 1
+					else
+						local d = Vector3.new(f.X - e.at.X, 0, f.Z - e.at.Z).Magnitude
+						if e.worst <= 0.1 and d > 0.1 then
+							s.skims += 1
+						end
+						e.worst = math.max(e.worst, d)
+					end
+				elseif h > 0.04 then
+					byHeight[leg] = nil
+				end
 				if leg.planted then
 					s.hover = math.max(s.hover, h)
 					if not wasPlanted[leg] then
@@ -144,8 +161,8 @@ local function run(kind, label, duration, drive)
 			dt = (seed % 100 < 5) and 0.1 or (1 / 60 + (seed % 7) / 1000)
 		end
 	end
-	print(string.format("%-7s %-28s slips>0.1 %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f",
-		kind, label, math.floor(100 * s.slips / math.max(s.steps, 1) + 0.5), s.drift, s.sink, s.hover,
+	print(string.format("%-7s %-28s slips>0.1 %3d%%  by-height %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f",
+		kind, label, math.floor(100 * s.slips / math.max(s.steps, 1) + 0.5), math.floor(100 * s.skims / math.max(s.touches, 1) + 0.5), s.drift, s.sink, s.hover,
 		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high))
 end
 

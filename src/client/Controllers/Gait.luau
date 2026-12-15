@@ -57,6 +57,8 @@ local TAU = 2 * pi
 local LEG_NAMES = { Biped = { "R", "L" }, Quadruped = { "FR", "FL", "BR", "BL" } }
 local STEP_MARKER = { R = "StepR", L = "StepL", FR = "StepR", BR = "StepR", FL = "StepL", BL = "StepL" }
 local DEFAULT_LEG = { Biped = 3.0, Quadruped = 2.0 }
+local GIVE_ON_LANDING = false
+local LAND_LOCK = 0.75 -- (how far through a swing its landing spot is fixed in the world)
 
 local function smooth(p: number): number
 	p = clamp(p, 0, 1)
@@ -363,6 +365,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			local function liftOff(time: number, forced: boolean)
 				leg.planted = false
 				leg.liftWorld = leg.world
+				leg.landWorld = nil
 				leg.s = 0
 				leg.swingTime = max(time, 0.12)
 				leg.forced = forced
@@ -425,14 +428,31 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				-- for what the planted hips can still give as it sinks onto it), not out of reach
 				local hipNow = hipFrame(motors, leg.sub, motors.Joint_Core.Transform, motors.Joint_Legs and motors.Joint_Legs.Transform or nil).Position
 				local sinkRoom = g.sinkRoom[g.archetype == "Quadruped" and leg.side:sub(1, 1) or "A"] or 0
-				local hipUp = max(hipNow.Y - leg.floor - min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive), 0.1 * L)
+				local hipUp = max(hipNow.Y - leg.floor - (GIVE_ON_LANDING and min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive) or 0), 0.1 * L)
 				local canReach = sqrt(max(L * L - hipUp * hipUp, 0)) * 0.97
 				local out2 = flat(goal) - flat(hipNow)
 				if out2.Magnitude > canReach then
 					goal = flat(hipNow) + out2.Unit * canReach
 				end
+				-- `goal` is where the foot lands relative to the body WHEN it lands; the body is
+				-- still travelling till then, so aim that much further on. The landing spot then
+				-- stands still in the world and the foot eases onto it, instead of skimming the
+				-- floor at the body's speed for the last few frames of the swing.
+				local remaining = (1 - leg.s) * ((moving and not leg.forced and p) and swingTime or leg.swingTime)
+				local ahead = min(remaining, 0.5)
+				-- (turning: by then the body has turned as well as moved on)
+				goal = planar * ahead + CFrame.Angles(0, yawRate * ahead, 0) * Vector3.new(goal.X, 0, goal.Z)
+				-- past the middle of the swing the spot is chosen: it stays put in the world
+				-- (a foot committed to a step doesn't chase the body), and the foot eases onto it
+				if leg.landWorld and leg.s >= LAND_LOCK then
+					goal = toRoot(rootCF, leg.landWorld, 0)
+				elseif leg.s >= LAND_LOCK then
+					leg.landWorld = toWorld(rootCF, Vector3.new(goal.X, 0, goal.Z))
+				end
 				local from = leg.liftWorld and toRoot(rootCF, leg.liftWorld, leg.floor) or foot
-				local k = smooth(leg.s)
+				-- (the foot peels straight up before it travels, and sets straight down after: no
+				-- scuffing along the floor at either end of the swing)
+				local k = smooth((leg.s - 0.1) / 0.8)
 				local at = from:Lerp(Vector3.new(goal.X, leg.floor, goal.Z), k)
 				leg.pos = at + Vector3.new(0, lift * sin(pi * leg.s) * (leg.forced and 1.2 or 1), 0)
 				if leg.s >= 1 then
@@ -580,7 +600,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		local quadEnds = g.archetype == "Quadruped"
 		for pass = 1, 2 do
 			for _, w in windows do
-				w.lo, w.hi, w.n, w.stretched, w.z = -math.huge, math.huge, 0, nil, 0
+				w.lo, w.hi, w.n, w.stretched, w.z, w.soft = -math.huge, math.huge, 0, nil, 0, false
 			end
 			local tilted = CFrame.new(x, 0, 0) * CFrame.Angles(pitch, yaw, roll)
 			for _, leg in legs do
@@ -596,6 +616,18 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 					end
 					w.lo = max(w.lo, want - 0.97 * giveRoom)
 					w.n += 1
+				elseif leg.s < 0.35 then
+					-- a foot just lifted still holds the body down a moment: a rigid leg can't
+					-- rise off the ground faster than the body lets it, so the body mustn't spring
+					-- up and drag the foot after it (the hold fades through the first third of
+					-- the swing)
+					local hip = hipFrame(motors, leg.sub, tilted, CFrame.identity).Position
+					local d = flat(leg.pos - hip)
+					local horiz2 = min(d:Dot(d), (L * 0.995) ^ 2)
+					local want = (leg.pos.Y + sqrt(L * L - horiz2)) - hip.Y + smooth(leg.s / 0.35) * L * 0.3
+					local w = windows[quadEnds and leg.side:sub(1, 1) or "A"]
+					w.hi = min(w.hi, want)
+					w.soft = true
 				end
 			end
 			if pass == 1 then
@@ -610,7 +642,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			end
 			local level = y + g.heave + g.dip
 			local function correction(w): number
-				if w.n == 0 then
+				if w.n == 0 and not w.soft then
 					return 0
 				elseif w.lo > w.hi or level > w.hi then
 					return w.hi - level
