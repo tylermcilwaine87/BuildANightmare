@@ -2887,7 +2887,16 @@ local REACTIONS = {
 REACTIONS.HookR = mirrored(REACTIONS.HookL)
 POSES.Reactions = { Biped = REACTIONS, Quadruped = {} }
 for kind, def in REACTIONS do
-	POSES.Reactions.Quadruped[kind] = forQuadruped(def)
+	local quad = forQuadruped(def)
+	-- (four short legs: the same blow shifts the body about half as far over its feet, or
+	-- they can't hold it; measured live on MangyHoundLegs, legs 1.75)
+	for _, key in quad.Keys do
+		local p = key.Joint_CorePos
+		if p then
+			key.Joint_CorePos = { p[1] * 0.5, p[2] * 0.5, p[3] * 0.5 }
+		end
+	end
+	POSES.Reactions.Quadruped[kind] = quad
 end
 
 return POSES
