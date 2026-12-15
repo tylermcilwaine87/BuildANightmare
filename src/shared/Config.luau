@@ -891,6 +891,33 @@ Config.Underground = {
 	-- matched in this server searched), at least EstimateMin of them in the last EstimateWindow
 	-- seconds; otherwise no estimate is shown
 	Queue = { EstimateSamples = 12, EstimateWindow = 900, EstimateMin = 3 },
+	-- ACROSS SERVERS (UGMatchmakingService): a fighter who has searched this server alone for
+	-- LocalGrace seconds is also posted to the shared queue (MemoryStore, a ticket refreshed
+	-- every TicketRefresh, gone TicketTTL after its server stops refreshing it). Every SearchEvery
+	-- seconds the server with the OLDER ticket looks for a partner; a pair is claimed atomically,
+	-- both see MATCH FOUND, and when both accept they're teleported to a reserved arena server
+	-- (the same place, isolated). The arena server waits ArrivalTimeout for both to arrive, runs
+	-- the fight, then sends everyone back to the hub ReturnDelay seconds after it's cleaned up
+	-- (their own server if it still has room). MaxFight: a fight still going after this long is
+	-- called a draw (a stuck match). Teleports are retried TeleportRetries times.
+	Cross = {
+		Enabled = true,
+		LocalGrace = 5,
+		TicketRefresh = 6,
+		TicketTTL = 45,
+		SearchEvery = 3,
+		ScanCount = 60,
+		ClaimTTL = 60,
+		MatchTTL = 900,
+		ReadySlack = 1.5, -- (the two servers' clocks: a little extra on the shared ready clock)
+		CountsEvery = 10,
+		CountsTTL = 35,
+		ArrivalTimeout = 60,
+		ReturnDelay = 2,
+		MaxFight = 20 * 60,
+		TeleportRetries = 3,
+		InviteTimeout = 25,
+	},
 	-- THE UNDERGROUND TOURNAMENT (UGTournamentService): a knockout bracket for this server's
 	-- players; the host starts it once Minimum have signed up (Studio: StudioMinimum), it starts
 	-- by itself at Size

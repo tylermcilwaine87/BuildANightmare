@@ -585,6 +585,11 @@ end
 
 -- Both players are back at the Forge (DuelService:Cleanup): start what they asked for.
 function UndergroundService:AfterCleanup(match)
+	if match.UGCross then
+		-- (a fight in an arena server: a rematch there, or everyone back to the hub)
+		self.Services.UGMatchmakingService:AfterMatch(match)
+		return
+	end
 	local wants = match.UGAfter
 	if not wants then
 		return
@@ -736,8 +741,14 @@ function UndergroundService:Leave(player: Player, message: string?)
 	-- (a fight of your own, or a queue: you stop watching someone else's)
 	self:StopSpectating(player, true)
 	-- (walking away from a MATCH FOUND is turning it down)
-	if pending[player] then
-		self:CloseFound(pending[player], "Left", player)
+	local found = pending[player]
+	if found then
+		if found.Decide then
+			-- (the other fighter is in another server: tell the shared record, and close it
+			-- here at once: this player has gone either way)
+			task.spawn(found.Decide, found, player, "Left")
+		end
+		self:CloseFound(found, "Left", player)
 	end
 	local kind, index = queuedIn(player)
 	if kind then
@@ -760,6 +771,10 @@ end
 function UndergroundService:Join(player: Player, kind: string?)
 	if self.Services.UGChallengeService:IsFighting(player) or pending[player] then
 		return
+	end
+	if self.Services.UGMatchmakingService:IsMatchServer() then
+		tell(self, player, "This is an arena server: you'll be back in the hub after your fight, and can search there.")
+		return { Ok = false }
 	end
 	self:StopSpectating(player, true)
 	kind = kind == "Ranked" and "Ranked" or "Casual"
@@ -808,6 +823,10 @@ function UndergroundService:Requeue(player: Player, kind: string, joined: number
 end
 
 function UndergroundService:TryPair()
+	if self.Services.UGMatchmakingService:LocalPairingOff() then
+		publishQueue(self) -- (Studio loopback test: every pair goes through the shared queue)
+		return
+	end
 	for kind, list in queues do
 		-- drop anyone who can't fight any more
 		for i = #list, 1, -1 do
@@ -848,22 +867,30 @@ end
 ------------------------------------------------------------------------------------------
 -- MATCH FOUND
 ------------------------------------------------------------------------------------------
-function UndergroundService:Propose(a: Player, b: Player, kind: string, opts)
+-- a: always a fighter here. b: the other fighter here, or nil when they're in another server
+-- (UGMatchmakingService: opts.Them is their card, opts.Decide settles ACCEPT / DECLINE /
+-- walking away / the clock through the shared match record, opts.Start teleports to the arena,
+-- opts.EndsAt is the shared ready clock in this server's time).
+function UndergroundService:Propose(a: Player, b: Player?, kind: string, opts)
+	opts = opts or {}
 	local now = os.clock()
 	local entry = {
-		Id = HttpService:GenerateGUID(false),
+		Id = opts.Id or HttpService:GenerateGUID(false),
 		Kind = kind,
-		Players = { a, b },
-		Joined = { [a] = joinedAt[a] or now, [b] = joinedAt[b] or now },
+		Players = b and { a, b } or { a },
+		Joined = {},
 		Accepted = {},
+		Remote = (not b) and { Card = opts.Them, Accepted = false } or nil,
 		Closed = false,
-		Start = opts and opts.Start or nil, -- (cross-server: UGMatchmakingService starts it its own way)
-		OnClosed = opts and opts.OnClosed or nil,
+		Start = opts.Start, -- (how the fight starts: default DuelService:StartMatch here)
+		Decide = opts.Decide, -- (another server's fighter: UGMatchmakingService decides)
+		OnClosed = opts.OnClosed,
 	}
 	-- (the wait a newcomer can expect: whoever was searching first. The other one found a
 	-- fighter already waiting, a wait of nothing that nobody sitting on the queue screen sees.)
 	local longest = 0
 	for _, player in entry.Players do
+		entry.Joined[player] = (opts.Joined and opts.Joined[player]) or joinedAt[player] or now
 		longest = math.max(longest, now - entry.Joined[player])
 	end
 	noteWait(kind, longest)
@@ -871,12 +898,14 @@ function UndergroundService:Propose(a: Player, b: Player, kind: string, opts)
 		joinedAt[player] = nil
 		pending[player] = entry
 	end
-	entry.EndsAt = Workspace:GetServerTimeNow() + UG.Ready.Time
+	entry.EndsAt = opts.EndsAt or (Workspace:GetServerTimeNow() + UG.Ready.Time)
 	local duel = self.Services.DuelService
 	for i, player in entry.Players do
 		local other = entry.Players[3 - i]
+		local them = other and self:QueueCard(other) or opts.Them
+		local themId = them and them.UserId
 		local profile = self.Services.PlayerDataService:Get(player)
-		local rival = profile and profile.Underground and profile.Underground.Rivals and profile.Underground.Rivals[tostring(other.UserId)]
+		local rival = themId and profile and profile.Underground and profile.Underground.Rivals and profile.Underground.Rivals[tostring(themId)]
 		duel.DuelEvent:FireClient(player, "UGQueue", { Searching = false, Found = true })
 		duel.DuelEvent:FireClient(player, "UGFound", {
 			Id = entry.Id,
@@ -884,17 +913,38 @@ function UndergroundService:Propose(a: Player, b: Player, kind: string, opts)
 			EndsAt = entry.EndsAt,
 			Time = UG.Ready.Time,
 			You = self:QueueCard(player),
-			Them = self:QueueCard(other),
+			Them = them,
+			Elsewhere = entry.Remote ~= nil, -- (they're in another server: the fight is in an arena server)
 			-- (your record against them, if you've met)
 			Rival = rival and { W = rival.W, L = rival.L, D = rival.D } or nil,
 		})
 	end
-	task.delay(UG.Ready.Time, function()
+	task.delay(math.max(0, entry.EndsAt - Workspace:GetServerTimeNow()), function()
 		if not entry.Closed then
-			self:CloseFound(entry, "Timeout")
+			if entry.Decide then
+				entry.Decide(entry, nil, "Timeout")
+			else
+				self:CloseFound(entry, "Timeout")
+			end
 		end
 	end)
 	return entry
+end
+
+-- How many have accepted, to the fighters here (the lamps).
+function UndergroundService:FoundLamps(entry)
+	local count = (entry.Remote and entry.Remote.Accepted) and 1 or 0
+	for _, p in entry.Players do
+		if entry.Accepted[p] then
+			count += 1
+		end
+	end
+	for _, p in entry.Players do
+		if p.Parent then
+			self.Services.DuelService.DuelEvent:FireClient(p, "UGFoundReady", { Id = entry.Id, Ready = count, Needed = 2, You = entry.Accepted[p] == true })
+		end
+	end
+	return count
 end
 
 -- ACCEPT or DECLINE on MATCH FOUND (DuelRequest "UGReady").
@@ -904,31 +954,31 @@ function UndergroundService:Ready(player: Player, id, accept: boolean)
 		return { Ok = false, Error = "That match has gone." }
 	end
 	if not accept then
-		self:CloseFound(entry, "Declined", player)
+		if entry.Decide then
+			task.spawn(entry.Decide, entry, player, "Declined")
+		else
+			self:CloseFound(entry, "Declined", player)
+		end
+		return { Ok = true }
+	end
+	if entry.Accepted[player] then
 		return { Ok = true }
 	end
 	entry.Accepted[player] = true
-	local count = 0
-	for _, p in entry.Players do
-		if entry.Accepted[p] then
-			count += 1
-		end
-	end
-	for _, p in entry.Players do
-		if p.Parent then
-			self.Services.DuelService.DuelEvent:FireClient(p, "UGFoundReady", { Id = entry.Id, Ready = count, Needed = #entry.Players, You = entry.Accepted[p] == true })
-		end
-	end
-	if count == #entry.Players then
+	local count = self:FoundLamps(entry)
+	if entry.Decide then
+		task.spawn(entry.Decide, entry, player, "Accept") -- (the shared record says when it's on)
+	elseif count == 2 then
 		self:CloseFound(entry, "Go")
 	end
 	return { Ok = true }
 end
 
 -- A MATCH FOUND is over. "Go": both accepted, the fight starts. Otherwise someone didn't take
--- it ("Declined" by `by`, "Timeout", "Left" by `by`): they're out of the queue for a little
--- while; whoever accepted is searching again, at the front.
-function UndergroundService:CloseFound(entry, why: string, by: Player?)
+-- it ("Declined" by `by`, "Timeout", "Left" by `by`; by = nil and not a timeout: the fighter in
+-- the other server): they're out of the queue for a little while; whoever accepted, or did
+-- nothing wrong, is searching again, at the front.
+function UndergroundService:CloseFound(entry, why: string, by: Player?, text: string?)
 	if entry.Closed then
 		return
 	end
@@ -941,7 +991,7 @@ function UndergroundService:CloseFound(entry, why: string, by: Player?)
 	local duel = self.Services.DuelService
 	if why == "Go" then
 		for _, player in entry.Players do
-			duel.DuelEvent:FireClient(player, "UGFoundClosed", { Id = entry.Id, Go = true })
+			duel.DuelEvent:FireClient(player, "UGFoundClosed", { Id = entry.Id, Go = true, Elsewhere = entry.Remote ~= nil })
 		end
 		local result
 		if entry.Start then
@@ -963,7 +1013,7 @@ function UndergroundService:CloseFound(entry, why: string, by: Player?)
 				-- (only whoever turned it down, walked away or let it run out is to blame)
 				local blamed = player == by or (why == "Timeout" and not entry.Accepted[player])
 				if not blamed then
-					duel.DuelEvent:FireClient(player, "UGFoundClosed", { Id = entry.Id, Text = "Your opponent didn't accept. Back in the queue, at the front." })
+					duel.DuelEvent:FireClient(player, "UGFoundClosed", { Id = entry.Id, Text = text or "Your opponent didn't accept. Back in the queue, at the front." })
 					self:Requeue(player, entry.Kind, entry.Joined[player])
 				else
 					lockedOut[player] = os.clock() + UG.Ready.DeclineLockout
@@ -983,6 +1033,34 @@ end
 
 function UndergroundService:IsMatchFound(player: Player): boolean
 	return pending[player] ~= nil
+end
+
+-- (UGMatchmakingService) The fighters searching here: { { Player, Kind, Waited } }, MATCH
+-- FOUND excluded (they've left the queue).
+function UndergroundService:QueueSnapshot()
+	local now = os.clock()
+	local list = {}
+	for kind, players in queues do
+		for _, player in players do
+			table.insert(list, { Player = player, Kind = kind, Waited = now - (joinedAt[player] or now) })
+		end
+	end
+	return list
+end
+
+-- (UGMatchmakingService) `player` was matched with someone in another server: out of the
+-- queue here, quietly. Returns the queue they were in and when they joined it (os.clock), or
+-- nil when they aren't searching any more.
+function UndergroundService:TakeForCross(player: Player): (string?, number?)
+	local kind, index = queuedIn(player)
+	if not kind or pending[player] then
+		return nil, nil
+	end
+	table.remove(queues[kind], index)
+	local joined = joinedAt[player]
+	joinedAt[player] = nil
+	publishQueue(self)
+	return kind, joined
 end
 
 -- CHANGE NIGHTMARE on the queue screen: your saved Nightmares, and the one you'll lead with

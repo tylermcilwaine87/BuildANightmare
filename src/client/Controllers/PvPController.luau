@@ -403,8 +403,10 @@ function PvPController:BuildGui()
 	}, { UIKit.List(6) })
 	ui.PanelMessage = UIKit.Label({ Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), Font = UIKit.FontBody, MaxTextSize = 14, Parent = panel })
 
-	-- Incoming challenge
-	local popup = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(420, 120), BackgroundColor3 = C.Panel, Visible = false, Parent = gui }, { UIKit.Corner(12), UIKit.Stroke(PVP_RED, 2, 0), UIKit.Padding(10) })
+	-- Incoming challenge (its own layer, above the Underground queue screen: a challenge that
+	-- arrives while you're searching must still be answerable; placed clear of the search pill)
+	local popupGui = UIKit.New("ScreenGui", { Name = "DuelChallengeGui", ResetOnSpawn = false, DisplayOrder = 32, Parent = localPlayer:WaitForChild("PlayerGui") })
+	local popup = UIKit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 152), Size = UDim2.fromOffset(420, 120), BackgroundColor3 = C.Panel, Visible = false, Parent = popupGui }, { UIKit.Corner(12), UIKit.Stroke(PVP_RED, 2, 0), UIKit.Padding(10) })
 	UIKit.AutoScale(popup)
 	ui.Popup = popup
 	ui.PopupText = UIKit.Label({ Size = UDim2.new(1, 0, 0, 56), TextXAlignment = Enum.TextXAlignment.Center, Font = UIKit.FontHeavy, MaxTextSize = 18, Parent = popup })
@@ -568,6 +570,9 @@ function PvPController:Start()
 				if type(data.Rival) == "table" then
 					ui.PopupText.Text = ("RIVALRY MATCH!  %s wants another go: NIGHTMARE UNDERGROUND, best of %d. You're %d-%d-%d against them."):format(data.FromName, data.BestOf or 3, data.Rival.W or 0, data.Rival.L or 0, data.Rival.D or 0)
 				end
+				if data.Elsewhere then
+					ui.PopupText.Text ..= "  (Your friend is in another server: you'll both go to an arena server, then come back.)"
+				end
 			elseif data.TeamSize then
 				ui.PopupText.Text = ("%s's party challenges your party to a %dv%d Team Duel (Best of %d)!"):format(data.FromName, data.TeamSize, data.TeamSize, data.BestOf)
 			else
@@ -613,6 +618,8 @@ function PvPController:Start()
 			controllers.UGQueueController:FoundReady(data)
 		elseif kind == "UGFoundClosed" then
 			controllers.UGQueueController:FoundClosed(data)
+		elseif kind == "UGArrive" then
+			controllers.UGQueueController:Arrive(data) -- (an arena server: waiting for the other fighter)
 		elseif kind == "UGCount" then
 			controllers.UndergroundController:Count(data)
 		elseif kind == "UGRound" then
