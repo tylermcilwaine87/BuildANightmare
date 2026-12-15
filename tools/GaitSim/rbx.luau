@@ -96,6 +96,12 @@ C.__index = function(self, key)
 	end
 	return C[key]
 end
+C.__add = function(a, b)
+	return mk(a.r, a.p + b)
+end
+C.__sub = function(a, b)
+	return mk(a.r, a.p - b)
+end
 C.__mul = function(a, b)
 	if getmetatable(b) == V then
 		return apply(a.r, b) + a.p

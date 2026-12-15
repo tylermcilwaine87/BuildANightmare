@@ -85,10 +85,10 @@ local function run(kind, label, duration, drive)
 	end
 	while t < duration + 0.5 do
 		local speed, yawRate, strafe, vy, air = drive(t - 0.5)
-		yaw += (yawRate or 0) * dt
 		local rot = CFrame.Angles(0, yaw, 0)
 		local worldVel = rot:VectorToWorldSpace(Vector3.new(strafe or 0, 0, -speed)) + Vector3.new(0, vy or 0, 0)
-		pos += Vector3.new(worldVel.X, air and worldVel.Y or 0, worldVel.Z) * dt
+		-- (as live: the gait runs first, then physics moves the body on before the frame is drawn
+		-- and the feet are seen)
 		root.CFrame = CFrame.new(pos) * rot
 		-- (a replicated body: the client sees its velocity off by up to a quarter, frame to frame)
 		root.AssemblyLinearVelocity = VNOISE and worldVel * ({ 0.75, 1, 1.25, 1, 1 })[1 + math.floor(t * 997) % 5] or worldVel
@@ -100,6 +100,10 @@ local function run(kind, label, duration, drive)
 		state.motors.Joint_Core.Transform = LEAN and CFrame.new(0, -0.25, 0) * out.core * CFrame.Angles(-0.033, 0, -0.06) or out.core
 		state.motors.Joint_Legs.Transform = out.legsRoot
 		Gait.Legs(state, nil, nil, t)
+		yaw += (yawRate or 0) * dt
+		rot = CFrame.Angles(0, yaw, 0)
+		pos += Vector3.new(worldVel.X, air and worldVel.Y or 0, worldVel.Z) * dt
+		root.CFrame = CFrame.new(pos) * rot
 		for key, v in out do -- (every value the animator is handed, not just the legs)
 			if (type(v) == "number" and v ~= v) or (type(v) == "table" and v.r and isNaN(v)) then
 				NANS += 1

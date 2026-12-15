@@ -261,12 +261,20 @@ local windows = { F = {}, B = {}, A = {} }
 function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEvent)
 	local g = profileOf(state)
 	local model, motors = state.model, state.motors
+	local frameDt = dt
 	dt = min(dt, 1 / 20)
 	local bulk = g.bulk
-	local rootCF = root.CFrame
 
 	-- how the body is really moving
 	local velocity = root.AssemblyLinearVelocity
+	-- This runs before the physics step, and the body moves on by about v*dt before the frame is
+	-- drawn: feet fixed against where the root is NOW are drawn that far along, so as the frame
+	-- time wobbles a planted foot jumps. The legs are fitted to where the root will be drawn.
+	-- (Measured live on a following companion: the root moved 0.25 a frame, 0.026 off v*dt.
+	-- Its yaw isn't predicted: the turn rate it reports was further off than no guess at all.)
+	-- (a replicated body's reported velocity jitters frame to frame: smoothed a touch)
+	g.aheadV = g.aheadV and g.aheadV:Lerp(velocity, min(1, frameDt * 30)) or velocity
+	local rootCF = root.CFrame + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * min(frameDt, 0.1)
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude

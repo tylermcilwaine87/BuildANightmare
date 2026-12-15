@@ -4,7 +4,7 @@ local LEGS = _G.TEST_LEGS or "ScrapLegs"
 local m = B:Invoke("NightmareSpawnService", "DevSpawn", P, { Name = "GaitTest", Parts = { Core = "WoodenBody", Head = "CrackedSkull", RightArm = "RustyClaw", LeftArm = "RustyClaw", Legs = LEGS, Tail = "BentMetalTail" } })
 task.wait(1)
 m = B:Invoke("NightmareSpawnService", "GetNightmare", P)
-B:Invoke("NightmareAIService", "Unregister", m)
+if not _G.KEEP_AI then B:Invoke("NightmareAIService", "Unregister", m) end
 local h = m:FindFirstChildOfClass("Humanoid")
 local root = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
 -- an open, flat spot: straight up the sky from the hub, onto a test floor
