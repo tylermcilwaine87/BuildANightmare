@@ -401,7 +401,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 					liftOff(moving and max(swingTime, 0.16) or 0.22 * (1 + 0.4 * bulk), true)
 				elseif moving and not leg.forced and p then
 					local u = (g.phase + (p.Offsets[leg.side] or 0)) % 1
-					if u >= duty then
+					if u < duty then
+						leg.waitBeat = false
+					elseif not leg.waitBeat then
 						liftOff(swingTime, false)
 						leg.s = (u - duty) / (1 - duty)
 					end
@@ -457,6 +459,12 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				local at = from:Lerp(Vector3.new(goal.X, leg.floor, goal.Z), k)
 				leg.pos = at + Vector3.new(0, lift * sin(pi * leg.s) * (leg.forced and 1.2 or 1), 0)
 				if leg.s >= 1 then
+					-- (landed off its beat, a forced step: it waits for its beat to come round
+					-- before stepping again, instead of springing straight back up)
+					if moving and p then
+						local u = (g.phase + (p.Offsets[leg.side] or 0)) % 1
+						leg.waitBeat = u >= duty
+					end
 					touchDown(at)
 					leg.pos = Vector3.new(at.X, leg.floor, at.Z)
 				end
