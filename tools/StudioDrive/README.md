@@ -19,6 +19,9 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_foottrack.luau` | client: one foot (`_G.TRACK_LEG`) frame by frame: height, world move, root-relative z, hip give |
 | `cli_cam2.luau` | client: side camera on the test body (Nightmares far from the camera aren't animated) |
 | `cli_rootlag.luau` | client: how far the root moves between the gait's update and the frame being drawn |
+| `srv_react.luau` / `cli_reactwatch.luau` | server fires hit reactions at the test body / client logs leg angles and foot drift |
+| `srv_clip.luau` / `clipcheck.sh` / `cli_clipwatch.luau` | play clips on the test body; leg angles and standing-foot drift; one joint frame by frame |
+| `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |
 
 Call the scripts by a `C:/...` path (not `/c/...`): PowerShell reads the paths they hand it.
 
