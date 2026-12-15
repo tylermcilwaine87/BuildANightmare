@@ -1720,7 +1720,13 @@ function NightmareAIService:Follow(brain, handlerRoot: BasePart, now: number)
 	local desired = (handlerRoot.CFrame * CFrame.new(NM.FollowOffset)).Position
 	local distance = Util.FlatDistance(brain.root.Position, desired)
 
-	if distance > NM.FollowStopDistance then
+	-- (it sets off once its spot is FollowResume beyond the stop distance and walks all the way
+	-- in: measured live, a companion stopping and starting at one distance toggled between
+	-- facing its Handler and its path about once a second, swinging round at up to 450 deg/s)
+	local go = if brain.following then NM.FollowStopDistance else NM.FollowStopDistance + (NM.FollowResume or 3)
+	if distance > go then
+		brain.following = true
+		brain.stoppedAt = nil
 		local speed = brain.stats.MoveSpeed
 		if distance > NM.CatchUpDistance then
 			speed *= NM.CatchUpSpeedMultiplier
@@ -1729,10 +1735,20 @@ function NightmareAIService:Follow(brain, handlerRoot: BasePart, now: number)
 		self:MoveTo(brain, desired)
 		return
 	end
+	brain.following = false
+	brain.stoppedAt = brain.stoppedAt or now
 
-	-- Idle beside the Handler: look at its creator, occasionally do something cute.
+	-- Idle beside the Handler: look at its creator, occasionally do something cute. (While the
+	-- Handler is still on the move it keeps looking the way they're going, not round at them;
+	-- and it turns to them only once it has stood a moment.)
 	self:Stop(brain)
-	self:Face(brain, handlerRoot.Position)
+	local hv = handlerRoot.AssemblyLinearVelocity
+	local handlerMoving = Vector3.new(hv.X, 0, hv.Z).Magnitude > 2
+	if handlerMoving then
+		self:Face(brain, brain.root.Position + Vector3.new(hv.X, 0, hv.Z))
+	elseif now - brain.stoppedAt > 0.5 then
+		self:Face(brain, handlerRoot.Position)
+	end
 	if now >= brain.nextIdleAction then
 		brain.nextIdleAction = now + math.random(NM.IdleActionInterval[1], NM.IdleActionInterval[2])
 		self:PlayAction(brain, "IdleLook", 0, 1.6)

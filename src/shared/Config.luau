@@ -315,6 +315,7 @@ Config.Nightmare = {
 	SwitchTargetAfter = 2.5,
 	FollowOffset = Vector3.new(5, 0, 4), -- right & behind the Handler
 	FollowStopDistance = 3,
+	FollowResume = 3, -- (sets off again only once its spot is this much further than that)
 	CatchUpDistance = 18, -- beyond this the Nightmare runs faster to catch up
 	CatchUpSpeedMultiplier = 1.4,
 	TeleportDistance = 90, -- left far behind -> blink back to the Handler
