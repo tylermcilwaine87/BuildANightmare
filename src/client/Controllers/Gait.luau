@@ -819,7 +819,8 @@ function Gait.Legs(state, skip, fade, now: number)
 	if not fadeK and not (skip and skip.Joint_Core) then
 		local drop = 0
 		for _, leg in legs do
-			if leg.planted and not (skip and skip[leg.name]) then
+			-- (on two legs, the foot coming down too: one landing leg is half its support)
+			if (leg.planted or (g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75)) and not (skip and skip[leg.name]) then
 				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 				local d = leg.pos - hip
 				local horiz2 = flat(d):Dot(flat(d))
