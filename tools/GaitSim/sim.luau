@@ -26,9 +26,10 @@ local function motor(name, c0)
 end
 
 local RIGS = {
-	Biped = { "Biped", "Core=WoodenBody,Head=CrackedSkull,RightArm=RustyClaw,LeftArm=RustyClaw,Legs=JellyLegs,Tail=BentMetalTail", Vector3.new(0, -2.9, -0.2), { R = Vector3.new(0.8, 0, 0), L = Vector3.new(-0.8, 0, 0) } },
+	Biped = { "Biped", "Core=WoodenBody,Head=CrackedSkull,RightArm=ShadowTentacle,LeftArm=RustyClaw,Legs=JellyLegs,Tail=BentMetalTail,Back=PhoenixWings", Vector3.new(0, -2.9, -0.2), { R = Vector3.new(0.8, 0, 0), L = Vector3.new(-0.8, 0, 0) } },
 	Heavy = { "Biped", "Core=ObsidianHeart,Head=DragonSkull,RightArm=TitanHammerArm,LeftArm=InfernoGauntlet,Legs=ScrapLegs", Vector3.new(0, -3.2, -0.1), { R = Vector3.new(0.85, 0, 0), L = Vector3.new(-0.85, 0, 0) } },
 	Hound = { "Quadruped", "Core=WoodenBody,Head=CrackedSkull,Legs=MangyHoundLegs,Tail=ScorpionTail", Vector3.new(0, -1.75, -0.15), { FR = Vector3.new(1.1, 0, -1), FL = Vector3.new(-1.1, 0, -1), BR = Vector3.new(1.1, 0, 1), BL = Vector3.new(-1.1, 0, 1) } },
+	Floater = { "Floating", "Core=WoodenBody,Head=PeeperOrb,RightArm=ShadowTentacle,LeftArm=ShadowTentacle,Legs=DriftingWisp,Back=TinyBatWings", Vector3.new(0, -1, 0), {} },
 	Spider = { "Quadruped", "Core=CrystalShell,Head=ElectricJaw,Legs=VenomousSpiderLegs", Vector3.new(1.6, -2.5, 0), { FR = Vector3.new(1, 0, -0.8), FL = Vector3.new(-1, 0, -0.8), BR = Vector3.new(1, 0, 0.8), BL = Vector3.new(-1, 0, 0.8) } },
 }
 
@@ -97,6 +98,12 @@ local function run(kind, label, duration, drive)
 		state.motors.Joint_Core.Transform = out.core
 		state.motors.Joint_Legs.Transform = out.legsRoot
 		Gait.Legs(state, nil, nil, t)
+		for key, v in out do -- (every value the animator is handed, not just the legs)
+			if (type(v) == "number" and v ~= v) or (type(v) == "table" and v.r and isNaN(v)) then
+				NANS += 1
+				print("NaN in out." .. key)
+			end
+		end
 		for _, m in state.motors do
 			if isNaN(m.Transform) then
 				NANS += 1
@@ -108,7 +115,7 @@ local function run(kind, label, duration, drive)
 		if air then
 			wasPlanted = {}
 		elseif t > 0.6 then
-			for _, leg in g.legs do
+			for _, leg in g.legs or {} do
 				local f = footWorld(state, root, leg)
 				local h = f.Y - (root.CFrame.Y + leg.floor)
 				s.sink = math.min(s.sink, h)
@@ -163,7 +170,7 @@ local function startStop(t)
 end
 
 print("== 60 fps (studs)")
-for _, kind in { "Biped", "Heavy", "Hound", "Spider" } do
+for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 	run(kind, "stand", 3, const(0))
 	run(kind, "walk 6", 3, const(6))
 	run(kind, "run 15", 3, const(15))
@@ -178,7 +185,7 @@ end
 for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true } } do
 	FPS, JITTER = mode[2], mode[3]
 	print("== " .. mode[1])
-	for _, kind in { "Biped", "Heavy", "Hound", "Spider" } do
+	for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 		run(kind, "walk 6", 2, const(6))
 		run(kind, "sprint 22", 2, const(22))
 		run(kind, "circle", 2, const(8, 1.2))
