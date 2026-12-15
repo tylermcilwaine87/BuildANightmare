@@ -23,6 +23,12 @@
 	  * A foot stretched past its reach comes up and steps (after a lunge, a shove).
 	  * In the air the legs let go (tucked rising, reaching down falling); landing sinks
 	    the body into the floor by how hard it came down.
+	  * The legs are rigid (no knees yet), so the HIP GIVES: a leg rides up into the body by
+	    up to MaxGive of its length, as a knee would bend. Each end of the body is held in
+	    the window where every planted foot is reached and no hip is squashed past its give
+	    (four legs: by tilting as well as rising/sinking); a foot comes down where the leg
+	    can reach; a foot the body can't follow any further steps at once.
+	  * Measured outside Studio by tools/GaitSim (docs/animation/GAIT_RESULTS.txt).
 
 	THE BODY ABOVE: leans into acceleration and rocks back braking, banks into turns, the
 	shoulders counter the hips, the arms drive in time with the legs (elbows bending as it
