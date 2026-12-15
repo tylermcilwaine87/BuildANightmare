@@ -396,7 +396,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			end
 
 			if leg.planted then
-				if (flat(foot) - leg.hipXZ).Magnitude > leg.reach or (g.mustStep == leg and now - (leg.plantedAt or 0) > 0.08) then
+				if (flat(foot) - leg.hipXZ).Magnitude > leg.reach or ((g.mustStep == leg or g.overStretched == leg) and now - (leg.plantedAt or 0) > 0.08) then
 					-- stretched further than the body can follow it down: step now
 					liftOff(moving and max(swingTime, 0.16) or 0.22 * (1 + 0.4 * bulk), true)
 				elseif moving and not leg.forced and p then
@@ -818,8 +818,9 @@ function Gait.Legs(state, skip, fade, now: number)
 	-- each planted leg allows the body a band of heights (low enough to reach, high enough to
 	-- give), and the body moves to the nearest height inside them all. Measured live: the
 	-- stance's roll lifted a biped's hip 0.05 at a walk; its crouch maxed a hound's give.
+	g.overStretched = nil
 	if not fadeK and not (skip and skip.Joint_Core) then
-		local lo, hi, landing = -math.huge, math.huge, 0
+		local lo, hi, landing, stretched = -math.huge, math.huge, 0, nil
 		for _, leg in legs do
 			-- (on two legs the foot coming down counts too, one landing leg being half its
 			-- support, but only inside the planted legs' band)
@@ -833,7 +834,9 @@ function Gait.Legs(state, skip, fade, now: number)
 					-- of its give it is using)
 					local need = (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2)
 					if leg.planted then
-						lo = max(lo, need)
+						if need > lo then
+							lo, stretched = need, leg
+						end
 						hi = min(hi, leg.L * MotionProfiles.MaxGive + need)
 					else
 						landing = max(landing, need)
@@ -845,7 +848,10 @@ function Gait.Legs(state, skip, fade, now: number)
 		if lo <= hi then
 			drop = clamp(max(0, landing), lo, hi)
 		else
-			drop = hi -- (no height suits them all: better the stretched leg, about to step anyway, than a fresh one sliding)
+			-- no height suits them all: better the stretched leg slides a moment than a fresh one,
+			-- and it steps next frame
+			drop = hi
+			g.overStretched = stretched
 		end
 		if drop == drop and math.abs(drop) > 1e-4 and math.abs(drop) < math.huge then
 			drop = clamp(drop, -0.5, 0.5)
