@@ -59,6 +59,7 @@ local STEP_MARKER = { R = "StepR", L = "StepL", FR = "StepR", BR = "StepR", FL =
 local DEFAULT_LEG = { Biped = 3.0, Quadruped = 2.0 }
 local GIVE_ON_LANDING = false
 local LAND_LOCK = 0.75 -- (how far through a swing its landing spot is fixed in the world)
+local DEBUG_ON = game:GetService("RunService"):IsStudio() -- (the GaitDebug attribute: see Gait.Legs)
 
 local function smooth(p: number): number
 	p = clamp(p, 0, 1)
@@ -850,6 +851,17 @@ function Gait.Legs(state, skip, fade, now: number)
 		end
 		if give > 1e-4 then
 			transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * transform
+		end
+		if DEBUG_ON and state.model and state.model:GetAttribute("GaitDebug") and leg.planted then
+			-- (Studio only: why a planted foot isn't where it was put)
+			local over = sqrt(dist2) - L
+			if over > 0.02 or (fadeK and fade.From[leg.name]) then
+				local n = state.model:GetAttribute("GaitDebug")
+				if n > 0 then
+					state.model:SetAttribute("GaitDebug", n - 1)
+					print(string.format("[GAITDBG] %s over %.3f fade %s hipY %.3f footY %.3f horiz %.3f coreY %.3f coreP %.3f legsY %.3f s %.2f", leg.name, over, tostring(fadeK), hip.Position.Y, leg.pos.Y, flat(leg.pos - hip.Position).Magnitude, core.Transform.Y, select(1, core.Transform:ToEulerAnglesXYZ()), legsJoint and legsJoint.Transform.Y or 0, leg.s))
+				end
+			end
 		end
 		if fadeK and fade.From[leg.name] then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)

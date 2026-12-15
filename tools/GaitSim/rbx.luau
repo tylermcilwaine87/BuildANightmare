@@ -210,7 +210,7 @@ game = {
 		if name == "Workspace" then
 			return workspaceMock
 		end
-		return { WaitForChild = function()
+		return { IsStudio = function() return false end, WaitForChild = function()
 			return shared
 		end }
 	end,

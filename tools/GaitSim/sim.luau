@@ -90,7 +90,8 @@ local function run(kind, label, duration, drive)
 		local worldVel = rot:VectorToWorldSpace(Vector3.new(strafe or 0, 0, -speed)) + Vector3.new(0, vy or 0, 0)
 		pos += Vector3.new(worldVel.X, air and worldVel.Y or 0, worldVel.Z) * dt
 		root.CFrame = CFrame.new(pos) * rot
-		root.AssemblyLinearVelocity = worldVel
+		-- (a replicated body: the client sees its velocity off by up to a quarter, frame to frame)
+		root.AssemblyLinearVelocity = VNOISE and worldVel * ({ 0.75, 1, 1.25, 1, 1 })[1 + math.floor(t * 997) % 5] or worldVel
 		root.AssemblyAngularVelocity = Vector3.new(0, yawRate or 0, 0)
 		humanoid.FloorMaterial = air and Enum.Material.Air or Enum.Material.Plastic
 
@@ -199,8 +200,8 @@ for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 	run(kind, "strafe right 6", 2, const(0, 0, 6))
 	run(kind, "jump, land at -60", 2, jump)
 end
-for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true } } do
-	FPS, JITTER = mode[2], mode[3]
+for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true }, { "replicated (noisy velocity)", 60, false, true } } do
+	FPS, JITTER, VNOISE = mode[2], mode[3], mode[4]
 	print("== " .. mode[1])
 	for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 		run(kind, "walk 6", 2, const(6))
