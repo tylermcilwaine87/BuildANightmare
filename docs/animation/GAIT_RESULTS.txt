@@ -1,12 +1,14 @@
-GaitSim results (2026-12-15, live order: gait, then physics moves the body, then the feet are seen; legs fitted to the predicted root, position and turn)
+GaitSim results (2026-12-15, live order; legs fitted to the predicted root, position and turn)
 == 60 fps (studs)
 Biped   stand                        slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear   -    steps/s  0.67  heave -0.05..-0.00
 Biped   walk 6                       slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.157  steps/s  3.67  heave -0.44..-0.02
 Biped   run 15                       slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.328  steps/s  5.33  heave -0.47..-0.03
 Biped   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.425  steps/s  6.00  heave -0.37..-0.03
 Biped   speed up to 16, then stop    slips>0.1   0%  by-height   0%  drift 0.011  sink -0.000  hover 0.000  swingClear 0.063  steps/s  4.00  heave -0.38..-0.01
-Biped   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.062  steps/s  3.50  heave -0.08..0.00
-Biped   circle 8 studs/s 1.2 rad/s   slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.177  steps/s  4.33  heave -0.50..-0.03
+Biped   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.133  steps/s  3.50  heave -0.09..0.00
+Biped   turn on the spot 5 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.156  steps/s  3.50  heave -0.27..-0.01
+Biped   turn on the spot 12 rad/s    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.156  steps/s  6.00  heave -0.47..-0.04
+Biped   circle 8 studs/s 1.2 rad/s   slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.177  steps/s  4.33  heave -0.50..-0.02
 Biped   backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.140  steps/s  3.50  heave -0.52..-0.03
 Biped   strafe right 6               slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.157  steps/s  3.50  heave -0.47..-0.03
 Biped   jump, land at -60            slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.159  steps/s  3.00  heave -0.40..-0.00
@@ -15,7 +17,9 @@ Heavy   walk 6                       slips>0.1   0%  by-height   0%  drift 0.001
 Heavy   run 15                       slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.264  steps/s  4.67  heave -0.51..-0.05
 Heavy   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.373  steps/s  5.00  heave -0.59..-0.06
 Heavy   speed up to 16, then stop    slips>0.1   0%  by-height   0%  drift 0.011  sink -0.000  hover 0.000  swingClear 0.063  steps/s  4.00  heave -0.41..-0.03
-Heavy   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.051  steps/s  3.50  heave -0.16..-0.00
+Heavy   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.110  steps/s  3.50  heave -0.18..-0.00
+Heavy   turn on the spot 5 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.129  steps/s  3.50  heave -0.36..-0.02
+Heavy   turn on the spot 12 rad/s    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.129  steps/s  6.00  heave -0.57..-0.07
 Heavy   circle 8 studs/s 1.2 rad/s   slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.145  steps/s  4.33  heave -0.53..-0.04
 Heavy   backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.116  steps/s  3.50  heave -0.47..-0.04
 Heavy   strafe right 6               slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.129  steps/s  3.50  heave -0.50..-0.04
@@ -25,8 +29,10 @@ Hound   walk 6                       slips>0.1   2%  by-height   2%  drift 0.193
 Hound   run 15                       slips>0.1   0%  by-height   2%  drift 0.002  sink -0.000  hover 0.000  swingClear 0.259  steps/s 17.33  heave -0.37..-0.04
 Hound   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.003  sink -0.000  hover 0.000  swingClear 0.349  steps/s 18.00  heave -0.46..0.15
 Hound   speed up to 16, then stop    slips>0.1   0%  by-height   2%  drift 0.011  sink -0.000  hover 0.000  swingClear 0.063  steps/s 12.50  heave -0.29..-0.01
-Hound   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.055  steps/s 15.00  heave -0.17..-0.01
-Hound   circle 8 studs/s 1.2 rad/s   slips>0.1   2%  by-height   2%  drift 0.130  sink -0.000  hover 0.104  swingClear 0.159  steps/s 16.33  heave -0.32..-0.02
+Hound   turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.118  steps/s 15.00  heave -0.21..-0.01
+Hound   turn on the spot 5 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.139  steps/s 19.00  heave -0.27..-0.03
+Hound   turn on the spot 12 rad/s    slips>0.1   0%  by-height   0%  drift 0.067  sink -0.000  hover 0.164  swingClear 0.139  steps/s 35.00  heave -0.41..-0.04
+Hound   circle 8 studs/s 1.2 rad/s   slips>0.1   4%  by-height   4%  drift 0.212  sink -0.000  hover 0.159  swingClear 0.159  steps/s 16.67  heave -0.35..-0.02
 Hound   backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.125  steps/s 15.00  heave -0.18..-0.03
 Hound   strafe right 6               slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.138  steps/s 15.00  heave -0.20..-0.03
 Hound   jump, land at -60            slips>0.1   5%  by-height   4%  drift 0.193  sink -0.000  hover 0.113  swingClear 0.138  steps/s 10.50  heave -0.29..-0.00
@@ -35,8 +41,10 @@ Spider  walk 6                       slips>0.1   7%  by-height   7%  drift 0.293
 Spider  run 15                       slips>0.1   3%  by-height  16%  drift 0.540  sink -0.000  hover 0.000  swingClear 0.251  steps/s 10.67  heave -0.89..0.07
 Spider  sprint 22                    slips>0.1   0%  by-height   5%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.338  steps/s 10.50  heave -0.55..0.31
 Spider  speed up to 16, then stop    slips>0.1   0%  by-height   6%  drift 0.026  sink -0.000  hover 0.000  swingClear 0.066  steps/s  8.75  heave -0.51..0.13
-Spider  turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.054  steps/s 12.50  heave -0.27..0.05
-Spider  circle 8 studs/s 1.2 rad/s   slips>0.1  29%  by-height  29%  drift 0.957  sink -0.000  hover 0.000  swingClear 0.155  steps/s 10.33  heave -0.70..0.17
+Spider  turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.115  steps/s 12.50  heave -0.25..0.06
+Spider  turn on the spot 5 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.138  steps/s 19.50  heave -0.27..0.14
+Spider  turn on the spot 12 rad/s    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.140  steps/s 35.00  heave -0.29..0.09
+Spider  circle 8 studs/s 1.2 rad/s   slips>0.1  16%  by-height  16%  drift 1.054  sink -0.000  hover 0.000  swingClear 0.155  steps/s 10.33  heave -0.71..0.08
 Spider  backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.133  steps/s  9.50  heave -0.25..0.10
 Spider  strafe right 6               slips>0.1   0%  by-height  10%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.148  steps/s 10.50  heave -0.35..0.29
 Spider  jump, land at -60            slips>0.1   0%  by-height   0%  drift 0.012  sink -0.000  hover 0.000  swingClear 0.149  steps/s  8.00  heave -0.43..-0.00
@@ -46,6 +54,8 @@ Floater run 15                       slips>0.1   0%  by-height   0%  drift 0.000
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater speed up to 16, then stop    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater turn on the spot 3 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
+Floater turn on the spot 5 rad/s     slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
+Floater turn on the spot 12 rad/s    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater circle 8 studs/s 1.2 rad/s   slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater strafe right 6               slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
@@ -61,11 +71,11 @@ Heavy   circle                       slips>0.1   0%  by-height   0%  drift 0.035
 Heavy   jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.131  steps/s  2.00  heave -0.34..-0.00
 Hound   walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.138  steps/s 12.00  heave -0.19..0.00
 Hound   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.352  steps/s 15.00  heave -0.48..0.10
-Hound   circle                       slips>0.1   4%  by-height   4%  drift 0.222  sink -0.000  hover 0.050  swingClear 0.163  steps/s 13.50  heave -0.29..0.00
+Hound   circle                       slips>0.1   0%  by-height   0%  drift 0.063  sink -0.000  hover 0.000  swingClear 0.161  steps/s 13.50  heave -0.24..0.00
 Hound   jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.138  steps/s  8.00  heave -0.16..0.00
 Spider  walk 6                       slips>0.1  20%  by-height  20%  drift 1.192  sink -0.000  hover 0.000  swingClear 0.148  steps/s  7.50  heave -0.84..0.08
 Spider  sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.367  steps/s  9.00  heave -0.40..0.34
-Spider  circle                       slips>0.1  33%  by-height  33%  drift 0.595  sink -0.000  hover 0.000  swingClear 0.157  steps/s  9.00  heave -1.04..0.08
+Spider  circle                       slips>0.1  33%  by-height  33%  drift 0.592  sink -0.000  hover 0.000  swingClear 0.157  steps/s  9.00  heave -0.98..0.08
 Spider  jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.149  steps/s  5.50  heave -0.31..0.06
 Floater walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
@@ -82,11 +92,11 @@ Heavy   circle                       slips>0.1   0%  by-height   0%  drift 0.001
 Heavy   jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.128  steps/s  3.00  heave -0.45..-0.00
 Hound   walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.138  steps/s 15.00  heave -0.20..-0.02
 Hound   sprint 22                    slips>0.1   0%  by-height  12%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.345  steps/s 17.00  heave -0.50..0.11
-Hound   circle                       slips>0.1   0%  by-height   0%  drift 0.047  sink -0.000  hover 0.000  swingClear 0.159  steps/s 17.00  heave -0.30..-0.03
+Hound   circle                       slips>0.1   6%  by-height   6%  drift 0.136  sink -0.000  hover 0.103  swingClear 0.159  steps/s 17.00  heave -0.42..-0.03
 Hound   jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.140  steps/s 11.50  heave -0.21..-0.00
 Spider  walk 6                       slips>0.1  11%  by-height  11%  drift 0.181  sink -0.000  hover 0.000  swingClear 0.135  steps/s  9.50  heave -0.77..-0.04
 Spider  sprint 22                    slips>0.1   0%  by-height   5%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.337  steps/s 10.00  heave -0.59..0.33
-Spider  circle                       slips>0.1  18%  by-height  18%  drift 0.218  sink -0.000  hover 0.000  swingClear 0.155  steps/s 11.00  heave -0.64..0.06
+Spider  circle                       slips>0.1  14%  by-height  14%  drift 0.683  sink -0.000  hover 0.000  swingClear 0.156  steps/s 11.00  heave -0.64..0.09
 Spider  jump                         slips>0.1  18%  by-height  24%  drift 0.589  sink -0.000  hover 0.000  swingClear 0.136  steps/s  8.50  heave -1.24..0.14
 Floater walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
@@ -103,11 +113,11 @@ Heavy   circle                       slips>0.1   0%  by-height   0%  drift 0.008
 Heavy   jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.129  steps/s  3.00  heave -0.49..-0.00
 Hound   walk 6                       slips>0.1   0%  by-height   0%  drift 0.040  sink -0.000  hover 0.000  swingClear 0.141  steps/s 13.50  heave -0.26..-0.00
 Hound   sprint 22                    slips>0.1   0%  by-height   3%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.359  steps/s 15.50  heave -1.02..0.14
-Hound   circle                       slips>0.1   3%  by-height   3%  drift 0.177  sink -0.000  hover 0.141  swingClear 0.160  steps/s 14.50  heave -0.31..-0.01
+Hound   circle                       slips>0.1   0%  by-height   0%  drift 0.055  sink -0.000  hover 0.000  swingClear 0.160  steps/s 14.00  heave -0.30..-0.01
 Hound   jump                         slips>0.1   0%  by-height   0%  drift 0.002  sink -0.000  hover 0.000  swingClear 0.141  steps/s 10.50  heave -0.27..-0.00
 Spider  walk 6                       slips>0.1  17%  by-height  17%  drift 0.745  sink -0.000  hover 0.000  swingClear 0.135  steps/s  9.00  heave -0.51..0.22
 Spider  sprint 22                    slips>0.1  22%  by-height  28%  drift 0.513  sink -0.000  hover 0.000  swingClear 0.341  steps/s  9.00  heave -1.74..0.37
-Spider  circle                       slips>0.1  37%  by-height  37%  drift 0.669  sink -0.000  hover 0.000  swingClear 0.166  steps/s  9.50  heave -1.68..0.05
+Spider  circle                       slips>0.1  37%  by-height  37%  drift 0.647  sink -0.000  hover 0.000  swingClear 0.166  steps/s  9.50  heave -1.72..0.06
 Spider  jump                         slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.136  steps/s  7.50  heave -0.46..0.22
 Floater walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
@@ -120,15 +130,15 @@ Biped   circle                       slips>0.1   0%  by-height  11%  drift 0.027
 Biped   jump                         slips>0.1   0%  by-height   0%  drift 0.028  sink -0.000  hover 0.000  swingClear 0.142  steps/s  3.00  heave -0.36..-0.00
 Heavy   walk 6                       slips>0.1   0%  by-height   0%  drift 0.025  sink -0.000  hover 0.000  swingClear 0.123  steps/s  4.00  heave -0.44..-0.04
 Heavy   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.084  sink -0.000  hover 0.000  swingClear 0.282  steps/s  5.50  heave -0.59..-0.06
-Heavy   circle                       slips>0.1   0%  by-height  11%  drift 0.036  sink -0.000  hover 0.000  swingClear 0.146  steps/s  5.00  heave -0.53..-0.04
+Heavy   circle                       slips>0.1   0%  by-height  11%  drift 0.036  sink -0.000  hover 0.000  swingClear 0.146  steps/s  5.00  heave -0.54..-0.04
 Heavy   jump                         slips>0.1   0%  by-height   0%  drift 0.021  sink -0.000  hover 0.000  swingClear 0.118  steps/s  3.00  heave -0.42..-0.00
 Hound   walk 6                       slips>0.1   3%  by-height   3%  drift 0.191  sink -0.000  hover 0.112  swingClear 0.131  steps/s 15.50  heave -0.29..-0.02
 Hound   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.085  sink -0.000  hover 0.000  swingClear 0.309  steps/s 20.00  heave -0.36..0.02
-Hound   circle                       slips>0.1   2%  by-height  16%  drift 0.101  sink -0.000  hover 0.000  swingClear 0.146  steps/s 21.50  heave -0.30..-0.02
+Hound   circle                       slips>0.1   7%  by-height  18%  drift 0.198  sink -0.000  hover 0.150  swingClear 0.146  steps/s 21.50  heave -0.32..0.01
 Hound   jump                         slips>0.1   5%  by-height   4%  drift 0.191  sink -0.000  hover 0.112  swingClear 0.119  steps/s 11.00  heave -0.29..-0.00
 Spider  walk 6                       slips>0.1  14%  by-height  21%  drift 0.252  sink -0.000  hover 0.000  swingClear 0.124  steps/s 10.50  heave -0.62..0.07
 Spider  sprint 22                    slips>0.1  10%  by-height  32%  drift 0.671  sink -0.000  hover 0.000  swingClear 0.289  steps/s 20.50  heave -1.64..0.15
-Spider  circle                       slips>0.1  10%  by-height  26%  drift 0.630  sink -0.000  hover 0.000  swingClear 0.141  steps/s 19.50  heave -0.72..0.20
+Spider  circle                       slips>0.1   8%  by-height  23%  drift 0.643  sink -0.000  hover 0.000  swingClear 0.141  steps/s 19.50  heave -0.72..0.20
 Spider  jump                         slips>0.1  19%  by-height  25%  drift 0.258  sink -0.000  hover 0.000  swingClear 0.125  steps/s  8.00  heave -0.62..-0.00
 Floater walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
@@ -137,7 +147,7 @@ Floater jump                         slips>0.1   0%  by-height   0%  drift 0.000
 == fight-stance lean layered on top
 Biped   walk 6                       slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.156  steps/s  3.50  heave -0.39..-0.02
 Biped   sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.464  steps/s  6.00  heave -0.60..-0.03
-Biped   circle                       slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.177  steps/s  4.50  heave -0.52..-0.03
+Biped   circle                       slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.177  steps/s  4.50  heave -0.53..-0.02
 Biped   jump                         slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.159  steps/s  3.00  heave -0.39..-0.00
 Heavy   walk 6                       slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.129  steps/s  3.50  heave -0.43..-0.04
 Heavy   sprint 22                    slips>0.1   0%  by-height  10%  drift 0.000  sink -0.000  hover 0.000  swingClear 0.373  steps/s  5.00  heave -0.63..-0.06
@@ -145,11 +155,11 @@ Heavy   circle                       slips>0.1   0%  by-height   0%  drift 0.001
 Heavy   jump                         slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.129  steps/s  3.00  heave -0.43..-0.00
 Hound   walk 6                       slips>0.1   3%  by-height   7%  drift 0.175  sink -0.000  hover 0.000  swingClear 0.138  steps/s 15.00  heave -0.27..-0.02
 Hound   sprint 22                    slips>0.1   3%  by-height  14%  drift 0.101  sink -0.000  hover 0.000  swingClear 0.347  steps/s 18.00  heave -0.48..0.15
-Hound   circle                       slips>0.1   3%  by-height   3%  drift 0.143  sink -0.000  hover 0.000  swingClear 0.159  steps/s 16.50  heave -0.32..-0.03
+Hound   circle                       slips>0.1   3%  by-height   3%  drift 0.145  sink -0.000  hover 0.000  swingClear 0.159  steps/s 17.00  heave -0.32..-0.04
 Hound   jump                         slips>0.1   5%  by-height   9%  drift 0.175  sink -0.000  hover 0.000  swingClear 0.138  steps/s 10.50  heave -0.27..-0.00
 Spider  walk 6                       slips>0.1   5%  by-height   5%  drift 0.125  sink -0.000  hover 0.000  swingClear 0.147  steps/s  9.50  heave -0.49..-0.04
 Spider  sprint 22                    slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.338  steps/s 10.50  heave -0.96..0.23
-Spider  circle                       slips>0.1  10%  by-height   9%  drift 0.282  sink -0.000  hover 0.000  swingClear 0.155  steps/s 10.50  heave -0.61..-0.03
+Spider  circle                       slips>0.1  10%  by-height  18%  drift 0.478  sink -0.000  hover 0.000  swingClear 0.155  steps/s 10.50  heave -0.75..-0.04
 Spider  jump                         slips>0.1  12%  by-height  12%  drift 0.240  sink -0.000  hover 0.000  swingClear 0.149  steps/s  8.50  heave -0.65..-0.00
 Floater walk 6                       slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00
 Floater sprint 22                    slips>0.1   0%  by-height   0%  drift 0.000  sink 0.000  hover 0.000  swingClear   -    steps/s  0.00  heave 0.00..0.00

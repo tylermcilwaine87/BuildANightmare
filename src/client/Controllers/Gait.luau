@@ -282,14 +282,17 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local turn = 0
 	if g.lastLook and g.lastStep and g.lastStep > 0 then
 		local a = g.lastLook
-		turn = clamp(math.atan2(a.Z * look.X - a.X * look.Z, a.X * look.X + a.Z * look.Z) / g.lastStep * ahead, -0.5, 0.5)
+		local rate = clamp(math.atan2(a.Z * look.X - a.X * look.Z, a.X * look.X + a.Z * look.Z) / g.lastStep, -15, 15)
+		turn = clamp(rate * ahead, -0.5, 0.5)
+		-- (and that measured turn is the body's turn rate everywhere below)
+		g.turnRate = (g.turnRate or rate) + (rate - (g.turnRate or rate)) * min(1, frameDt * 20)
 	end
 	g.lastLook, g.lastStep = look, frameDt
 	local rootCF = CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude
-	local yawRate = root.AssemblyAngularVelocity.Y
+	local yawRate = g.turnRate or root.AssemblyAngularVelocity.Y
 	g.accel = g.accel:Lerp((vLocal - g.prevVel) / dt, min(1, dt * 8))
 	g.prevVel = vLocal
 
@@ -348,7 +351,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 	local stanceTime = duty * strideLen / max(effective, 0.1)
 	local swingTime = (1 - duty) * strideLen / max(effective, 0.1)
-	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.4 + 0.6 * moveFrac)
+	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.4 + 0.6 * max(moveFrac, clamp(abs(yawRate) / 4, 0, 1)))
 
 	------------------------------------------------------------------ the feet
 	local anySwinging = false

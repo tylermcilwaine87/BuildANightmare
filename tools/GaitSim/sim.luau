@@ -200,6 +200,8 @@ for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 	run(kind, "sprint 22", 2, const(22))
 	run(kind, "speed up to 16, then stop", 4, startStop)
 	run(kind, "turn on the spot 3 rad/s", 2, const(0, 3))
+	run(kind, "turn on the spot 5 rad/s", 2, const(0, 5))
+	run(kind, "turn on the spot 12 rad/s", 1, const(0, 12))
 	run(kind, "circle 8 studs/s 1.2 rad/s", 3, const(8, 1.2))
 	run(kind, "backpedal 5", 2, const(-5))
 	run(kind, "strafe right 6", 2, const(0, 0, 6))

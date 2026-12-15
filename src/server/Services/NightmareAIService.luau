@@ -116,12 +116,17 @@ function NightmareAIService:StopFacing(brain)
 	end
 end
 
-function NightmareAIService:Face(brain, position: Vector3)
+function NightmareAIService:Face(brain, position: Vector3, turnRate: number?)
 	local direction = Util.FlatUnit(position - brain.root.Position)
 	if not direction then
 		return
 	end
 	brain.humanoid.AutoRotate = false
+	-- (a fight turns it as fast as it can; a calm look round goes at turnRate, rad/s)
+	local rate = turnRate or 20
+	if brain.align.MaxAngularVelocity ~= rate then
+		brain.align.MaxAngularVelocity = rate
+	end
 	brain.align.CFrame = CFrame.lookAt(Vector3.zero, direction)
 	brain.align.Enabled = true
 end
@@ -1745,9 +1750,9 @@ function NightmareAIService:Follow(brain, handlerRoot: BasePart, now: number)
 	local hv = handlerRoot.AssemblyLinearVelocity
 	local handlerMoving = Vector3.new(hv.X, 0, hv.Z).Magnitude > 2
 	if handlerMoving then
-		self:Face(brain, brain.root.Position + Vector3.new(hv.X, 0, hv.Z))
+		self:Face(brain, brain.root.Position + Vector3.new(hv.X, 0, hv.Z), NM.CalmTurnRate or 5)
 	elseif now - brain.stoppedAt > 0.5 then
-		self:Face(brain, handlerRoot.Position)
+		self:Face(brain, handlerRoot.Position, NM.CalmTurnRate or 5)
 	end
 	if now >= brain.nextIdleAction then
 		brain.nextIdleAction = now + math.random(NM.IdleActionInterval[1], NM.IdleActionInterval[2])
