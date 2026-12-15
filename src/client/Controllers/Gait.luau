@@ -270,11 +270,22 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	-- This runs before the physics step, and the body moves on by about v*dt before the frame is
 	-- drawn: feet fixed against where the root is NOW are drawn that far along, so as the frame
 	-- time wobbles a planted foot jumps. The legs are fitted to where the root will be drawn.
-	-- (Measured live on a following companion: the root moved 0.25 a frame, 0.026 off v*dt.
-	-- Its yaw isn't predicted: the turn rate it reports was further off than no guess at all.)
-	-- (a replicated body's reported velocity jitters frame to frame: smoothed a touch)
+	-- Its turn too, from how far it really turned last step (measured live on a companion
+	-- swinging round at up to 450 deg/s: 0.015 rad a step unpredicted, 0.004 off this guess;
+	-- the turn rate a replicated body reports was further off than no guess at all).
+	-- (Measured live: the root moved 0.25 a frame, 0.026 off v*dt. A replicated body's reported
+	-- velocity jitters frame to frame: smoothed a touch.)
 	g.aheadV = g.aheadV and g.aheadV:Lerp(velocity, min(1, frameDt * 30)) or velocity
-	local rootCF = root.CFrame + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * min(frameDt, 0.1)
+	local ahead = min(frameDt, 0.1)
+	local nowCF = root.CFrame
+	local look = nowCF.LookVector
+	local turn = 0
+	if g.lastLook and g.lastStep and g.lastStep > 0 then
+		local a = g.lastLook
+		turn = clamp(math.atan2(a.Z * look.X - a.X * look.Z, a.X * look.X + a.Z * look.Z) / g.lastStep * ahead, -0.5, 0.5)
+	end
+	g.lastLook, g.lastStep = look, frameDt
+	local rootCF = CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude
