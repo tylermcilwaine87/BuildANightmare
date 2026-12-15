@@ -817,18 +817,30 @@ function Gait.Legs(state, skip, fade, now: number)
 	-- the foot drags. The feet win: the body comes down just as far as its most stretched
 	-- planted leg needs (measured live: the stance's roll lifted one hip 0.05 at a walk).
 	if not fadeK and not (skip and skip.Joint_Core) then
-		local drop = 0
+		-- (on two legs the foot coming down counts too, one landing leg being half its support,
+		-- but only as far as the planted legs can still give: never so low a planted foot is
+		-- pushed out from under it)
+		local dropPlanted, dropLanding, room = 0, 0, math.huge
 		for _, leg in legs do
-			-- (on two legs, the foot coming down too: one landing leg is half its support)
-			if (leg.planted or (g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75)) and not (skip and skip[leg.name]) then
+			local landing = not leg.planted and g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75
+			if (leg.planted or landing) and not (skip and skip[leg.name]) then
 				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 				local d = leg.pos - hip
 				local horiz2 = flat(d):Dot(flat(d))
 				if horiz2 < leg.L * leg.L then
-					drop = max(drop, (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2))
+					-- (how far the hip must come down for the leg to reach: below zero, the give
+					-- it is already using)
+					local need = (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2)
+					if leg.planted then
+						dropPlanted = max(dropPlanted, need)
+						room = min(room, leg.L * MotionProfiles.MaxGive + need)
+					else
+						dropLanding = max(dropLanding, need)
+					end
 				end
 			end
 		end
+		local drop = max(dropPlanted, min(dropLanding, max(room, 0)))
 		if drop > 1e-4 then
 			drop = min(drop, 0.5)
 			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -drop, 0))) * core.Transform
