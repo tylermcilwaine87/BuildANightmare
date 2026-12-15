@@ -96,7 +96,8 @@ local function run(kind, label, duration, drive)
 		humanoid.FloorMaterial = air and Enum.Material.Air or Enum.Material.Plastic
 
 		local out = Gait.Body(state, root, dt, t, { stance = 0 }, nil)
-		state.motors.Joint_Core.Transform = out.core
+		-- (LEAN: what the animator layers on after the gait, e.g. the fight stance's pose: measured live)
+		state.motors.Joint_Core.Transform = LEAN and out.core * CFrame.Angles(-0.033, 0, -0.06) or out.core
 		state.motors.Joint_Legs.Transform = out.legsRoot
 		Gait.Legs(state, nil, nil, t)
 		for key, v in out do -- (every value the animator is handed, not just the legs)
@@ -200,8 +201,8 @@ for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 	run(kind, "strafe right 6", 2, const(0, 0, 6))
 	run(kind, "jump, land at -60", 2, jump)
 end
-for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true }, { "replicated (noisy velocity)", 60, false, true } } do
-	FPS, JITTER, VNOISE = mode[2], mode[3], mode[4]
+for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true }, { "replicated (noisy velocity)", 60, false, true }, { "fight-stance lean layered on top", 60, false, false, true } } do
+	FPS, JITTER, VNOISE, LEAN = mode[2], mode[3], mode[4], mode[5]
 	print("== " .. mode[1])
 	for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
 		run(kind, "walk 6", 2, const(6))

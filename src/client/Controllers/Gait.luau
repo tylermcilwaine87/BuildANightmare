@@ -804,6 +804,27 @@ function Gait.Legs(state, skip, fade, now: number)
 	if legsJoint and not (skip and skip.Joint_Legs) then
 		legsJoint.Transform = CFrame.identity
 	end
+	-- Everything layered on the body after the gait fitted it over the feet (the fight stance's
+	-- lean, a guard, a hit reaction) can lift a hip out of reach of its planted foot, and then
+	-- the foot drags. The feet win: the body comes down just as far as its most stretched
+	-- planted leg needs (measured live: the stance's roll lifted one hip 0.05 at a walk).
+	if not fadeK and not (skip and skip.Joint_Core) then
+		local drop = 0
+		for _, leg in legs do
+			if leg.planted and not (skip and skip[leg.name]) then
+				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
+				local d = leg.pos - hip
+				local horiz2 = flat(d):Dot(flat(d))
+				if horiz2 < leg.L * leg.L then
+					drop = max(drop, (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2))
+				end
+			end
+		end
+		if drop > 1e-4 then
+			drop = min(drop, 0.5)
+			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -drop, 0))) * core.Transform
+		end
+	end
 	for _, leg in legs do
 		local sub = leg.sub
 		if skip and skip[leg.name] then

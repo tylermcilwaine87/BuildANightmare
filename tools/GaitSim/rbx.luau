@@ -89,6 +89,8 @@ C.__index = function(self, key)
 		return Vector3.new(self.r[1][1], self.r[2][1], self.r[3][1])
 	elseif key == "UpVector" then
 		return Vector3.new(self.r[1][2], self.r[2][2], self.r[3][2])
+	elseif key == "Rotation" then
+		return setmetatable({ p = Vector3.new(0, 0, 0), r = self.r }, C)
 	elseif key == "LookVector" then
 		return Vector3.new(-self.r[1][3], -self.r[2][3], -self.r[3][3])
 	end
