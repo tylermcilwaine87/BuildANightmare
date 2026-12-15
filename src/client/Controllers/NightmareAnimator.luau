@@ -265,7 +265,7 @@ end
 
 -- the joints a clip takes from the gait: all it keys, but a leg it never turns more than
 -- STANDING_LEG degrees stays the gait's (it's standing on it)
-local STANDING_LEG = 25
+local STANDING_LEG = 35 -- (punches bend the lead leg to 26; kicks and knees swing theirs 58-105)
 local clipTakes = setmetatable({}, { __mode = "k" })
 local function clipJoints(def)
 	local joints = clipTakes[def]

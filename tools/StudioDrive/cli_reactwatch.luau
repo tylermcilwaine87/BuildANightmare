@@ -26,6 +26,7 @@ RS:BindToRenderStep("ReactWatch", Enum.RenderPriority.Last.Value + 50, function(
 		RS:UnbindFromRenderStep("ReactWatch")
 		local o = {}
 		for s, a in maxAng do table.insert(o, string.format("%s maxAngle %.0f deg footDrift %.3f", s, a, maxDrift[s])) end
+		table.insert(o, 1, _G.RW_LABEL or "")
 		print("[RW]", table.concat(o, " | "), string.format("| core moved up to %.2f", maxCore))
 	end
 end)
