@@ -1,0 +1,25 @@
+# StudioDrive — testing the game in Studio from a script (Windows)
+
+Drives Roblox Studio's Play session (Server & Clients, 1 client) from Git Bash: runs Luau in
+the Server or client command bar, reads results back from Studio's log files, takes window
+screenshots. Built for the animation overhaul's live gait tests.
+
+**Only ever in a Play session.** The place is Team Create: never build or test in edit mode.
+
+| script | what it does |
+|---|---|
+| `cmd.sh "code" Title` | pastes code into that window's command bar and runs it (Ctrl+Enter) |
+| `qlog.sh TAG [n]` | last n log lines tagged `[TAG]` (plus script errors) |
+| `unlock.sh Title` | a fresh Play window asks once "only paste code you trust": answers it |
+| `replay.sh` | stop Play, start it again (fresh scripts from Rojo), unlock both bars, spawn the test body (`TEST_LEGS=MangyHoundLegs`), side camera on it |
+| `livetest.sh [noreplay]` | `replay.sh` + measure the drive below; prints per-gait slip stats |
+| `srv_drive.luau` / `srv_drive2.luau` | server: spawn the test body on a floor at y=600 / drive it: walk 6, run 15, sprint 22, stop, circle, stand, jump |
+| `srv_go.luau` | server: walk straight at `_G.WS` |
+| `cli_measure2.luau` | client: per-gait footfalls, slips (foot slid >0.1 stud while touching the floor), drift, sink; measured at the end of the render step with joint maths |
+| `cli_foottrack.luau` | client: one foot (`_G.TRACK_LEG`) frame by frame: height, world move, root-relative z, hip give |
+| `cli_cam2.luau` | client: side camera on the test body (Nightmares far from the camera aren't animated) |
+| `cli_rootlag.luau` | client: how far the root moves between the gait's update and the frame being drawn |
+
+Window titles: `Build A Nightmare` (edit), `Server`, `Place1` (the client).
+In Studio, the Gait module prints `[GAITDBG]` reports while a model's `GaitDebug` attribute
+is a count above 0.
