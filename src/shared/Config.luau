@@ -51,6 +51,18 @@ Config.Dev = {
 }
 
 ------------------------------------------------------------------------------------------
+-- Animation (client)
+------------------------------------------------------------------------------------------
+Config.Animation = {
+	-- The locomotion foundation (Gait): planted feet, gaits blended by speed, breathing,
+	-- follow-through, landing. false = the old procedural walk (a way back if it misbehaves).
+	Foundation = true,
+	-- Studio: on start, check every ability has its own clip with a Hit frame on every body
+	-- plan, and print what's missing ("[AnimAudit]" in the output).
+	AuditInStudio = true,
+}
+
+------------------------------------------------------------------------------------------
 -- Saving (DataStore)
 ------------------------------------------------------------------------------------------
 Config.Data = {

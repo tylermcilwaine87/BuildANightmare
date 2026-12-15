@@ -38,6 +38,7 @@ local BOSS_POSES = require(script.Parent:WaitForChild("BossPoses"))
 local BossMotion = require(script.Parent:WaitForChild("BossMotion"))
 local FightAim = require(script.Parent:WaitForChild("FightAim"))
 local RingCraft = require(script.Parent:WaitForChild("RingCraft"))
+local Gait = require(script.Parent:WaitForChild("Gait"))
 
 -- The keyframed-attack library for a model, and the asset name prefix:
 -- bosses by BossId (BossPoses), Nightmares by body plan (NightmarePoses).
@@ -62,6 +63,9 @@ local IS_STUDIO = RunService:IsStudio()
 
 local CULL_DISTANCE = 160
 local STRIKE_TIME = 0.12
+-- the new locomotion foundation (Gait): Config.Animation.Foundation = false brings back the
+-- old procedural walk
+local GAIT_ON = Config.Animation == nil or Config.Animation.Foundation ~= false
 
 local tracked = {} -- [Model] = state
 local labCache = { Source = nil, Def = nil } -- Studio pose lab (NMScrubAction = "Lab")
@@ -624,9 +628,18 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		end
 	end
 
+	-- THE GAIT (player Nightmares): planted feet, the body carried over them, breathing,
+	-- follow-through (Gait). Bosses move their own way (BossMotion).
+	local gait = nil
+	if GAIT_ON and Gait.Applies(model) and not model:GetAttribute("Ragdolled") then
+		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0 }, markerEvent)
+	end
+
 	-- Core
 	local bob
-	if floating then
+	if gait then
+		bob = 0
+	elseif floating then
 		bob = math.sin(now * 2 + state.seed) * 0.35
 	else
 		bob = math.sin(now * 3 + state.seed) * 0.06 + math.abs(math.sin(state.walkPhase)) * 0.15 * move
@@ -651,10 +664,15 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		collapse = -0.55 -- (+X leans back; the stagger's own +0.25 is folded into this)
 	end
 	local wobble = staggered and math.sin(now * 28) * 0.18 or 0
-	setTransform(motors.Joint_Core, CFrame.new(hitShove.X, bob + sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * CFrame.Angles(lean + collapse + (staggered and 0.25 or 0), 0, math.sin(state.walkPhase) * 0.05 * move + wobble + hitRoll))
-
-	-- Head (whips further than the body on a hit)
-	setTransform(motors.Joint_Head, CFrame.Angles(headPitch + hitPitch * 1.4 + math.sin(now * 0.9 + state.seed) * 0.04, headYaw + math.sin(now * 0.5 + state.seed) * 0.08, hitRoll * 1.6))
+	if gait then
+		-- (the gait carries the body; the action, hit and stagger layers act on top of it)
+		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * gait.core * CFrame.Angles(hopLean + hitPitch + collapse + (staggered and 0.25 or 0), 0, wobble + hitRoll))
+		setTransform(motors.Joint_Head, CFrame.Angles(headPitch + hitPitch * 1.4 + gait.headPitch, headYaw + gait.headYaw, hitRoll * 1.6 + gait.headRoll))
+	else
+		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, bob + sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * CFrame.Angles(lean + collapse + (staggered and 0.25 or 0), 0, math.sin(state.walkPhase) * 0.05 * move + wobble + hitRoll))
+		-- Head (whips further than the body on a hit)
+		setTransform(motors.Joint_Head, CFrame.Angles(headPitch + hitPitch * 1.4 + math.sin(now * 0.9 + state.seed) * 0.04, headYaw + math.sin(now * 0.5 + state.seed) * 0.08, hitRoll * 1.6))
+	end
 
 	-- the fighting stance: how far into it the body is (it comes up fast, and drops slowly)
 	local bossId = model:GetAttribute("BossId")
@@ -669,52 +687,70 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	if bossMotion then
 		idleSway, walkSwing = 0, 0
 	end
-	setTransform(motors.Joint_RightArm, CFrame.Angles(rightSwing + idleSway + walkSwing, 0, 0))
-	setTransform(motors.Joint_LeftArm, CFrame.Angles(leftSwing + idleSway - walkSwing, 0, 0))
+	if gait then
+		setTransform(motors.Joint_RightArm, CFrame.Angles(rightSwing + gait.armR, 0, 0))
+		setTransform(motors.Joint_LeftArm, CFrame.Angles(leftSwing + gait.armL, 0, 0))
+	else
+		setTransform(motors.Joint_RightArm, CFrame.Angles(rightSwing + idleSway + walkSwing, 0, 0))
+		setTransform(motors.Joint_LeftArm, CFrame.Angles(leftSwing + idleSway - walkSwing, 0, 0))
+	end
+
+	if gait then
+		-- (the legs are aimed at their planted feet last thing: Gait.Legs below)
+		setTransform(motors.Sub_Back_R, gait.wingR)
+		setTransform(motors.Sub_Back_L, gait.wingL)
+		setTransform(motors.Joint_Tail, gait.tail)
+		setTransform(motors.Sub_RightArm_Fore, CFrame.Angles(gait.foreR, 0, 0))
+		setTransform(motors.Sub_LeftArm_Fore, CFrame.Angles(gait.foreL, 0, 0))
+		setTransform(motors.Sub_Head_Jaw, gait.jaw)
+		setTransform(motors.Joint_Legs, gait.legsRoot)
+	end
 
 	-- Legs (in the stance it's footwork: the feet step the way the body is really going, a
 	-- shuffle to the side when it circles, not a walk)
-	local stride = math.sin(state.walkPhase) * 0.6 * move * (1 - stance * 0.3)
-	local forward, side = stride, 0
-	if stance > 0.01 and speed > 0.5 then
-		local localVelocity = root.CFrame:VectorToObjectSpace(velocity)
-		local along, across = -localVelocity.Z / speed, localVelocity.X / speed
-		forward = stride * (1 + (along - 1) * stance)
-		side = stride * across * stance * 0.7
-	end
-	if bossMotion then
-		forward, side, stride = 0, 0, 0
-	end
-	setTransform(motors.Sub_Legs_L, CFrame.Angles(forward, 0, side))
-	setTransform(motors.Sub_Legs_R, CFrame.Angles(-forward, 0, -side))
-	-- Quadruped trot: diagonal pairs move together.
-	setTransform(motors.Sub_Legs_FL, CFrame.Angles(forward, 0, side))
-	setTransform(motors.Sub_Legs_BR, CFrame.Angles(forward, 0, side))
-	setTransform(motors.Sub_Legs_FR, CFrame.Angles(-forward, 0, -side))
-	setTransform(motors.Sub_Legs_BL, CFrame.Angles(-forward, 0, -side))
-	if floating then
-		setTransform(motors.Joint_Legs, CFrame.Angles(math.sin(now * 3) * 0.1, 0, math.sin(now * 2.3) * 0.1))
-	end
+	if not gait then
+		local stride = math.sin(state.walkPhase) * 0.6 * move * (1 - stance * 0.3)
+		local forward, side = stride, 0
+		if stance > 0.01 and speed > 0.5 then
+			local localVelocity = root.CFrame:VectorToObjectSpace(velocity)
+			local along, across = -localVelocity.Z / speed, localVelocity.X / speed
+			forward = stride * (1 + (along - 1) * stance)
+			side = stride * across * stance * 0.7
+		end
+		if bossMotion then
+			forward, side, stride = 0, 0, 0
+		end
+		setTransform(motors.Sub_Legs_L, CFrame.Angles(forward, 0, side))
+		setTransform(motors.Sub_Legs_R, CFrame.Angles(-forward, 0, -side))
+		-- Quadruped trot: diagonal pairs move together.
+		setTransform(motors.Sub_Legs_FL, CFrame.Angles(forward, 0, side))
+		setTransform(motors.Sub_Legs_BR, CFrame.Angles(forward, 0, side))
+		setTransform(motors.Sub_Legs_FR, CFrame.Angles(-forward, 0, -side))
+		setTransform(motors.Sub_Legs_BL, CFrame.Angles(-forward, 0, -side))
+		if floating then
+			setTransform(motors.Joint_Legs, CFrame.Angles(math.sin(now * 3) * 0.1, 0, math.sin(now * 2.3) * 0.1))
+		end
 
-	-- Wings
-	local flapSpeed = floating and 6 or (2.5 + move * 4)
-	local flap = math.sin(now * flapSpeed + state.seed) * 0.3
-	setTransform(motors.Sub_Back_R, CFrame.Angles(0, 0, flap))
-	setTransform(motors.Sub_Back_L, CFrame.Angles(0, 0, -flap))
+		-- Wings
+		local flapSpeed = floating and 6 or (2.5 + move * 4)
+		local flap = math.sin(now * flapSpeed + state.seed) * 0.3
+		setTransform(motors.Sub_Back_R, CFrame.Angles(0, 0, flap))
+		setTransform(motors.Sub_Back_L, CFrame.Angles(0, 0, -flap))
 
-	-- Tail
-	setTransform(motors.Joint_Tail, CFrame.Angles(0, math.sin(now * 2.2 + state.seed) * 0.25 + math.sin(state.walkPhase) * 0.2 * move, 0))
+		-- Tail
+		setTransform(motors.Joint_Tail, CFrame.Angles(0, math.sin(now * 2.2 + state.seed) * 0.25 + math.sin(state.walkPhase) * 0.2 * move, 0))
 
-	-- (joints only clips and the layers below move: back to rest, so those layers add to a clean
-	-- pose each frame rather than to their own last frame)
-	setTransform(motors.Sub_RightArm_Fore, CFrame.identity)
-	setTransform(motors.Sub_LeftArm_Fore, CFrame.identity)
-	setTransform(motors.Sub_Head_Jaw, CFrame.identity)
+		-- (joints only clips and the layers below move: back to rest, so those layers add to a clean
+		-- pose each frame rather than to their own last frame)
+		setTransform(motors.Sub_RightArm_Fore, CFrame.identity)
+		setTransform(motors.Sub_LeftArm_Fore, CFrame.identity)
+		setTransform(motors.Sub_Head_Jaw, CFrame.identity)
+		if not floating then
+			setTransform(motors.Joint_Legs, CFrame.identity)
+		end
+	end -- (not gait)
 	setTransform(motors.Knee_L, CFrame.identity)
 	setTransform(motors.Knee_R, CFrame.identity)
-	if not floating then
-		setTransform(motors.Joint_Legs, CFrame.identity)
-	end
 	if bossMotion then
 		bossMotion(state, motors, root, dt, now, speed, markerEvent)
 	end
@@ -740,6 +776,30 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	currentSkip = nil
 	if ringed then
 		RingCraft.Settle(state)
+	end
+
+	-- the legs, aimed at the planted feet now the body above them has gone wherever every
+	-- layer took it (a clip, a track or a reaction that keys a leg keeps it)
+	if gait then
+		local skip = nil
+		local function keep(joints)
+			if joints then
+				skip = skip or {}
+				for joint in joints do
+					skip[joint] = true
+				end
+			end
+		end
+		if state.pose then
+			keep(jointsOf(state.pose.Def))
+		end
+		if state.track then
+			keep(state.trackJoints)
+		end
+		if state.react then
+			keep(jointsOf(state.react.Def))
+		end
+		Gait.Legs(state, skip, state.fade, now)
 	end
 end
 
@@ -790,7 +850,44 @@ function NightmareAnimator:HitStop(model: Model?, time: number)
 	end
 end
 
+-- STUDIO CHECK: every ability must play its own animation, with a Hit frame (the moment the
+-- server lands it), on every body plan - never a generic swing, never an idle. Prints a line
+-- per gap, then a summary ("[AnimAudit]").
+local function auditAbilities()
+	local plans = { "Biped", "Quadruped", "Floating" }
+	local checked, gaps = 0, 0
+	local ids = {}
+	for id in AbilityDefinitions.ById do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local name = "Ability_" .. id
+		for _, plan in plans do
+			checked += 1
+			local def = (POSES[plan] and POSES[plan][name]) or (POSES.Common and POSES.Common[name])
+			local hit = false
+			for _, marker in def and def.Markers or {} do
+				if marker[2] == "Hit" then
+					hit = true
+				end
+			end
+			if not def then
+				gaps += 1
+				print(("[AnimAudit] %s on %s: NO CLIP (it would play the generic swing)"):format(id, plan))
+			elseif not hit and AbilityDefinitions.ById[id].Type ~= "Shield" then
+				gaps += 1
+				print(("[AnimAudit] %s on %s: clip has no Hit marker"):format(id, plan))
+			end
+		end
+	end
+	print(("[AnimAudit] abilities: %d ability x body checks, %d gaps"):format(checked, gaps))
+end
+
 function NightmareAnimator:Start()
+	if IS_STUDIO and Config.Animation and Config.Animation.AuditInStudio then
+		task.defer(auditAbilities)
+	end
 	-- the sculpted part meshes, loaded up front: a body showing up shouldn't be missing pieces
 	-- for its first moments
 	task.spawn(function()

@@ -332,6 +332,7 @@ function NightmareAssembler.Build(build, opts)
 	keyLight.Parent = keyLightMount
 
 	-- Every other slot plugs into a core socket.
+	local legPieces = nil
 	for _, slot in SlotDefinitions.Order do
 		if slot == "Core" then
 			continue
@@ -354,6 +355,43 @@ function NightmareAssembler.Build(build, opts)
 		buildSlotGeometry(model, slot, def, slotRoot, jointCF, adjust.Scale * mutationScale(build, slot), mirror, pieces)
 		applyMutation(MutationDefinitions.ForSlot(build, slot), pieces, slotRoot, opts.Preview == true)
 		table.move(pieces, 1, #pieces, #visualParts + 1, visualParts)
+		if slot == "Legs" then
+			legPieces = pieces
+		end
+	end
+
+	-- For the client's gait: what the body is made of, and how long its legs are (each leg's
+	-- hip joint down to the lowest point of that leg; the feet are planted from it).
+	local partList = {}
+	for _, slot in SlotDefinitions.Order do
+		if build.Parts[slot] then
+			table.insert(partList, slot .. "=" .. tostring(build.Parts[slot]))
+		end
+	end
+	model:SetAttribute("BodyParts", table.concat(partList, ","))
+	local lowestByHip = {} -- [hip helper] = { Y, X, Z } of that leg's lowest point
+	for _, part in legPieces or {} do
+		local w = part:FindFirstChildWhichIsA("Weld")
+		local hip = w and w.Part0
+		if hip and hip.Name:match("^Legs_") and hip.Name ~= "Legs_Root" then
+			local cf, half = part.CFrame, part.Size / 2
+			local extentY = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+			local y = cf.Position.Y - extentY
+			if not lowestByHip[hip] or y < lowestByHip[hip][1] then
+				lowestByHip[hip] = { y, cf.Position.X, cf.Position.Z }
+			end
+		end
+	end
+	-- the right (front-right) leg's foot, in its hip joint's frame (the left legs mirror it)
+	for hip, low in lowestByHip do
+		if hip.Name == "Legs_R" or hip.Name == "Legs_FR" then
+			local foot = hip.CFrame:PointToObjectSpace(Vector3.new(low[2], low[1], low[3]))
+			local function round(v: number): number
+				return math.floor(v * 1000 + 0.5) / 1000
+			end
+			model:SetAttribute("FootOffset", Vector3.new(round(foot.X), round(foot.Y), round(foot.Z)))
+			model:SetAttribute("LegLength", round(foot.Magnitude))
+		end
 	end
 
 	-- Hip height: lift the hitbox so the lowest visual part rests on the ground.
