@@ -266,6 +266,7 @@ end
 -- the joints a clip takes from the gait: all it keys, but a leg it never turns more than
 -- STANDING_LEG degrees stays the gait's (it's standing on it)
 local STANDING_LEG = 35 -- (punches bend the lead leg to 26; kicks and knees swing theirs 58-105)
+local LEG_FREE = 18 -- (below this a clip's leg is wholly the gait's, moment to moment)
 local clipTakes = setmetatable({}, { __mode = "k" })
 local function clipJoints(def)
 	local joints = clipTakes[def]
@@ -822,6 +823,24 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			-- foot planted; a leg it swings, a kick or a knee, is the clip's. Measured live: the
 			-- roundhouse's standing foot slid 1 stud when the clip had both legs)
 			keep(clipJoints(state.pose.Def))
+			-- and a leg it swings only for a moment (one knee, then the other) is the clip's only
+			-- then: its share grows from 0 at LEG_FREE degrees to all of it at STANDING_LEG (a
+			-- moment ahead, so the gait lets go before the swing starts). Live: the knee clinch's
+			-- standing foot slid 1.2 studs while the clip had both legs throughout.
+			if skip then
+				local def, t = state.pose.Def, state.pose.LastT
+				for joint in skip do
+					if joint:sub(1, 9) == "Sub_Legs_" then
+						local a = 0
+						for _, at in { t, t + 0.06, t + 0.12 } do
+							local x, y, z = angleAt(def, joint, math.min(at, def.Duration))
+							a = math.max(a, math.abs(x), math.abs(y), math.abs(z))
+						end
+						local w = math.clamp((a - LEG_FREE) / (STANDING_LEG - LEG_FREE), 0, 1)
+						skip[joint] = if w <= 0 then nil elseif w >= 1 then true else w
+					end
+				end
+			end
 		end
 		if state.track then
 			keep(state.trackJoints)

@@ -882,9 +882,12 @@ function Gait.Legs(state, skip, fade, now: number)
 	end
 	for _, leg in legs do
 		local sub = leg.sub
-		if skip and skip[leg.name] then
+		-- (a clip that has a leg only partly, for a moment, gets that share of it: blended below)
+		local clipShare = skip and skip[leg.name]
+		if clipShare == true then
 			continue
 		end
+		local clipTransform = type(clipShare) == "number" and sub.Transform or nil
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 		local L = leg.L
 		local d = leg.pos - hip.Position
@@ -944,6 +947,9 @@ function Gait.Legs(state, skip, fade, now: number)
 		end
 		if fadeK and fade.From[leg.name] then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
+		end
+		if clipTransform then
+			transform = transform:Lerp(clipTransform, clipShare)
 		end
 		sub.Transform = transform
 	end
