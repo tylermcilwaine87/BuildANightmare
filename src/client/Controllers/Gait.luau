@@ -691,6 +691,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 
 	out.core = CFrame.new(x, y, 0) * CFrame.Angles(pitch, yaw, roll)
+	g.outCore = out.core
 
 	------------------------------------------------------------------ head
 	local quad = g.archetype == "Quadruped"
@@ -860,6 +861,8 @@ function Gait.Legs(state, skip, fade, now: number)
 				if n > 0 then
 					state.model:SetAttribute("GaitDebug", n - 1)
 					print(string.format("[GAITDBG] %s over %.3f fade %s hipY %.3f footY %.3f horiz %.3f coreY %.3f coreP %.3f legsY %.3f s %.2f", leg.name, over, tostring(fadeK), hip.Position.Y, leg.pos.Y, flat(leg.pos - hip.Position).Magnitude, core.Transform.Y, select(1, core.Transform:ToEulerAnglesXYZ()), legsJoint and legsJoint.Transform.Y or 0, leg.s))
+					local dc = g.outCore and g.outCore:ToObjectSpace(core.Transform)
+					if dc then local rx, ry, rz = dc:ToEulerAnglesXYZ(); print(string.format("[GAITDBG]   core vs gait: pos %.3f %.3f %.3f  rot %.3f %.3f %.3f", dc.X, dc.Y, dc.Z, rx, ry, rz)) end
 				end
 			end
 		end
