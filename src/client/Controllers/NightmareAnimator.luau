@@ -466,6 +466,24 @@ local function applyPose(state, now: number, dt: number)
 			motor.Transform = cframe
 		end
 	end
+	-- a spin turns on the foot it stands on (def.Pivot = "L" | "R"), not round the body's middle:
+	-- the body is moved so that leg's hip stays put however far the clip turns it (live: the
+	-- spinning back kick turned round its middle and dragged the standing foot 1.4 studs)
+	if def.Pivot then
+		local core, legsJoint, sub = state.motors.Joint_Core, state.motors.Joint_Legs, state.motors["Sub_Legs_" .. def.Pivot]
+		if core and sub then
+			local function hipAt(coreT: CFrame): Vector3
+				local f = core.C0 * coreT * core.C1:Inverse()
+				if legsJoint then
+					f *= legsJoint.C0 * legsJoint.Transform * legsJoint.C1:Inverse()
+				end
+				return (f * sub.C0).Position
+			end
+			pose.pivotHome = pose.pivotHome or hipAt(CFrame.identity)
+			local d = pose.pivotHome - hipAt(core.Transform)
+			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(d.X, 0, d.Z))) * core.Transform
+		end
+	end
 	-- the punches go all the way out and connect
 	if def.Aim then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)

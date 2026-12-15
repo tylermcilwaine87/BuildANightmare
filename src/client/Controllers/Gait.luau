@@ -289,6 +289,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 	g.lastLook, g.lastStep = look, frameDt
 	local rootCF = CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
+	g.rootCF = rootCF
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude
@@ -383,6 +384,15 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				leg.world = toWorld(rootCF, neutral)
 				leg.planted, leg.forced = true, false
 				foot = Vector3.new(neutral.X, leg.floor, neutral.Z)
+			end
+			-- a clip has this leg (a kick, a knee): its spot is the floor under the clip's foot, so
+			-- when the clip lets go the foot comes straight down there instead of being dragged back
+			-- along the floor to where it stood (live: a kicking foot scraped up to 1 stud)
+			if leg.clipWorld then
+				leg.world, leg.clipWorld = leg.clipWorld, nil
+				leg.planted, leg.forced, leg.plantedAt, leg.waitBeat = true, false, now, true
+				leg.pos = toRoot(rootCF, leg.world, leg.floor)
+				continue
 			end
 
 			local function liftOff(time: number, forced: boolean)
@@ -885,6 +895,12 @@ function Gait.Legs(state, skip, fade, now: number)
 		-- (a clip that has a leg only partly, for a moment, gets that share of it: blended below)
 		local clipShare = skip and skip[leg.name]
 		if clipShare == true then
+			-- (where the clip has the foot: the gait plants it below there when it takes it back)
+			if g.rootCF and leg.restDir then
+				local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
+				local footAt = hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(leg.restDir)) * leg.L
+				leg.clipWorld = toWorld(g.rootCF, Vector3.new(footAt.X, 0, footAt.Z))
+			end
 			continue
 		end
 		local clipTransform = type(clipShare) == "number" and sub.Transform or nil

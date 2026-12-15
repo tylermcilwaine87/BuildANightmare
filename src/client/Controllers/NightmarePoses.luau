@@ -359,6 +359,7 @@ local GYM = {
 	-- the heel straight back through them and come round out of the spin, hands up again
 	Gym_SpinBackKick = {
 		Duration = 1.6,
+		Pivot = "L", -- (spins on the left foot)
 		Curve = "Spline",
 		Markers = { { 0.15, "StepR" }, { 0.5, "Whoosh" }, { 0.56, "BagSpin" }, { 0.95, "StepL" } },
 		Keys = {
