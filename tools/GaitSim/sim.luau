@@ -1,0 +1,188 @@
+--[[
+	GaitSim: runs the client Gait module OUTSIDE Studio on stand-in rigs and MEASURES the feet.
+	(run.sh builds it; needs the official `luau` command-line tool.)
+
+	Each scenario drives the root like the Humanoid would (speed, turn rate, strafe, a jump),
+	runs Gait.Body + Gait.Legs every frame, and works out where each foot really ends up from
+	the Motor6D maths (Part0 * C0 * Transform * C1:Inverse()), then reports:
+	  slips>0.1  share of footfalls whose planted foot moved more than 0.1 studs
+	  drift      the most any planted foot moved, in studs
+	  sink       the deepest any foot went below the floor (0 = never)
+	  hover      the highest a PLANTED foot floated above the floor
+	  swingClear the lowest a swinging foot came mid-swing (must stay above 0)
+	  steps/s    footfalls per second;  heave  how far the body rose/sank
+
+	The rigs are stand-ins with plausible hip positions and leg lengths, not the real part
+	geometry (that comes from NightmareAssembler in a live game): this proves the maths, the
+	game has to prove the look.
+]]
+local Gait = require("./Gait")
+
+local FPS, JITTER = 60, false
+local NANS = 0
+
+local function motor(name, c0)
+	return { Name = name, C0 = c0, C1 = CFrame.identity, Transform = CFrame.identity }
+end
+
+local RIGS = {
+	Biped = { "Biped", "Core=WoodenBody,Head=CrackedSkull,RightArm=RustyClaw,LeftArm=RustyClaw,Legs=JellyLegs,Tail=BentMetalTail", Vector3.new(0, -2.9, -0.2), { R = Vector3.new(0.8, 0, 0), L = Vector3.new(-0.8, 0, 0) } },
+	Heavy = { "Biped", "Core=ObsidianHeart,Head=DragonSkull,RightArm=TitanHammerArm,LeftArm=InfernoGauntlet,Legs=ScrapLegs", Vector3.new(0, -3.2, -0.1), { R = Vector3.new(0.85, 0, 0), L = Vector3.new(-0.85, 0, 0) } },
+	Hound = { "Quadruped", "Core=WoodenBody,Head=CrackedSkull,Legs=MangyHoundLegs,Tail=ScorpionTail", Vector3.new(0, -1.75, -0.15), { FR = Vector3.new(1.1, 0, -1), FL = Vector3.new(-1.1, 0, -1), BR = Vector3.new(1.1, 0, 1), BL = Vector3.new(-1.1, 0, 1) } },
+	Spider = { "Quadruped", "Core=CrystalShell,Head=ElectricJaw,Legs=VenomousSpiderLegs", Vector3.new(1.6, -2.5, 0), { FR = Vector3.new(1, 0, -0.8), FL = Vector3.new(-1, 0, -0.8), BR = Vector3.new(1, 0, 0.8), BL = Vector3.new(-1, 0, 0.8) } },
+}
+
+local function rig(kind)
+	local spec = RIGS[kind]
+	local attrs = { Archetype = spec[1], BodyParts = spec[2], FootOffset = spec[3] }
+	local motors = {
+		Joint_Core = motor("Joint_Core", CFrame.new(0, 0, 0)),
+		Joint_Legs = motor("Joint_Legs", CFrame.new(0, -1.5, 0)),
+	}
+	for side, at in spec[4] do
+		motors["Sub_Legs_" .. side] = motor("Sub_Legs_" .. side, CFrame.new(at))
+	end
+	local humanoid = { FloorMaterial = Enum.Material.Plastic }
+	local model = {
+		GetAttribute = function(_, name)
+			return attrs[name]
+		end,
+		FindFirstChildOfClass = function()
+			return humanoid
+		end,
+	}
+	humanoid.Parent = model
+	local state = { model = model, motors = motors, seed = 1.3, walkPhase = 0 }
+	local root = { CFrame = CFrame.new(0, 5, 0), AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero }
+	return state, root, humanoid
+end
+
+local function footWorld(state, root, leg)
+	local m = state.motors
+	local core = m.Joint_Core.C0 * m.Joint_Core.Transform * m.Joint_Core.C1:Inverse()
+	local legs = core * (m.Joint_Legs.C0 * m.Joint_Legs.Transform * m.Joint_Legs.C1:Inverse())
+	return root.CFrame * (legs * leg.sub.C0 * leg.sub.Transform * leg.rest)
+end
+
+local function isNaN(cf)
+	local p = cf.Position
+	return p.X ~= p.X or p.Y ~= p.Y or p.Z ~= p.Z or cf.r[1][1] ~= cf.r[1][1]
+end
+
+-- drive(t) -> forward speed (studs/s), yaw rate (rad/s), strafe speed, vertical speed, airborne
+local function run(kind, label, duration, drive)
+	local state, root, humanoid = rig(kind)
+	local dt, t = 1 / FPS, 0
+	local seed = 7
+	local yaw = 0
+	local pos = Vector3.new(0, 5, 0)
+	local s = { drift = 0, sink = 0, hover = 0, clear = math.huge, steps = 0, slips = 0, low = math.huge, high = -math.huge }
+	local plantedAt, wasPlanted, slipped = {}, {}, {}
+	for _ = 1, 30 do -- (stand a moment first)
+		Gait.Body(state, root, dt, t, { stance = 0 }, nil)
+		t += dt
+	end
+	while t < duration + 0.5 do
+		local speed, yawRate, strafe, vy, air = drive(t - 0.5)
+		yaw += (yawRate or 0) * dt
+		local rot = CFrame.Angles(0, yaw, 0)
+		local worldVel = rot:VectorToWorldSpace(Vector3.new(strafe or 0, 0, -speed)) + Vector3.new(0, vy or 0, 0)
+		pos += Vector3.new(worldVel.X, air and worldVel.Y or 0, worldVel.Z) * dt
+		root.CFrame = CFrame.new(pos) * rot
+		root.AssemblyLinearVelocity = worldVel
+		root.AssemblyAngularVelocity = Vector3.new(0, yawRate or 0, 0)
+		humanoid.FloorMaterial = air and Enum.Material.Air or Enum.Material.Plastic
+
+		local out = Gait.Body(state, root, dt, t, { stance = 0 }, nil)
+		state.motors.Joint_Core.Transform = out.core
+		state.motors.Joint_Legs.Transform = out.legsRoot
+		Gait.Legs(state, nil, nil, t)
+		for _, m in state.motors do
+			if isNaN(m.Transform) then
+				NANS += 1
+			end
+		end
+
+		local g = state.gait
+		s.low, s.high = math.min(s.low, g.heave + g.dip), math.max(s.high, g.heave + g.dip)
+		if air then
+			wasPlanted = {}
+		elseif t > 0.6 then
+			for _, leg in g.legs do
+				local f = footWorld(state, root, leg)
+				local h = f.Y - (root.CFrame.Y + leg.floor)
+				s.sink = math.min(s.sink, h)
+				if leg.planted then
+					s.hover = math.max(s.hover, h)
+					if not wasPlanted[leg] then
+						plantedAt[leg], slipped[leg] = f, false
+						s.steps += 1
+					else
+						local d = Vector3.new(f.X - plantedAt[leg].X, 0, f.Z - plantedAt[leg].Z).Magnitude
+						s.drift = math.max(s.drift, d)
+						if d > 0.1 and not slipped[leg] then
+							slipped[leg] = true
+							s.slips += 1
+						end
+					end
+				elseif leg.s > 0.3 and leg.s < 0.7 then
+					s.clear = math.min(s.clear, h)
+				end
+				wasPlanted[leg] = leg.planted
+			end
+		end
+		t += dt
+		if JITTER then -- uneven frames, with the odd 0.1 s hitch
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			dt = (seed % 100 < 5) and 0.1 or (1 / 60 + (seed % 7) / 1000)
+		end
+	end
+	print(string.format("%-7s %-28s slips>0.1 %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f",
+		kind, label, math.floor(100 * s.slips / math.max(s.steps, 1) + 0.5), s.drift, s.sink, s.hover,
+		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high))
+end
+
+local function const(speed, yawRate, strafe)
+	return function()
+		return speed, yawRate or 0, strafe or 0, 0, false
+	end
+end
+local function jump(t)
+	if t > 0.3 and t < 1.0 then
+		return 6, 0, 0, 60 - (t - 0.3) * 171, true
+	end
+	return 6, 0, 0, 0, false
+end
+local function startStop(t)
+	if t < 1.5 then
+		return 16 * math.clamp(t / 1.5, 0, 1), 0, 0, 0, false
+	elseif t < 2.5 then
+		return 16, 0, 0, 0, false
+	end
+	return math.max(0, 16 - (t - 2.5) * 40), 0, 0, 0, false
+end
+
+print("== 60 fps (studs)")
+for _, kind in { "Biped", "Heavy", "Hound", "Spider" } do
+	run(kind, "stand", 3, const(0))
+	run(kind, "walk 6", 3, const(6))
+	run(kind, "run 15", 3, const(15))
+	run(kind, "sprint 22", 2, const(22))
+	run(kind, "speed up to 16, then stop", 4, startStop)
+	run(kind, "turn on the spot 3 rad/s", 2, const(0, 3))
+	run(kind, "circle 8 studs/s 1.2 rad/s", 3, const(8, 1.2))
+	run(kind, "backpedal 5", 2, const(-5))
+	run(kind, "strafe right 6", 2, const(0, 0, 6))
+	run(kind, "jump, land at -60", 2, jump)
+end
+for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true } } do
+	FPS, JITTER = mode[2], mode[3]
+	print("== " .. mode[1])
+	for _, kind in { "Biped", "Heavy", "Hound", "Spider" } do
+		run(kind, "walk 6", 2, const(6))
+		run(kind, "sprint 22", 2, const(22))
+		run(kind, "circle", 2, const(8, 1.2))
+		run(kind, "jump", 2, jump)
+	end
+end
+print("frames with NaN:", NANS)

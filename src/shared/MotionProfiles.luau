@@ -86,6 +86,8 @@ MotionProfiles.Gaits = {
 MotionProfiles.MinSpeed = 0.8
 MotionProfiles.SettleStep = 0.45 -- a planted foot this far from where it should stand gets a step
 MotionProfiles.MaxReach = 0.92 -- of the leg's length: a planted foot past this has to come up
+MotionProfiles.MaxGive = 0.2 -- of the leg's length: how far a hip can ride up into the body (a rigid leg's "knee")
+MotionProfiles.MaxStride = 0.42 -- of the leg's length: the furthest a foot travels either side of the hip per stance
 
 -- IDLE: light (Bulk 0) -> heavy (Bulk 1)
 MotionProfiles.Idle = {

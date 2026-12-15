@@ -44,7 +44,7 @@ local MotionProfiles = require(Shared:WaitForChild("MotionProfiles"))
 
 local Gait = {}
 
-local sin, cos, abs, sqrt, min, max = math.sin, math.cos, math.abs, math.sqrt, math.min, math.max
+local sin, abs, sqrt, min, max = math.sin, math.abs, math.sqrt, math.min, math.max
 local clamp, rad, pi, acos = math.clamp, math.rad, math.pi, math.acos
 local TAU = 2 * pi
 
@@ -104,6 +104,8 @@ local function profileOf(state)
 		lean = 0, leanV = 0,
 		bank = 0, bankV = 0,
 		heave = 0, heaveV = 0,
+		fitPitch = 0, fitPitchV = 0,
+		sinkRoom = { A = 0, F = 0, B = 0 },
 		dip = 0, dipV = 0,
 		armR = 0, armRV = 0, armL = 0, armLV = 0,
 		lastArmR = 0, lastArmL = 0,
@@ -169,7 +171,15 @@ local function buildLegs(state, g)
 			local rest = left and Vector3.new(-footRight.X, footRight.Y, footRight.Z) or footRight
 			local hip = hipFrame(motors, sub, CFrame.identity, CFrame.identity)
 			local foot = hip:PointToWorldSpace(rest) -- (root frame)
+			-- how far out from the hip this foot can stand before the body would have to sink
+			-- more than the hips can give to keep it planted (past that it steps)
+			local legLength = rest.Magnitude
+			local standOut = Vector3.new(foot.X - hip.X, 0, foot.Z - hip.Z).Magnitude
+			local standDown = sqrt(max(legLength ^ 2 - standOut ^ 2, 0))
+			local lowest = max(standDown - 0.8 * MotionProfiles.MaxGive * legLength, 0.1 * legLength)
 			table.insert(legs, {
+				hipXZ = Vector3.new(hip.X, 0, hip.Z), -- the hip, standing (root frame)
+				reach = sqrt(legLength ^ 2 - lowest ^ 2),
 				side = side,
 				sub = sub,
 				name = sub.Name,
@@ -236,6 +246,8 @@ end
 -- Body: decide the feet, move the body over them (called early each frame)
 ------------------------------------------------------------------------------------------
 local out = {}
+-- the height window of each end of the body (F/B: four legs, A: two), filled each frame
+local windows = { F = {}, B = {}, A = {} }
 
 function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEvent)
 	local g = profileOf(state)
@@ -296,9 +308,12 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local swingDeg = p and p.Swing * (1 - 0.2 * bulk) or 0
 	local duty = p and p.Duty or 0.6
 	local L = g.L or DEFAULT_LEG[g.archetype] or 3
-	local half = L * sin(rad(swingDeg)) * clamp(speed / walkSpeed, 0.35, 1) -- half a stance's travel
-	local strideLen = max(2 * half / duty, 0.5)
+	-- (how fast the hips really travel: turning on the spot moves them too)
 	local effective = max(speed, abs(yawRate) * (g.hipRadius or 1))
+	-- half a stance's travel (capped: a rigid leg reaching further would drop the body too far;
+	-- past that it goes faster by quicker steps, not longer ones)
+	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride) * clamp(effective / walkSpeed, 0.35, 1)
+	local strideLen = max(2 * half / duty, 0.5)
 	local moving = legs ~= nil and effective > MotionProfiles.MinSpeed and not airborne
 	if moving then
 		g.phase = (g.phase + dt * effective / strideLen) % 1
@@ -326,8 +341,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			-- the hip's own velocity (turning on the spot moves the hips round)
 			local hipVel = planar + Vector3.new(yawRate * neutral.Z, 0, -yawRate * neutral.X)
 			local target = neutral + hipVel * (stanceTime / 2)
-			if target.Magnitude > neutral.Magnitude + L * MotionProfiles.MaxReach then
-				target = neutral + (target - neutral).Unit * L * 0.8
+			local fromHip = target - leg.hipXZ
+			if fromHip.Magnitude > leg.reach * 0.9 then
+				target = leg.hipXZ + fromHip.Unit * leg.reach * 0.9 -- (no further than it can stand)
 			end
 
 			local foot = leg.world and toRoot(rootCF, leg.world, leg.floor) or Vector3.new(neutral.X, leg.floor, neutral.Z)
@@ -349,6 +365,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			local function touchDown(at: Vector3)
 				leg.planted = true
 				leg.forced = false
+				leg.plantedAt = now
 				leg.world = toWorld(rootCF, Vector3.new(at.X, 0, at.Z))
 				if markerEvent and stance < 0.5 and now - g.lastStep > 0.12 and ((bulk > 0.55 and speed > 4) or speed > 17) then
 					g.lastStep = now
@@ -369,9 +386,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			end
 
 			if leg.planted then
-				local reach = (flat(foot) - neutral).Magnitude
-				if reach > L * MotionProfiles.MaxReach then
-					liftOff(0.22 * (1 + 0.4 * bulk), true) -- stretched too far: step
+				if (flat(foot) - leg.hipXZ).Magnitude > leg.reach or (g.mustStep == leg and now - (leg.plantedAt or 0) > 0.08) then
+					-- stretched further than the body can follow it down: step now
+					liftOff(moving and max(swingTime, 0.16) or 0.22 * (1 + 0.4 * bulk), true)
 				elseif moving and not leg.forced and p then
 					local u = (g.phase + (p.Offsets[leg.side] or 0)) % 1
 					if u >= duty then
@@ -397,7 +414,17 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				else
 					leg.s = min(1, leg.s + dt / leg.swingTime)
 				end
-				local goal = (moving and not leg.forced) and target or neutral
+				local goal = moving and target or neutral
+				-- a rigid leg comes down where it can reach from how high the hip is now (allowing
+				-- for what the planted hips can still give as it sinks onto it), not out of reach
+				local hipNow = hipFrame(motors, leg.sub, motors.Joint_Core.Transform, motors.Joint_Legs and motors.Joint_Legs.Transform or nil).Position
+				local sinkRoom = g.sinkRoom[g.archetype == "Quadruped" and leg.side:sub(1, 1) or "A"] or 0
+				local hipUp = max(hipNow.Y - leg.floor - min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive), 0.1 * L)
+				local canReach = sqrt(max(L * L - hipUp * hipUp, 0)) * 0.97
+				local out2 = flat(goal) - flat(hipNow)
+				if out2.Magnitude > canReach then
+					goal = flat(hipNow) + out2.Unit * canReach
+				end
 				local from = leg.liftWorld and toRoot(rootCF, leg.liftWorld, leg.floor) or foot
 				local k = smooth(leg.s)
 				local at = from:Lerp(Vector3.new(goal.X, leg.floor, goal.Z), k)
@@ -461,38 +488,67 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	-- HEAVE: high enough that every planted foot is reachable (the body vaults over a planted
 	-- leg), or a flight arc between steps; a four-legged body pitches to suit both ends
 	local heaveTarget = 0
+	local anyPlanted = false
 	if legs then
 		local rotation = CFrame.Angles(pitch, yaw, roll)
 		local base = CFrame.new(x, 0, 0) * rotation
-		local needFront, needBack, need = -math.huge, -math.huge, -math.huge
+		-- A rigid leg can't stretch, so the body goes no higher than its most stretched planted
+		-- leg allows; a leg with height to spare takes it up at the hip (Legs: the hip gives,
+		-- as a knee would bend), up to MaxGive of its length.
+		local giveRoom = L * MotionProfiles.MaxGive
+		local low, lowF, lowB = math.huge, math.huge, math.huge
+		local high, highF, highB = -math.huge, -math.huge, -math.huge
 		local planted = 0
 		local frontZ, backZ = 0, 0
 		for _, leg in legs do
-			if leg.planted then
+			-- a foot about to come down counts too, more as it nears the ground: the body is
+			-- already sinking to meet it (a walk's low point is the heel strike), so it never
+			-- lands out of reach and drags
+			local coming = 0
+			if not leg.planted and not airborne then
+				coming = smooth((leg.s - 0.45) / 0.5)
+			end
+			if leg.planted or coming > 0 then
 				local hip = hipFrame(motors, leg.sub, base, CFrame.identity).Position
 				local d = flat(leg.pos - hip)
 				local horiz2 = min(d:Dot(d), (L * 0.98) ^ 2)
 				local want = (leg.floor + sqrt(L * L - horiz2)) - hip.Y
-				planted += 1
-				need = max(need, want)
+				if leg.planted then
+					planted += 1
+					high = max(high, want)
+				else
+					want += (1 - coming) * L * 0.3 -- (not yet a hard limit)
+				end
+				low = min(low, want)
 				if leg.side:sub(1, 1) == "F" then
-					needFront = max(needFront, want)
+					lowF = min(lowF, want)
+					highF = leg.planted and max(highF, want) or highF
 					frontZ = hip.Z
 				elseif leg.side:sub(1, 1) == "B" then
-					needBack = max(needBack, want)
+					lowB = min(lowB, want)
+					highB = leg.planted and max(highB, want) or highB
 					backZ = hip.Z
 				end
 			end
 		end
+		local function fit(lo: number, hi: number): number
+			return hi > -math.huge and max(lo, hi - giveRoom) or lo
+		end
 		if planted > 0 then
 			g.flightT = 0
-			heaveTarget = need
-			if needFront > -math.huge and needBack > -math.huge and abs(backZ - frontZ) > 0.5 then
-				pitch += math.asin(clamp((needFront - needBack) / abs(backZ - frontZ), -0.45, 0.45))
-				heaveTarget = (needFront + needBack) / 2
+			heaveTarget = fit(low, high)
+			local fitPitch = 0
+			if g.archetype == "Quadruped" and lowF < math.huge and lowB < math.huge and abs(backZ - frontZ) > 0.5 then
+				local front, back = fit(lowF, highF), fit(lowB, highB)
+				fitPitch = math.asin(clamp((front - back) / abs(backZ - frontZ), -0.4, 0.4))
+				heaveTarget = (front + back) / 2
 			end
+			-- (a four-legged body tilts to suit both ends smoothly, not snapping at each footfall)
+			g.fitPitch, g.fitPitchV = spring(g.fitPitch, g.fitPitchV, fitPitch, 400, 40, dt)
+			pitch += g.fitPitch
 			heaveTarget = clamp(heaveTarget, -L * 0.45, L * 0.12)
 			g.flightHeave = heaveTarget
+			anyPlanted = true
 		elseif not airborne then
 			-- every foot off the ground (running): a short ballistic arc
 			local flight = max((0.5 - duty) * (strideLen / max(effective, 0.1)), 0.02)
@@ -508,6 +564,86 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.heave, g.heaveV = spring(g.heave, g.heaveV, heaveTarget, 900, 55, dt)
 	-- the landing / footfall sink
 	g.dip, g.dipV = spring(g.dip, g.dipV, 0, lerp(160, 80, bulk), lerp(16, 10, bulk), dt)
+	-- KEPT INSIDE ITS WINDOW: each end of the body no higher than every planted foot there can
+	-- be reached, no lower than every planted hip there can give (if a window closes up,
+	-- being reached wins: a squashed hip shows less than a floating foot). Four legs: each end
+	-- is put right by raising/lowering and tilting the body together. Twice: a tilt also
+	-- slides the hips a little, which moves the window.
+	if anyPlanted and not airborne then
+		local giveRoom = L * MotionProfiles.MaxGive
+		local quadEnds = g.archetype == "Quadruped"
+		for pass = 1, 2 do
+			for _, w in windows do
+				w.lo, w.hi, w.n, w.stretched, w.z = -math.huge, math.huge, 0, nil, 0
+			end
+			local tilted = CFrame.new(x, 0, 0) * CFrame.Angles(pitch, yaw, roll)
+			for _, leg in legs do
+				if leg.planted then
+					local hip = hipFrame(motors, leg.sub, tilted, CFrame.identity).Position
+					local d = flat(leg.pos - hip)
+					local horiz2 = min(d:Dot(d), (L * 0.995) ^ 2)
+					local want = (leg.floor + sqrt(L * L - horiz2)) - hip.Y
+					local w = windows[quadEnds and leg.side:sub(1, 1) or "A"]
+					w.z = hip.Z
+					if want < w.hi then
+						w.hi, w.stretched = want, leg
+					end
+					w.lo = max(w.lo, want - 0.97 * giveRoom)
+					w.n += 1
+				end
+			end
+			if pass == 1 then
+				-- (nearly) no height works for every planted foot at one end (the outside legs of a
+				-- turn, a long stride): its most stretched one steps next frame
+				g.mustStep = nil
+				for _, w in windows do
+					if w.n > 1 and w.lo > w.hi - 0.25 * giveRoom then
+						g.mustStep = w.stretched
+					end
+				end
+			end
+			local level = y + g.heave + g.dip
+			local function correction(w): number
+				if w.n == 0 then
+					return 0
+				elseif w.lo > w.hi or level > w.hi then
+					return w.hi - level
+				elseif level < w.lo then
+					return w.lo - level
+				end
+				return 0
+			end
+			local front, back = windows.F, windows.B
+			local raise, tilt = 0, 0
+			if front.n > 0 and back.n > 0 and back.z - front.z > 0.5 then
+				local cf, cb = correction(front), correction(back)
+				-- front hips at -a, back at +b: a tilt t raises the front a*t, lowers the back b*t
+				local a, b = -front.z, back.z
+				tilt = clamp((cf - cb) / (a + b), -0.3, 0.3)
+				raise = (cf + cb) / 2 - (a - b) / 2 * tilt
+				pitch += tilt
+				g.fitPitch = clamp(g.fitPitch + tilt, -0.4, 0.4)
+			elseif front.n > 0 or back.n > 0 then
+				raise = correction(front.n > 0 and front or back)
+			else
+				raise = correction(windows.A)
+			end
+			if raise ~= 0 then
+				g.heave += raise
+				g.heaveV = raise > 0 and max(g.heaveV, 0) or min(g.heaveV, 0)
+			end
+			if pass == 2 then
+				-- how much further each end could still sink onto its planted hips (a foot about
+				-- to land comes down where the body can follow it)
+				local room = g.sinkRoom
+				room.A = windows.A.n > 0 and max(level + raise - windows.A.lo, 0) or giveRoom
+				room.F = front.n > 0 and max(level + raise - front.z * tilt - front.lo, 0) or giveRoom
+				room.B = back.n > 0 and max(level + raise - back.z * tilt - back.lo, 0) or giveRoom
+			end
+		end
+	else
+		g.sinkRoom.A, g.sinkRoom.F, g.sinkRoom.B = L * MotionProfiles.MaxGive, L * MotionProfiles.MaxGive, L * MotionProfiles.MaxGive
+	end
 	y += g.heave + g.dip
 
 	-- in the air: the body tips with the arc
@@ -634,27 +770,33 @@ function Gait.Legs(state, skip, fade, now: number)
 			continue
 		end
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
-		local d = leg.pos - hip.Position
 		local L = leg.L
-		-- a rigid leg: the foot is L from the hip. Too low to reach the floor where it should
-		-- stand? swing it out to the side until it does (a wide, bow-legged plant)
-		local horiz = flat(d)
+		local d = leg.pos - hip.Position
+		-- a rigid leg: if the foot is nearer the hip than the leg is long, the hip gives (the
+		-- leg rides up into the body, as a knee would bend) so the foot stays exactly put
+		local give = 0
+		local dist2 = d:Dot(d)
+		if dist2 < L * L then
+			local b = -d.Y -- (how far the foot is below the hip)
+			give = clamp(-b + sqrt(b * b + L * L - dist2), 0, L * MotionProfiles.MaxGive)
+			d -= Vector3.new(0, give, 0)
+		end
+		-- still too near (past the give): the foot swings out to the side to make up the
+		-- length at the same height (a wide, bow-legged plant, never through the floor)
 		local below = -d.Y
-		local h2 = horiz:Dot(horiz)
+		local horiz = flat(d)
 		local vec
 		if below < L then
-			local need = L * L - below * below
-			if need > h2 then
-				local outward = Vector3.new(leg.out, 0, 0)
-				local extra = sqrt(need - h2)
-				horiz += outward * extra
-			end
+			local reach = sqrt(L * L - below * below)
 			local h = horiz.Magnitude
-			if h > L * 0.999 then
-				horiz = horiz.Unit * L * 0.999
-				h = L * 0.999
+			if h < reach then
+				local outward = Vector3.new(leg.out, 0, 0)
+				local dir = horiz + outward * (reach - h)
+				horiz = (dir.Magnitude > 1e-4 and dir.Unit or outward) * reach
+			else
+				horiz = horiz.Unit * reach -- (out of reach: the leg leans at it)
 			end
-			vec = Vector3.new(horiz.X, -sqrt(max(L * L - h * h, 0)), horiz.Z)
+			vec = Vector3.new(horiz.X, -below, horiz.Z)
 		else
 			-- can't reach the floor at all (lifted): hang toward it
 			vec = d.Unit * L
@@ -667,6 +809,9 @@ function Gait.Legs(state, skip, fade, now: number)
 			transform = CFrame.identity
 		else
 			transform = CFrame.fromAxisAngle(axis.Unit, acos(clamp(from:Dot(want), -1, 1)))
+		end
+		if give > 1e-4 then
+			transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * transform
 		end
 		if fadeK and fade.From[leg.name] then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
