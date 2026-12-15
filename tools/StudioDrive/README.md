@@ -20,6 +20,8 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_cam2.luau` | client: side camera on the test body (Nightmares far from the camera aren't animated) |
 | `cli_rootlag.luau` | client: how far the root moves between the gait's update and the frame being drawn |
 
+Call the scripts by a `C:/...` path (not `/c/...`): PowerShell reads the paths they hand it.
+
 Window titles: `Build A Nightmare` (edit), `Server`, `Place1` (the client).
 In Studio, the Gait module prints `[GAITDBG]` reports while a model's `GaitDebug` attribute
 is a count above 0.
