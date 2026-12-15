@@ -797,7 +797,17 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			keep(state.trackJoints)
 		end
 		if state.react then
-			keep(jointsOf(state.react.Def))
+			-- a blow rocks the body above its planted feet: the gait keeps the legs (and keeps
+			-- the body where the feet can hold it), the reaction has the rest. (A reaction's leg
+			-- keys are added onto the joint each frame: left to it with nothing resetting the
+			-- legs first, they piled up frame on frame.)
+			local upper = {}
+			for joint in jointsOf(state.react.Def) do
+				if joint:sub(1, 9) ~= "Sub_Legs_" and joint ~= "Joint_Core" then
+					upper[joint] = true
+				end
+			end
+			keep(upper)
 		end
 		Gait.Legs(state, skip, state.fade, now)
 	end
