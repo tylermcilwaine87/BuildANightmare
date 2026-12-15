@@ -19,7 +19,7 @@ sleep 25
 F Place1 3; F Server 3; sleep 1
 bash "$U/unlock.sh" Server; bash "$U/unlock.sh" Place1
 F Server 3; sleep 0.3
-bash "$U/cmd.sh" "_G.TEST_LEGS = \"${TEST_LEGS:-ScrapLegs}\"; _G.NO_DRIVE = true; $(cat $U/srv_drive.luau)" Server 0 >/dev/null
+bash "$U/cmd.sh" "_G.KEEP_AI = ${KEEP_AI:-false}; _G.TEST_LEGS = \"${TEST_LEGS:-ScrapLegs}\"; _G.NO_DRIVE = true; $(cat $U/srv_drive.luau)" Server 0 >/dev/null
 sleep 8
 F Server 6; F "Build A Nightmare" 6; F Place1 3; sleep 0.5
 bash "$U/cmd.sh" "_G.CAM_SECONDS = 1200; $(cat $U/cli_cam2.luau)" Place1 0 >/dev/null
