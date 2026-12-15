@@ -813,36 +813,42 @@ function Gait.Legs(state, skip, fade, now: number)
 		legsJoint.Transform = CFrame.identity
 	end
 	-- Everything layered on the body after the gait fitted it over the feet (the fight stance's
-	-- lean, a guard, a hit reaction) can lift a hip out of reach of its planted foot, and then
-	-- the foot drags. The feet win: the body comes down just as far as its most stretched
-	-- planted leg needs (measured live: the stance's roll lifted one hip 0.05 at a walk).
+	-- lean and crouch, a guard, a hit reaction) can lift a hip out of reach of its planted foot,
+	-- or push it down past what the leg can give, and either way the foot slides. The feet win:
+	-- each planted leg allows the body a band of heights (low enough to reach, high enough to
+	-- give), and the body moves to the nearest height inside them all. Measured live: the
+	-- stance's roll lifted a biped's hip 0.05 at a walk; its crouch maxed a hound's give.
 	if not fadeK and not (skip and skip.Joint_Core) then
-		-- (on two legs the foot coming down counts too, one landing leg being half its support,
-		-- but only as far as the planted legs can still give: never so low a planted foot is
-		-- pushed out from under it)
-		local dropPlanted, dropLanding, room = 0, 0, math.huge
+		local lo, hi, landing = -math.huge, math.huge, 0
 		for _, leg in legs do
-			local landing = not leg.planted and g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75
-			if (leg.planted or landing) and not (skip and skip[leg.name]) then
+			-- (on two legs the foot coming down counts too, one landing leg being half its
+			-- support, but only inside the planted legs' band)
+			local coming = not leg.planted and g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75
+			if (leg.planted or coming) and not (skip and skip[leg.name]) then
 				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 				local d = leg.pos - hip
 				local horiz2 = flat(d):Dot(flat(d))
 				if horiz2 < leg.L * leg.L then
-					-- (how far the hip must come down for the leg to reach: below zero, the give
-					-- it is already using)
+					-- how far the body must come down for the leg to reach (below zero: how much
+					-- of its give it is using)
 					local need = (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2)
 					if leg.planted then
-						dropPlanted = max(dropPlanted, need)
-						room = min(room, leg.L * MotionProfiles.MaxGive + need)
+						lo = max(lo, need)
+						hi = min(hi, leg.L * MotionProfiles.MaxGive + need)
 					else
-						dropLanding = max(dropLanding, need)
+						landing = max(landing, need)
 					end
 				end
 			end
 		end
-		local drop = max(dropPlanted, min(dropLanding, max(room, 0)))
-		if drop > 1e-4 then
-			drop = min(drop, 0.5)
+		local drop
+		if lo <= hi then
+			drop = clamp(max(0, landing), lo, hi)
+		else
+			drop = hi -- (no height suits them all: better the stretched leg, about to step anyway, than a fresh one sliding)
+		end
+		if drop == drop and math.abs(drop) > 1e-4 and math.abs(drop) < math.huge then
+			drop = clamp(drop, -0.5, 0.5)
 			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -drop, 0))) * core.Transform
 		end
 	end

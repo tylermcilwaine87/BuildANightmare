@@ -96,8 +96,8 @@ local function run(kind, label, duration, drive)
 		humanoid.FloorMaterial = air and Enum.Material.Air or Enum.Material.Plastic
 
 		local out = Gait.Body(state, root, dt, t, { stance = 0 }, nil)
-		-- (LEAN: what the animator layers on after the gait, e.g. the fight stance's pose: measured live)
-		state.motors.Joint_Core.Transform = LEAN and out.core * CFrame.Angles(-0.033, 0, -0.06) or out.core
+		-- (LEAN: what the animator layers on after the gait, e.g. the fight stance's crouch and lean)
+		state.motors.Joint_Core.Transform = LEAN and CFrame.new(0, -0.25, 0) * out.core * CFrame.Angles(-0.033, 0, -0.06) or out.core
 		state.motors.Joint_Legs.Transform = out.legsRoot
 		Gait.Legs(state, nil, nil, t)
 		for key, v in out do -- (every value the animator is handed, not just the legs)
