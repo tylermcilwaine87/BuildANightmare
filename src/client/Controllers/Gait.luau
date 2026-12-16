@@ -352,7 +352,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 	local stanceTime = duty * strideLen / max(effective, 0.1)
 	local swingTime = (1 - duty) * strideLen / max(effective, 0.1)
-	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.4 + 0.6 * max(moveFrac, clamp(abs(yawRate) / 4, 0, 1)))
+	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.6 + 0.4 * max(moveFrac, clamp(abs(yawRate) / 4, 0, 1))) -- (a step on the spot still clears the floor, not a shuffle)
 
 	------------------------------------------------------------------ the feet
 	local anySwinging = false
