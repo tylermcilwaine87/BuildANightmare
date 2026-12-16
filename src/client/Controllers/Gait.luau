@@ -842,7 +842,9 @@ function Gait.Legs(state, skip, fade, now: number)
 	end
 	-- (the legs' own root stays square to the body: the feet do the work)
 	if legsJoint and not (skip and skip.Joint_Legs) then
-		legsJoint.Transform = CFrame.identity
+		-- (out of a clip that turned it, it eases square: snapped, it popped a foot up 0.2)
+		local from = fadeK and fade.From.Joint_Legs
+		legsJoint.Transform = from and from:Lerp(CFrame.identity, fadeK) or CFrame.identity
 	end
 	-- Everything layered on the body after the gait fitted it over the feet (the fight stance's
 	-- lean and crouch, a guard, a hit reaction) can lift a hip out of reach of its planted foot,
@@ -851,7 +853,9 @@ function Gait.Legs(state, skip, fade, now: number)
 	-- give), and the body moves to the nearest height inside them all. Measured live: the
 	-- stance's roll lifted a biped's hip 0.05 at a walk; its crouch maxed a hound's give.
 	g.overStretched = nil
-	if not fadeK and not (skip and skip.Joint_Core) then
+	-- (also while a clip blends out: planted feet aren't blended now, and without it the body rose
+	-- off a standing foot 0.2 as the one-two-low ended)
+	if not (skip and skip.Joint_Core) then
 		local lo, hi, landing, stretched = -math.huge, math.huge, 0, nil
 		for _, leg in legs do
 			-- (on two legs the foot coming down counts too, one landing leg being half its
