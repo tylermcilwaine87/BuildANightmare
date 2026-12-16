@@ -489,7 +489,14 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				-- scuffing along the floor at either end of the swing)
 				local k = smooth((leg.s - 0.1) / 0.8)
 				local at = from:Lerp(Vector3.new(goal.X, leg.floor, goal.Z), k)
-				leg.pos = at + Vector3.new(0, lift * sin(pi * leg.s) * (leg.forced and 1.2 or 1), 0)
+				-- (a catch-up step, forced or standing, lifts for how far it goes: a long one at a step on
+				-- the spot's height skimmed the floor at both ends. Live: 0.9 stud out of the spinning
+				-- back kick, it slid 0.15 on the floor)
+				local height = lift * (leg.forced and 1.2 or 1)
+				if leg.forced or not moving then
+					height = max(height, min(0.2 * flat(Vector3.new(goal.X, 0, goal.Z) - from).Magnitude, 0.15 * L))
+				end
+				leg.pos = at + Vector3.new(0, height * sin(pi * leg.s), 0)
 				if leg.s >= 1 then
 					-- (landed off its beat, a forced step: it waits for its beat to come round
 					-- before stepping again, instead of springing straight back up)
