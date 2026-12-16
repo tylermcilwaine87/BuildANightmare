@@ -894,6 +894,16 @@ function Gait.Legs(state, skip, fade, now: number)
 		local sub = leg.sub
 		-- (a clip that has a leg only partly, for a moment, gets that share of it: blended below)
 		local clipShare = skip and skip[leg.name]
+		-- (is the clip giving the leg back, its share falling, or taking it, rising?)
+		local prevShare = leg.lastShare
+		leg.lastShare = clipShare
+		if type(clipShare) == "number" then
+			if prevShare == true or (type(prevShare) == "number" and clipShare < prevShare - 1e-5) then
+				leg.handBack = true
+			elseif prevShare == nil or (type(prevShare) == "number" and clipShare > prevShare + 1e-5) then
+				leg.handBack = false
+			end
+		end
 		if clipShare == true then
 			-- (where the clip has the foot: the gait plants it below there when it takes it back)
 			if g.rootCF and leg.restDir then
@@ -913,7 +923,17 @@ function Gait.Legs(state, skip, fade, now: number)
 			-- on the spot (blending the leg's angle instead swept it round along the floor: live,
 			-- the roundhouse's foot slid 0.6 coming back)
 			local clipFoot = hip.Position + hip:VectorToWorldSpace(clipTransform:VectorToWorldSpace(leg.restDir)) * L
-			local p = leg.pos:Lerp(clipFoot, clipShare)
+			local from = leg.pos
+			if leg.handBack and g.rootCF then
+				-- coming back: it sets down under its hip as it stands now (the spot under where the
+				-- kick went out is a stretch away once the body has turned back over: live at game
+				-- speed the spinning back kick's foot came down there and dragged 1 stud home), and
+				-- the gait stands it there when the clip lets go
+				local rest = hip.Position + hip:VectorToWorldSpace(leg.restDir) * L
+				from = Vector3.new(rest.X, leg.pos.Y, rest.Z)
+				leg.clipWorld = toWorld(g.rootCF, Vector3.new(rest.X, 0, rest.Z))
+			end
+			local p = from:Lerp(clipFoot, clipShare)
 			p = Vector3.new(p.X, max(p.Y, leg.pos.Y + 0.25 * L * clipShare), p.Z)
 			d = p - hip.Position
 		end
