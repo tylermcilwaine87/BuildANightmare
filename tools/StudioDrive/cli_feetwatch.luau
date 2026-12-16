@@ -9,7 +9,12 @@ local mot = {}
 for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end end
 local foot = m:GetAttribute("FootOffset")
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
-do
+task.spawn(function()
+	-- (_G.FW_AFTER_UP: from when it gets up off the floor)
+	if _G.FW_AFTER_UP then
+		repeat task.wait() until m:GetAttribute("Ragdolled")
+		repeat task.wait() until not m:GetAttribute("Ragdolled")
+	end
 	local name, dur = _G.FW_LABEL or "watch", (_G.FW_SECONDS or 5) - 0.5
 	local t0, ang, slide, lifted, anchor, floorY, rows = os.clock(), {}, {}, {}, {}, nil, {}
 	RS:BindToRenderStep("FeetWatch", Enum.RenderPriority.Last.Value + 52, function()
@@ -41,4 +46,4 @@ do
 			if #rows > 0 then print("[CF] trace", _G.CF_TRACE, table.concat(rows, " ", 1, math.min(#rows, 60))) end
 		end
 	end)
-end
+end)

@@ -1801,6 +1801,11 @@ function NightmareAIService:Update(brain, now: number, dt: number)
 	end
 	if self.Services.StatusService:IsStaggered(brain.model) or brain.model:GetAttribute("Ragdolled") or brain.model:GetAttribute("Gripped") then
 		self:Stop(brain) -- (Gripped: held in another Nightmare's jaws)
+		if brain.model:GetAttribute("Ragdolled") then
+			-- (free to go over: RagdollService let go of the align already, so AutoRotate back on here)
+			brain.align.Enabled = false
+			brain.humanoid.AutoRotate = true
+		end
 		return
 	end
 

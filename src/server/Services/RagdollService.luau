@@ -274,6 +274,13 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 			part.CustomPhysicalProperties = LIMB_PHYSICS
 		end
 	end
+	-- (nothing may hold it upright while it falls: a companion fighting has its facing align on, a
+	-- 1e7 torque, and live it dropped into the splits with its body bolt upright instead of going over)
+	for _, item in root:GetChildren() do
+		if item:IsA("AlignOrientation") and item.Enabled then
+			item.Enabled = false
+		end
+	end
 	humanoid.PlatformStand = true
 	model:SetAttribute("Ragdolled", true)
 	active[model] = record
