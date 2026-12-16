@@ -910,6 +910,21 @@ function Gait.Legs(state, skip, fade, now: number)
 				local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 				local footAt = hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(leg.restDir)) * leg.L
 				leg.clipWorld = toWorld(g.rootCF, Vector3.new(footAt.X, 0, footAt.Z))
+				-- a straight leg swung through under its hip (a knee drawn back, then driven up)
+				-- brushes the floor at the bottom of the arc: moving fast, it gives at the hip, as a
+				-- knee would bend, and clears it. (Live: the knee clinch's foot scraped 1 stud along
+				-- the floor at game speed.)
+				local prev, prevAt = leg.clipFootPrev, leg.clipFootAt
+				leg.clipFootPrev, leg.clipFootAt = footAt, now
+				if prev and prevAt and now - prevAt > 1e-3 and now - prevAt < 0.1 then
+					local speed = flat(footAt - prev).Magnitude / (now - prevAt)
+					local clear = min(speed * 0.04, 0.12 * leg.L)
+					local under = leg.pos.Y + clear - footAt.Y
+					if under > 1e-3 then
+						local give = min(under, leg.L * MotionProfiles.MaxGive)
+						sub.Transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * sub.Transform
+					end
+				end
 			end
 			continue
 		end
