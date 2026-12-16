@@ -1006,7 +1006,10 @@ function Gait.Legs(state, skip, fade, now: number)
 				end
 			end
 		end
-		if fadeK and fade.From[leg.name] then
+		-- (a planted foot isn't blended out of the clip's last frame: its angle there was for the
+		-- body as the clip had it, and the body is moving back now. Live: blended, the standing
+		-- foot slid 0.25-0.3 and back as every kick ended)
+		if fadeK and fade.From[leg.name] and not leg.planted then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
 		end
 		sub.Transform = transform
