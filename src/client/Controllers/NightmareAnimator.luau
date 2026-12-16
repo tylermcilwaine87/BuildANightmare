@@ -592,28 +592,45 @@ local function applyGuard(state, weight: number, now: number)
 end
 
 -- A hit reaction (POSES.Reactions) on top of everything else the body is doing.
-local function applyReaction(state, now: number)
-	local react = state.react
-	if not react then
-		return
-	end
-	local def = react.Def
-	local t = (now - react.Start) / react.Scale
+local function reactionLayer(state, layer, now: number): boolean
+	local def = layer.Def
+	local t = (now - layer.Start) / layer.Scale
 	if t >= def.Duration then
-		state.react = nil
-		return
+		return false
 	end
+	if t < 0 then
+		return true
+	end
+	-- (how hard it was hit: a glancing blow rocks it a little, a big one a long way)
+	local amp = layer.Amp or 1
 	for joint in jointsOf(def) do
 		local motor = state.motors[joint]
 		if motor and not (currentSkip and currentSkip[joint]) then
 			local x, y, z = angleAt(def, joint, t)
-			motor.Transform = motor.Transform * CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+			motor.Transform = motor.Transform * CFrame.Angles(math.rad(x * amp), math.rad(y * amp), math.rad(z * amp))
 		end
 	end
 	local core = state.motors.Joint_Core
 	if core and not (currentSkip and currentSkip.Joint_Core) then
 		local px, py, pz = angleAt(def, "Joint_CorePos", t)
-		core.Transform = CFrame.new(px, py, pz) * core.Transform
+		core.Transform = CFrame.new(px * amp, py * amp, pz * amp) * core.Transform
+	end
+	return true
+end
+
+local function applyReaction(state, now: number)
+	local react = state.react
+	if not react then
+		return
+	end
+	local live = not react.Done and reactionLayer(state, react, now)
+	react.Done = not live
+	-- (a heavy blow: rocked back on top of where it landed)
+	if react.Over and not reactionLayer(state, react.Over, now) then
+		react.Over = nil
+	end
+	if not live and not react.Over then
+		state.react = nil
 	end
 end
 
@@ -733,7 +750,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	local f = state.flinch
 	local snap = f > 0 and math.sin(math.min((1 - f) / 0.25, 1) * math.pi * 0.5) * f or 0
 	local dir = state.flinchDir or Vector3.zero
-	local force = (state.flinchHeavy and 0.6 or 0.32) * snap
+	local force = (state.flinchHeavy and 0.6 or 0.32) * snap * (state.flinchAmp or 1)
 	local hitPitch, hitRoll = dir.Z * force, -dir.X * force
 	local hitShove = Vector3.new(dir.X, math.min(dir.Y, 0) - (state.flinchHeavy and 0.6 or 0), dir.Z) * 0.35 * snap
 
@@ -907,9 +924,11 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			-- keys are added onto the joint each frame: left to it with nothing resetting the
 			-- legs first, they piled up frame on frame.)
 			local upper = {}
-			for joint in jointsOf(state.react.Def) do
-				if joint:sub(1, 9) ~= "Sub_Legs_" and joint ~= "Joint_Core" then
-					upper[joint] = true
+			for _, layer in { state.react, state.react.Over } do
+				for joint in jointsOf(layer.Def) do
+					if joint:sub(1, 9) ~= "Sub_Legs_" and joint ~= "Joint_Core" then
+						upper[joint] = true
+					end
 				end
 			end
 			keep(upper)
@@ -924,12 +943,13 @@ end
 -- A hit lands: the body snaps the way the blow's force travelled (`direction`, world
 -- space; default straight back), the head whipping further than the torso, and a heavy
 -- blow sags the knees. It springs back over ~0.3 s.
-function NightmareAnimator:Flinch(model: Model?, direction: Vector3?, heavy: boolean?)
+function NightmareAnimator:Flinch(model: Model?, direction: Vector3?, heavy: boolean?, severity: number?)
 	local state = model and tracked[model]
 	if not state then
 		return
 	end
 	state.flinch = 1
+	state.flinchAmp = math.clamp(severity or 1, 0.4, 1.5)
 	state.flinchHeavy = heavy == true
 	local root = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
 	if root and typeof(direction) == "Vector3" and direction.Magnitude > 0.01 then
@@ -940,8 +960,10 @@ function NightmareAnimator:Flinch(model: Model?, direction: Vector3?, heavy: boo
 end
 
 -- A blow of a known kind lands (Config.Nightmare.Reactions): the body reacts to WHERE it was
--- hit: a jab rocks the head back, a hook whips it round, a body shot folds it up...
-function NightmareAnimator:React(model: Model?, kind: string): boolean
+-- hit: a jab rocks the head back, a hook whips it round, a body shot folds it up... and to HOW
+-- HARD (`severity`, 1 = as authored): a glancing one a quick nod, a big one further and slower,
+-- and from 1.2 up it is rocked back on top of that, the knees nearly going.
+function NightmareAnimator:React(model: Model?, kind: string, severity: number?): boolean
 	local state = model and tracked[model]
 	if not state or not POSES.Reactions then
 		return false
@@ -953,7 +975,13 @@ function NightmareAnimator:React(model: Model?, kind: string): boolean
 	end
 	-- (a bigger body takes the same blow slower)
 	local scale = model:GetAttribute("BossId") and 1.25 or 1
-	state.react = { Def = def, Start = os.clock(), Scale = scale }
+	local amp = math.clamp(severity or 1, 0.4, 1.5)
+	local now = os.clock()
+	state.react = { Def = def, Start = now, Scale = scale * (1 + 0.35 * (amp - 1)), Amp = amp }
+	local heavy = set.Heavy
+	if amp >= 1.2 and heavy and kind ~= "Heavy" and kind ~= "Block" then
+		state.react.Over = { Def = heavy, Start = now + 0.04, Scale = scale * 1.1, Amp = math.min((amp - 1) * 2, 0.8) }
+	end
 	return true
 end
 

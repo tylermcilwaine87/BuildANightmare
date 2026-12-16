@@ -1063,8 +1063,19 @@ function EffectsController:Start()
 			local dir = typeof(data.Dir) == "Vector3" and data.Dir or nil
 			-- a blow of a known kind shows where it landed; anything else rocks them along its force
 			local reaction = data.Guarded and "Block" or data.React
-			if not (type(reaction) == "string" and not data.KnockedDown and controllers.NightmareAnimator:React(target, reaction)) then
-				controllers.NightmareAnimator:Flinch(target, dir, data.Heavy)
+			-- and how hard: by how much of it the blow took (4% a light one, 10% as authored, 15% and
+			-- up rocked back with it), a heavy blow at least heavy
+			local severity = 1
+			if not data.Guarded and target then
+				local humanoid = target:FindFirstChildOfClass("Humanoid")
+				local share = (data.Amount or 0) / math.max(humanoid and humanoid.MaxHealth or 100, 1)
+				severity = math.clamp(0.45 + share * 6, 0.45, 1.45)
+				if data.Heavy then
+					severity = math.max(severity, 1.25)
+				end
+			end
+			if not (type(reaction) == "string" and not data.KnockedDown and controllers.NightmareAnimator:React(target, reaction, severity)) then
+				controllers.NightmareAnimator:Flinch(target, dir, data.Heavy, severity)
 			end
 			-- the blow has weight: the striker's clip hangs on the contact for a moment
 			if typeof(data.Attacker) == "Instance" and data.Amount and data.Amount > 0 then
