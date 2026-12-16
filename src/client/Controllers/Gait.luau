@@ -907,6 +907,16 @@ function Gait.Legs(state, skip, fade, now: number)
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 		local L = leg.L
 		local d = leg.pos - hip.Position
+		if clipTransform then
+			-- partly the clip's (a kick going out or coming back): the FOOT goes between the clip's
+			-- foot and its spot, held up off the floor by its share, so it lifts off and sets down
+			-- on the spot (blending the leg's angle instead swept it round along the floor: live,
+			-- the roundhouse's foot slid 0.6 coming back)
+			local clipFoot = hip.Position + hip:VectorToWorldSpace(clipTransform:VectorToWorldSpace(leg.restDir)) * L
+			local p = leg.pos:Lerp(clipFoot, clipShare)
+			p = Vector3.new(p.X, max(p.Y, leg.pos.Y + 0.25 * L * clipShare), p.Z)
+			d = p - hip.Position
+		end
 		-- a rigid leg: if the foot is nearer the hip than the leg is long, the hip gives (the
 		-- leg rides up into the body, as a knee would bend) so the foot stays exactly put
 		local give = 0
@@ -963,9 +973,6 @@ function Gait.Legs(state, skip, fade, now: number)
 		end
 		if fadeK and fade.From[leg.name] then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
-		end
-		if clipTransform then
-			transform = transform:Lerp(clipTransform, clipShare)
 		end
 		sub.Transform = transform
 	end

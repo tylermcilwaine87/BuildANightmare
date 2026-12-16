@@ -9,6 +9,8 @@ public class U { [DllImport("user32.dll")] public static extern bool GetWindowRe
 "@
 [U]::SetProcessDPIAware() | Out-Null
 $ps = @(Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like "$Title*" } | Sort-Object StartTime)
+# (newer Studio plays in the main window, Client and Server as tabs: Place1/Server mean that window)
+if ($ps.Count -eq 0 -and ($Title -eq "Place1" -or $Title -eq "Server")) { $ps = @(Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like "Build A Nightmare*" }) }
 if ($ps.Count -eq 0) { "no window"; exit 1 }
 $r = New-Object RECT; [U]::GetWindowRect($ps[$Index].MainWindowHandle, [ref]$r) | Out-Null
 $x, $y, $w, $h = $r.L, $r.T, ($r.R - $r.L), ($r.B - $r.T)

@@ -12,7 +12,7 @@ local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
 local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 	c:Disconnect()
 	local name, dur = m:GetAttribute("ActionName"), m:GetAttribute("ActionDuration") or 1
-	local t0, ang, slide, lifted, anchor, floorY = os.clock(), {}, {}, {}, {}, nil
+	local t0, ang, slide, lifted, anchor, floorY, rows = os.clock(), {}, {}, {}, {}, nil, {}
 	RS:BindToRenderStep("ClipFeet", Enum.RenderPriority.Last.Value + 52, function()
 		local base = root.CFrame * fr(mot.Joint_Core) * fr(mot.Joint_Legs)
 		for _, s in { "R", "L", "FR", "FL", "BR", "BL" } do
@@ -29,6 +29,7 @@ local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 					if not anchor[s] then anchor[s] = f end
 					local d = Vector3.new(f.X - anchor[s].X, 0, f.Z - anchor[s].Z).Magnitude
 					slide[s] = math.max(slide[s] or 0, d)
+					if _G.CF_TRACE == s and d > 0.02 then table.insert(rows, string.format("%.2f:%.2f", os.clock() - t0, d)) end
 				end
 			end
 		end
@@ -38,6 +39,7 @@ local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 			for s, a in ang do table.insert(o, string.format("%s swing %.0f slide %.3f%s", s, a, slide[s] or 0, lifted[s] and " (lifted)" or "")) end
 			table.sort(o)
 			print("[CF]", name, "|", table.concat(o, " | "))
+			if #rows > 0 then print("[CF] trace", _G.CF_TRACE, table.concat(rows, " ", 1, math.min(#rows, 60))) end
 		end
 	end)
 end)
