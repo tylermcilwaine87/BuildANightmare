@@ -445,6 +445,12 @@ local function applyPose(state, now: number, dt: number)
 	if t > def.Duration then
 		state.pose = nil
 		startFade(state, 0.14)
+		for joint, cframe in pose.Last or {} do
+			-- (the legs as they were last drawn: the gait fitted them after the clip)
+			if not (state.gait and joint:sub(1, 9) == "Sub_Legs_") then
+				state.fade.From[joint] = cframe
+			end
+		end
 		return
 	end
 	for joint in jointsOf(def) do
@@ -491,6 +497,17 @@ local function applyPose(state, now: number, dt: number)
 			FightAim.Apply(def, t, state.aimRig)
 		end
 	end
+	-- (kept: when the clip ends the blend out starts from here, not from the frame's procedural pose,
+	-- which the body would snap to. Live: the spinning back kick ends turned 10 degrees and it
+	-- jumped square in one frame, dragging the feet 0.17)
+	local last = pose.Last or {}
+	for joint in jointsOf(def) do
+		local motor = state.motors[joint]
+		if motor then
+			last[joint] = motor.Transform
+		end
+	end
+	pose.Last = last
 end
 
 -- The fighting stance (server: attribute FightStance), laid over the procedural pose by its
