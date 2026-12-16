@@ -290,10 +290,31 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.lastLook, g.lastStep = look, frameDt
 	local rootCF = CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
 	g.rootCF = rootCF
+	-- A SPIN (a clip turning the whole body round on its feet: a tail whip, a sweep) is the body
+	-- turning, to the feet: they step round with it, as they do turning on the spot, instead of
+	-- standing where they were while the hips swing round over them. The feet are planned in the
+	-- spun body's frame (last frame's turn: the clip is laid on after this), and Gait.Legs takes
+	-- them back by the same turn, so a planted foot stays exactly put. (Not a Pivot clip: that
+	-- turns on one planted foot.)
+	g.clipD = nil
+	if ctx.spin and g.outCore and motors.Joint_Core then
+		local core = motors.Joint_Core
+		local raw = (core.C0 * core.Transform * core.C1:Inverse()) * (core.C0 * g.outCore * core.C1:Inverse()):Inverse()
+		local _, spinYaw = raw:ToEulerAnglesYXZ()
+		if g.spinYaw then
+			local rate = clamp(((spinYaw - g.spinYaw + pi) % (2 * pi) - pi) / max(frameDt, 1e-3), -20, 20)
+			g.spinRate = (g.spinRate or rate) + (rate - (g.spinRate or rate)) * min(1, frameDt * 20)
+		end
+		g.spinYaw = spinYaw
+		g.clipD = CFrame.new(raw.X, 0, raw.Z) * CFrame.Angles(0, spinYaw, 0)
+		rootCF = rootCF * g.clipD
+	else
+		g.spinYaw, g.spinRate = nil, nil
+	end
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude
-	local yawRate = g.turnRate or root.AssemblyAngularVelocity.Y
+	local yawRate = (g.turnRate or root.AssemblyAngularVelocity.Y) + (g.spinRate or 0)
 	g.accel = g.accel:Lerp((vLocal - g.prevVel) / dt, min(1, dt * 8))
 	g.prevVel = vLocal
 
@@ -831,6 +852,11 @@ end
 ------------------------------------------------------------------------------------------
 function Gait.Legs(state, skip, fade, now: number)
 	local g = state.gait
+	-- (feet planned in a spinning body's frame: back into the body's, see Gait.Body)
+	local spinD = g and g.clipD
+	local function posOf(leg)
+		return spinD and spinD * leg.pos or leg.pos
+	end
 	local legs = g and g.legs
 	if not legs or g.floating then
 		return
@@ -870,7 +896,7 @@ function Gait.Legs(state, skip, fade, now: number)
 			local coming = not leg.planted and g.archetype ~= "Quadruped" and (leg.s or 0) >= 0.75
 			if (leg.planted or coming) and not (skip and skip[leg.name]) then
 				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
-				local d = leg.pos - hip
+				local d = posOf(leg) - hip
 				local horiz2 = flat(d):Dot(flat(d))
 				if horiz2 < leg.L * leg.L then
 					-- how far the body must come down for the leg to reach (below zero: how much
@@ -942,14 +968,14 @@ function Gait.Legs(state, skip, fade, now: number)
 		local clipTransform = type(clipShare) == "number" and sub.Transform or nil
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 		local L = leg.L
-		local d = leg.pos - hip.Position
+		local d = posOf(leg) - hip.Position
 		if clipTransform then
 			-- partly the clip's (a kick going out or coming back): the FOOT goes between the clip's
 			-- foot and its spot, held up off the floor by its share, so it lifts off and sets down
 			-- on the spot (blending the leg's angle instead swept it round along the floor: live,
 			-- the roundhouse's foot slid 0.6 coming back)
 			local clipFoot = hip.Position + hip:VectorToWorldSpace(clipTransform:VectorToWorldSpace(leg.restDir)) * L
-			local from = leg.pos
+			local from = posOf(leg)
 			if leg.handBack and g.rootCF then
 				-- coming back: it sets down under its hip as it stands now (the spot under where the
 				-- kick went out is a stretch away once the body has turned back over: live at game

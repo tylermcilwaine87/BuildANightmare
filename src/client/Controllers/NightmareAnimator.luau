@@ -326,6 +326,27 @@ end
 
 -- Every change of clip blends over from wherever the body is right now (a clip's rest key
 -- would otherwise snap the guard's hands down for a frame).
+-- Does this clip turn the whole body round (a core turn of 90 degrees or more, not on a planted
+-- foot)? The gait then steps the feet round with it (Gait.Body).
+local spinClips = setmetatable({}, { __mode = "k" })
+local function isSpin(def): boolean
+	local known = spinClips[def]
+	if known == nil then
+		known = false
+		if not def.Pivot then
+			for _, key in def.Keys do
+				local c = key.Joint_Core
+				if c and math.abs(c[2] or 0) >= 90 then
+					known = true
+					break
+				end
+			end
+		end
+		spinClips[def] = known
+	end
+	return known
+end
+
 local function startFade(state, time: number)
 	local from = {}
 	for name, motor in state.motors do
@@ -695,7 +716,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	-- follow-through (Gait). Bosses move their own way (BossMotion).
 	local gait = nil
 	if GAIT_ON and Gait.Applies(model) and not model:GetAttribute("Ragdolled") then
-		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0 }, markerEvent)
+		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0, spin = state.pose ~= nil and isSpin(state.pose.Def) }, markerEvent)
 	end
 
 	-- Core
