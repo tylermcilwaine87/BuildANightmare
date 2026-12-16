@@ -375,9 +375,14 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local swingTime = (1 - duty) * strideLen / max(effective, 0.1)
 	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.6 + 0.4 * max(moveFrac, clamp(abs(yawRate) / 4, 0, 1))) -- (a step on the spot still clears the floor, not a shuffle)
 
-	-- (how far up on its toes a fast spin has it: stepping keeps up to about 7 rad/s)
-	local carry = g.spinRate and clamp((abs(g.spinRate) - 7) / 5, 0, 1) or 0
-	g.carryW = (g.carryW or 0) + (carry - (g.carryW or 0)) * min(1, dt * 14)
+	-- (spun round too fast to step, it goes up on its toes: past 10 rad/s, down again under 6;
+	-- stepping keeps up to about that)
+	local spinNow = abs(g.spinRate or 0)
+	if spinNow > 10 then
+		g.spinHop = true
+	elseif spinNow < 6 then
+		g.spinHop = false
+	end
 	------------------------------------------------------------------ the feet
 	local anySwinging = false
 	if legs then
@@ -420,17 +425,30 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			end
 			-- spinning faster than feet can step round (the tail sweep turns twice in 0.4 s): up on its
 			-- toes and hopping round with the body, set down again under it as the spin slows
-			if g.carryW > 0.02 then
-				leg.carried = true
-				leg.world = toWorld(rootCF, neutral)
-				leg.planted, leg.forced, leg.s = false, false, 0.5
-				leg.pos = Vector3.new(neutral.X, leg.floor + 0.15 * L * g.carryW, neutral.Z)
-				continue
-			elseif leg.carried then
-				leg.carried = nil
-				leg.world = toWorld(rootCF, neutral)
-				leg.planted, leg.forced, leg.plantedAt = true, false, now
-				leg.pos = Vector3.new(neutral.X, leg.floor, neutral.Z)
+			local c = leg.carried
+			if g.spinHop or c then
+				if not c then
+					c = { from = toWorld(rootCF, Vector3.new(leg.pos.X, 0, leg.pos.Z)), lift = max(leg.pos.Y - leg.floor, 0) }
+					leg.carried = c
+				end
+				local top = g.spinHop and 0.15 * L or 0
+				c.lift += (top - c.lift) * min(1, dt * (g.spinHop and 30 or 18))
+				if not g.spinHop and c.lift < 0.03 then
+					-- (down: it stands where it came down)
+					leg.carried = nil
+					leg.planted, leg.forced, leg.plantedAt = true, false, now
+					leg.pos = Vector3.new(leg.pos.X, leg.floor, leg.pos.Z)
+				else
+					-- (it comes up off its spot before it goes round: no sweeping the floor)
+					local k = g.spinHop and clamp(c.lift / (0.6 * top), 0, 1) or 1
+					local spot = flat(toRoot(rootCF, c.from, 0)):Lerp(Vector3.new(neutral.X, 0, neutral.Z), k)
+					if k >= 1 then
+						c.from = toWorld(rootCF, spot)
+					end
+					leg.world = toWorld(rootCF, spot)
+					leg.planted, leg.forced, leg.s = false, false, 0.5
+					leg.pos = Vector3.new(spot.X, leg.floor + c.lift, spot.Z)
+				end
 				continue
 			end
 
