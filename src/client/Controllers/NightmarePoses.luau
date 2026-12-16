@@ -2905,4 +2905,86 @@ for kind, def in REACTIONS do
 	POSES.Reactions.Quadruped[kind] = quad
 end
 
+------------------------------------------------------------------------------------------
+-- GETTING UP, the way it came down (RagdollService "GetUpFrom"; NightmareAnimator GetUp).
+-- These key only how the body is turned and how far up it is ("Rise": 0 lying .. 1 standing):
+-- the animator puts the body where straight legs from its planted feet hold it, so the feet
+-- never slide or sink whatever length of leg it has. The legs are the gait's throughout.
+------------------------------------------------------------------------------------------
+local function getUp(side: number?, lat: number?, duration: number, markers, keys)
+	return { Duration = duration, Curve = "Spline", GetUp = { Side = side, Lat = lat }, Markers = markers, Keys = keys }
+end
+-- off its FRONT: hands under the shoulders, press up, walk the body back over the feet
+local FRONT_KEYS = {
+	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { -86, 0, 0 }, Joint_Head = { 28, 0, 0 }, Joint_RightArm = { 75, 0, 25 }, Sub_RightArm_Fore = { 40, 0, 0 }, Joint_LeftArm = { 75, 0, -25 }, Sub_LeftArm_Fore = { 40, 0, 0 } },
+	{ T = 0.3, Rise = { 0.1, 0, 0 }, Joint_Core = { -72, 0, 0 }, Joint_Head = { 22, 0, 0 }, Joint_RightArm = { 85, 0, 12 }, Joint_LeftArm = { 85, 0, -12 } },
+	{ T = 0.65, Rise = { 0.42, 0, 0 }, Joint_Core = { -42, 0, 0 }, Joint_Head = { 14, 0, 0 }, Joint_RightArm = { 60, 0, 10 }, Joint_LeftArm = { 60, 0, -10 } },
+	{ T = 1.0, Rise = { 0.84, 0, 0 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { 4, 0, 0 }, Joint_RightArm = { 25, 0, 8 }, Joint_LeftArm = { 25, 0, -8 } },
+	{ T = 1.3, Rise = { 1, 0, 0 }, Joint_Core = { -2, 0, 0 } },
+	{ T = 1.5, Rise = { 1, 0, 0 } },
+}
+local function shifted(keys, by: number, first)
+	local out = { first }
+	for _, key in keys do
+		local copy = table.clone(key)
+		copy.T += by
+		if key.T > 0 then
+			table.insert(out, copy)
+		end
+	end
+	return out
+end
+POSES.Biped.GetUp_Front = getUp(-1, nil, 1.5, { { 1.05, "StepL" }, { 1.3, "StepR" } }, FRONT_KEYS)
+-- off its BACK: sit up on the hands, lean forward over the feet and rise
+POSES.Biped.GetUp_Back = getUp(1, nil, 1.55, { { 1.1, "StepL" }, { 1.35, "StepR" } }, {
+	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 86, 0, 0 }, Joint_Head = { -20, 0, 0 }, Joint_RightArm = { 10, 0, 35 }, Joint_LeftArm = { 10, 0, -35 } },
+	{ T = 0.32, Rise = { 0.06, 0, 0 }, Joint_Core = { 30, 0, 0 }, Joint_Head = { -12, 0, 0 }, Joint_RightArm = { -55, 0, 20 }, Joint_LeftArm = { -55, 0, -20 } },
+	{ T = 0.7, Rise = { 0.4, 0, 0 }, Joint_Core = { -22, 0, 0 }, Joint_Head = { 4, 0, 0 }, Joint_RightArm = { 45, 0, 18 }, Joint_LeftArm = { 45, 0, -18 } },
+	{ T = 1.05, Rise = { 0.85, 0, 0 }, Joint_Core = { -8, 0, 0 }, Joint_RightArm = { 20, 0, 10 }, Joint_LeftArm = { 20, 0, -10 } },
+	{ T = 1.35, Rise = { 1, 0, 0 } },
+	{ T = 1.55, Rise = { 1, 0, 0 } },
+})
+-- off its SIDE: roll onto the front first, then up as off the front
+POSES.Biped.GetUp_SideL = getUp(-1, nil, 1.78, { { 0.28, "Land" }, { 1.33, "StepL" }, { 1.58, "StepR" } }, shifted(FRONT_KEYS, 0.28, { T = 0, Rise = { 0, 0, 0 }, Joint_Core = { -86, -80, 0 }, Joint_Head = { 20, 0, 0 }, Joint_RightArm = { 30, 0, 40 }, Joint_LeftArm = { 60, 0, -10 } }))
+POSES.Biped.GetUp_SideR = getUp(-1, nil, 1.78, { { 0.28, "Land" }, { 1.33, "StepL" }, { 1.58, "StepR" } }, shifted(FRONT_KEYS, 0.28, { T = 0, Rise = { 0, 0, 0 }, Joint_Core = { -86, 80, 0 }, Joint_Head = { 20, 0, 0 }, Joint_RightArm = { 60, 0, 10 }, Joint_LeftArm = { 30, 0, -40 } }))
+-- never really went over: catches itself
+local STEADY = {
+	{ T = 0, Rise = { 0.75, 0, 0 }, Joint_Core = { 10, 0, 6 }, Joint_Head = { -8, 0, 0 }, Joint_RightArm = { 30, 0, 30 }, Joint_LeftArm = { 30, 0, -30 } },
+	{ T = 0.3, Rise = { 0.95, 0, 0 }, Joint_Core = { -4, 0, -2 } },
+	{ T = 0.6, Rise = { 1, 0, 0 } },
+}
+POSES.Biped.GetUp_Feet = getUp(nil, nil, 0.6, { { 0.3, "StepR" } }, STEADY)
+-- FOUR LEGS: off its side it rolls up over the feet (they lie out to one side of it), a shake
+-- as it comes square; off its back it rolls right over first
+local function quadSide(sign: number)
+	return getUp(nil, -sign, 1.2, { { 0.55, "StepL" }, { 0.75, "StepR" } }, {
+		{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 0, 0, 82 * sign }, Joint_Head = { 0, 0, -24 * sign }, Joint_Tail = { 0, 30 * sign, 0 } },
+		{ T = 0.3, Rise = { 0.15, 0, 0 }, Joint_Core = { 0, 0, 50 * sign }, Joint_Head = { -10, 0, -16 * sign } },
+		{ T = 0.6, Rise = { 0.6, 0, 0 }, Joint_Core = { 0, 0, 14 * sign }, Joint_Head = { -6, 0, -4 * sign } },
+		{ T = 0.85, Rise = { 0.97, 0, 0 }, Joint_Core = { 0, 0, -5 * sign }, Joint_Head = { 0, 12, 4 * sign }, Joint_Tail = { 0, -24 * sign, 0 } },
+		{ T = 1.0, Rise = { 1, 0, 0 }, Joint_Core = { 0, 0, 3 * sign }, Joint_Head = { 0, -10, 0 }, Joint_Tail = { 0, 20 * sign, 0 } },
+		{ T = 1.2, Rise = { 1, 0, 0 } },
+	})
+end
+POSES.Quadruped.GetUp_SideL = quadSide(1)
+POSES.Quadruped.GetUp_SideR = quadSide(-1)
+POSES.Quadruped.GetUp_Back = getUp(nil, nil, 1.35, { { 0.35, "Land" }, { 0.8, "StepL" }, { 0.95, "StepR" } }, {
+	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 0, 0, 165 }, Joint_Head = { 0, 0, -20 } },
+	{ T = 0.35, Rise = { 0.12, 0, 0 }, Joint_Core = { 0, 0, 60 }, Joint_Head = { -10, 0, -14 } },
+	{ T = 0.75, Rise = { 0.7, 0, 0 }, Joint_Core = { 0, 0, 10 } },
+	{ T = 1.05, Rise = { 1, 0, 0 }, Joint_Core = { 0, 0, -4 }, Joint_Head = { 0, 10, 0 } },
+	{ T = 1.35, Rise = { 1, 0, 0 } },
+})
+POSES.Quadruped.GetUp_Front = getUp(nil, nil, 1.0, { { 0.6, "StepL" }, { 0.75, "StepR" } }, {
+	{ T = 0, Rise = { 0.2, 0, 0 }, Joint_Core = { -40, 0, 0 }, Joint_Head = { 20, 0, 0 } },
+	{ T = 0.45, Rise = { 0.7, 0, 0 }, Joint_Core = { -10, 0, 0 }, Joint_Head = { 8, 0, 0 } },
+	{ T = 0.8, Rise = { 1, 0, 0 }, Joint_Core = { 2, 0, 0 } },
+	{ T = 1.0, Rise = { 1, 0, 0 } },
+})
+POSES.Quadruped.GetUp_Feet = getUp(nil, nil, 0.6, { { 0.3, "StepR" } }, {
+	{ T = 0, Rise = { 0.8, 0, 0 }, Joint_Core = { 6, 0, 8 }, Joint_Head = { -6, 0, 0 } },
+	{ T = 0.3, Rise = { 0.97, 0, 0 }, Joint_Core = { -2, 0, -3 } },
+	{ T = 0.6, Rise = { 1, 0, 0 } },
+})
+
 return POSES

@@ -384,6 +384,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		g.spinHop = false
 	end
 	------------------------------------------------------------------ the feet
+	g.inGetUp = ctx.getUp ~= nil
+	local freshGetUp = ctx.getUp ~= nil and g.getUpPose ~= ctx.getUp
+	g.getUpPose = ctx.getUp
 	local anySwinging = false
 	if legs then
 		for _, leg in legs do
@@ -420,6 +423,16 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			if leg.clipWorld then
 				leg.world, leg.clipWorld = leg.clipWorld, nil
 				leg.planted, leg.forced, leg.plantedAt, leg.waitBeat = true, false, now, true
+				leg.pos = toRoot(rootCF, leg.world, leg.floor)
+				continue
+			end
+			-- getting up off the floor (a GetUp clip): the feet stay where they lay while the body comes
+			-- up over them (NightmareAnimator places it); no stepping till it's up
+			if ctx.getUp then
+				if freshGetUp then
+					leg.world = toWorld(rootCF, leg.neutral)
+				end
+				leg.planted, leg.forced, leg.carried, leg.plantedAt = true, false, nil, now
 				leg.pos = toRoot(rootCF, leg.world, leg.floor)
 				continue
 			end
@@ -924,7 +937,7 @@ function Gait.Legs(state, skip, fade, now: number)
 	g.overStretched = nil
 	-- (also while a clip blends out: planted feet aren't blended now, and without it the body rose
 	-- off a standing foot 0.2 as the one-two-low ended)
-	if not (skip and skip.Joint_Core) then
+	if not (skip and skip.Joint_Core) and not g.inGetUp then
 		local lo, hi, landing, stretched = -math.huge, math.huge, 0, nil
 		for _, leg in legs do
 			-- (on two legs the foot coming down counts too, one landing leg being half its

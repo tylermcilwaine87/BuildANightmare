@@ -153,18 +153,52 @@ local function restore(model: Model, record)
 	-- itself up (its Humanoid gets up as soon as PlatformStand ends).
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root and not Players:GetPlayerFromCharacter(model) and humanoid and humanoid.Health > 0 then
-		local look = root.CFrame.LookVector
-		local flat = Vector3.new(look.X, 0, look.Z)
+		-- how it came down (the client gets up from that: "GetUpFrom"), and which way it faces
+		-- once up: off its back it sits up facing its feet, off its front it pushes up facing
+		-- where its head was, off its side it comes up the way it was facing
+		local cf = root.CFrame
+		local look, up = cf.LookVector, cf.UpVector
+		local from, face
+		if look.Y > 0.55 then
+			from, face = "Back", -up
+		elseif look.Y < -0.55 then
+			from, face = "Front", up
+		else
+			-- (on its side: four legs roll up onto their feet facing the way it was; two roll onto
+			-- the front and push up, facing where the head was)
+			from = cf.RightVector.Y > 0 and "SideL" or "SideR"
+			face = model:GetAttribute("Archetype") == "Quadruped" and look or up
+		end
+		if up.Y > 0.8 then
+			from, face = "Feet", look -- (never really went over: it just steadies itself)
+		end
+		model:SetAttribute("GetUpFrom", from)
+		local flat = Vector3.new(face.X, 0, face.Z)
 		flat = flat.Magnitude > 0.05 and flat.Unit or Vector3.zAxis
+		-- (stood up over its FEET: lying, they are a leg and a hip away from the middle of it, and
+		-- the client brings the body up over them, NightmareAnimator GetUp)
+		local shift = Vector3.zero
+		local foot = model:GetAttribute("FootOffset")
+		local legsJoint = model:FindFirstChild("Joint_Legs", true)
+		if typeof(foot) == "Vector3" and legsJoint and legsJoint:IsA("Motor6D") and from ~= "Feet"
+			and (model:GetAttribute("Archetype") ~= "Quadruped" or from == "SideL" or from == "SideR") then
+			local L = math.abs(foot.Y)
+			local low = math.min(0.8, L * 0.6)
+			local reach = math.abs(legsJoint.C0.Position.Y) + math.sqrt(math.max(L * L - low * low, 0))
+			-- (its feet lie the way its body's "down" points, whichever way it fell)
+			local down = Vector3.new(-up.X, 0, -up.Z)
+			shift = down.Magnitude > 0.05 and down.Unit * reach * math.min(down.Magnitude * 1.5, 1) or Vector3.zero
+		end
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 		-- stand it up ON the floor beneath it at its proper height (a boss's hips are many
 		-- studs up: lifting it a fixed amount would leave it half in the ground)
 		local params = RaycastParams.new()
 		params.FilterDescendantsInstances = { model }
-		local hit = workspace:Raycast(root.Position + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0), params)
+		local over = root.Position + shift
+		local hit = workspace:Raycast(over + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0), params)
 		local standY = hit and (hit.Position.Y + humanoid.HipHeight + root.Size.Y / 2 + 0.2) or (root.Position.Y + 1.5)
-		local at = Vector3.new(root.Position.X, standY, root.Position.Z)
+		local at = Vector3.new(over.X, standY, over.Z)
 		model:PivotTo(CFrame.lookAt(at, at + flat))
 	end
 	model:SetAttribute("Ragdolled", nil)

@@ -188,7 +188,12 @@ local function track(model: Model)
 			state.pose = nil
 			return
 		end
-		local def = POSES.Common and POSES.Common.GetUp
+		-- up the way it came down (RagdollService: "GetUpFrom" Back / Front / SideL / SideR / Feet),
+		-- in its own body plan's get-up if it has one
+		local from = model:GetAttribute("GetUpFrom")
+		local library = libraryFor(model)
+		local name = from and ("GetUp_" .. from) or "GetUp"
+		local def = (library and library[name]) or (POSES.Common and POSES.Common[name]) or (POSES.Common and POSES.Common.GetUp)
 		if def then
 			state.action = "GetUp"
 			state.pose = { Def = def, Start = os.clock(), Speed = 1, LastT = -1 }
@@ -493,6 +498,30 @@ local function applyPose(state, now: number, dt: number)
 			motor.Transform = cframe
 		end
 	end
+	-- GETTING UP (def.GetUp): the clip keys how the body is turned and how far up it is ("Rise",
+	-- 0 lying .. 1 standing); where the body is follows from the legs: the feet stay where they
+	-- lay (the gait holds them), the hips are that high off the floor, and the straight legs
+	-- reach the feet from there, so a body with any length of leg comes up over its own feet
+	-- without them sliding or sinking through the floor. GetUp.Side: +1 the hips start behind
+	-- the feet (off its back), -1 ahead of them (off its front); GetUp.Lat: -1 to their left, +1 to
+	-- their right (a four-legged body off its side).
+	if def.GetUp and state.gait and state.gait.L then
+		local core, legsJoint = state.motors.Joint_Core, state.motors.Joint_Legs
+		if core and legsJoint then
+			local L = state.gait.L
+			local rise = math.clamp((angleAt(def, "Rise", t)), 0, 1)
+			local low = math.min(def.GetUp.Low or 0.8, L * 0.6)
+			local h = low + (L - low) * rise
+			local hipDrop = legsJoint.C0.Position -- (the hips under the core, at rest)
+			local turned = core.C0.Rotation * core.Transform.Rotation
+			local hips = turned * hipDrop
+			local floorY = hipDrop.Y - L
+			local reach = math.sqrt(math.max(L * L - h * h, 0))
+			local want = Vector3.new((def.GetUp.Lat or 0) * reach, floorY + h, (def.GetUp.Side or 0) * reach)
+			local at = want - hips
+			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(at)) * core.Transform.Rotation
+		end
+	end
 	-- a spin turns on the foot it stands on (def.Pivot = "L" | "R"), not round the body's middle:
 	-- the body is moved so that leg's hip stays put however far the clip turns it (live: the
 	-- spinning back kick turned round its middle and dragged the standing foot 1.4 studs)
@@ -733,7 +762,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	-- follow-through (Gait). Bosses move their own way (BossMotion).
 	local gait = nil
 	if GAIT_ON and Gait.Applies(model) and not model:GetAttribute("Ragdolled") then
-		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0, spin = state.pose ~= nil and isSpin(state.pose.Def) }, markerEvent)
+		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0, spin = state.pose ~= nil and isSpin(state.pose.Def), getUp = state.pose ~= nil and state.pose.Def.GetUp and state.pose or nil }, markerEvent)
 	end
 
 	-- Core
