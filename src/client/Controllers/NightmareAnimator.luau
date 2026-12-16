@@ -976,11 +976,17 @@ function NightmareAnimator:React(model: Model?, kind: string, severity: number?)
 	-- (a bigger body takes the same blow slower)
 	local scale = model:GetAttribute("BossId") and 1.25 or 1
 	local amp = math.clamp(severity or 1, 0.4, 1.5)
+	-- (four short legs hold less: rocked further than this, a foot slid before it could step.
+	-- Live, MangyHoundLegs: 0.29)
+	local quad = model:GetAttribute("Archetype") == "Quadruped"
+	if quad then
+		amp = math.min(amp, 1.3)
+	end
 	local now = os.clock()
 	state.react = { Def = def, Start = now, Scale = scale * (1 + 0.35 * (amp - 1)), Amp = amp }
 	local heavy = set.Heavy
 	if amp >= 1.2 and heavy and kind ~= "Heavy" and kind ~= "Block" then
-		state.react.Over = { Def = heavy, Start = now + 0.04, Scale = scale * 1.1, Amp = math.min((amp - 1) * 2, 0.8) }
+		state.react.Over = { Def = heavy, Start = now + 0.04, Scale = scale * 1.1, Amp = math.min((amp - 1) * 2, quad and 0.45 or 0.8) }
 	end
 	return true
 end
