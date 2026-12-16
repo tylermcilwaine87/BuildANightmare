@@ -33,7 +33,7 @@ task.spawn(function()
 					if not anchor[s] then anchor[s] = f end
 					local d = Vector3.new(f.X - anchor[s].X, 0, f.Z - anchor[s].Z).Magnitude
 					slide[s] = math.max(slide[s] or 0, d)
-					if _G.CF_TRACE == s and d > 0.02 then table.insert(rows, string.format("%.2f:%.2f", os.clock() - t0, d)) end
+					if _G.CF_TRACE == s and math.abs(d - (rows.last or 0)) > 0.02 then rows.last = d; table.insert(rows, string.format("%.2f:%.2f", os.clock() - t0, d)) end
 				end
 			end
 		end

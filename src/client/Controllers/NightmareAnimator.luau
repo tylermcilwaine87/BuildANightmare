@@ -518,6 +518,18 @@ local function applyPose(state, now: number, dt: number)
 			local floorY = hipDrop.Y - L
 			local reach = math.sqrt(math.max(L * L - h * h, 0))
 			local want = Vector3.new((def.GetUp.Lat or 0) * reach, floorY + h, (def.GetUp.Side or 0) * reach)
+			-- (over where the feet really lie: the root drifts a little while it is down, and a leg
+			-- nearly straight has no give to make up the difference)
+			local lay, n = Vector3.zero, 0
+			for _, leg in state.gait.legs or {} do
+				if leg.pos and leg.neutral then
+					lay += Vector3.new(leg.pos.X - leg.neutral.X, 0, leg.pos.Z - leg.neutral.Z)
+					n += 1
+				end
+			end
+			if n > 0 then
+				want += lay / n
+			end
 			local at = want - hips
 			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(at)) * core.Transform.Rotation
 		end
