@@ -241,6 +241,27 @@ local function gaitAt(list, speed: number)
 	return blended
 end
 
+-- p brought back within R of center along the line from base (where the foot stands) to it: a
+-- stride too long is shortened, keeping the leg's splay. (Brought back along the line from the
+-- hip instead, a splayed leg's foot came down in under it, too near to reach once the body sank:
+-- in the sim a spider's front feet landed 1.2 out against a 1.6 splay and slid up to 1.2.) A
+-- base outside R itself: straight back toward center.
+local function withinFrom(base: Vector3, p: Vector3, center: Vector3, R: number): Vector3
+	local off = p - center
+	if off:Dot(off) <= R * R then
+		return p
+	end
+	local b = base - center
+	if b:Dot(b) >= R * R then
+		return center + off.Unit * R
+	end
+	-- |b + t(p - base)| = R, t in (0, 1)
+	local v = p - base
+	local qa, qb, qc = v:Dot(v), 2 * b:Dot(v), b:Dot(b) - R * R
+	local t = (-qb + math.sqrt(math.max(qb * qb - 4 * qa * qc, 0))) / (2 * qa)
+	return base + v * math.clamp(t, 0, 1)
+end
+
 local function toRoot(rootCF: CFrame, world: Vector3, y: number): Vector3
 	local p = rootCF:PointToObjectSpace(Vector3.new(world.X, rootCF.Position.Y, world.Z))
 	return Vector3.new(p.X, y, p.Z)
@@ -418,10 +439,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			-- the hip's own velocity (turning on the spot moves the hips round)
 			local hipVel = planar + Vector3.new(yawRate * neutral.Z, 0, -yawRate * neutral.X)
 			local target = neutral + hipVel * (stanceTime / 2)
-			local fromHip = target - leg.hipXZ
-			if fromHip.Magnitude > leg.reach * 0.9 then
-				target = leg.hipXZ + fromHip.Unit * leg.reach * 0.9 -- (no further than it can stand)
-			end
+			target = withinFrom(neutral, target, leg.hipXZ, leg.reach * 0.9) -- (no further than it can stand)
 
 			local foot = leg.world and toRoot(rootCF, leg.world, leg.floor) or Vector3.new(neutral.X, leg.floor, neutral.Z)
 			-- teleported, respawned, flung: start again standing
@@ -548,10 +566,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				local sinkRoom = g.sinkRoom[g.archetype == "Quadruped" and leg.side:sub(1, 1) or "A"] or 0
 				local hipUp = max(hipNow.Y - leg.floor - (GIVE_ON_LANDING and min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive) or 0), 0.1 * L)
 				local canReach = sqrt(max(L * L - hipUp * hipUp, 0)) * 0.97
-				local out2 = flat(goal) - flat(hipNow)
-				if out2.Magnitude > canReach then
-					goal = flat(hipNow) + out2.Unit * canReach
-				end
+				goal = withinFrom(flat(neutral) + (flat(hipNow) - leg.hipXZ), flat(goal), flat(hipNow), canReach)
 				-- `goal` is where the foot lands relative to the body WHEN it lands; the body is
 				-- still travelling till then, so aim that much further on. The landing spot then
 				-- stands still in the world and the foot eases onto it, instead of skimming the
@@ -954,11 +969,12 @@ function Gait.Legs(state, skip, fade, now: number)
 	-- each planted leg allows the body a band of heights (low enough to reach, high enough to
 	-- give), and the body moves to the nearest height inside them all. Measured live: the
 	-- stance's roll lifted a biped's hip 0.05 at a walk; its crouch maxed a hound's give.
-	g.overStretched = nil
+	g.overStretched, g.liftStretched = nil, nil
 	-- (also while a clip blends out: planted feet aren't blended now, and without it the body rose
 	-- off a standing foot 0.2 as the one-two-low ended)
 	if not (skip and skip.Joint_Core) and not g.inGetUp then
 		local lo, hi, landing, stretched = -math.huge, math.huge, 0, nil
+		local nextLo = -math.huge -- (the highest need but the stretched leg's)
 		for _, leg in legs do
 			-- (on two legs the foot coming down counts too, one landing leg being half its
 			-- support, but only inside the planted legs' band)
@@ -973,7 +989,9 @@ function Gait.Legs(state, skip, fade, now: number)
 					local need = (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2)
 					if leg.planted then
 						if need > lo then
-							lo, stretched = need, leg
+							nextLo, lo, stretched = lo, need, leg
+						elseif need > nextLo then
+							nextLo = need
 						end
 						hi = min(hi, leg.L * MotionProfiles.MaxGive + need)
 					else
@@ -986,10 +1004,12 @@ function Gait.Legs(state, skip, fade, now: number)
 		if lo <= hi then
 			drop = clamp(max(0, landing), lo, hi)
 		else
-			-- no height suits them all: better the stretched leg slides a moment than a fresh one,
-			-- and it steps next frame
-			drop = hi
+			-- no height suits them all: the stretched leg, about to step anyway, lifts off now (it steps
+			-- next frame) and the body suits the rest. (Left on the floor it slid, and the jump in height
+			-- as the band gave way slid the fresh foot too: in the sim a spider's diagonal pair slid 0.3)
+			drop = nextLo <= hi and clamp(max(0, landing), nextLo, hi) or hi
 			g.overStretched = stretched
+			g.liftStretched = stretched
 		end
 		if drop == drop and math.abs(drop) > 1e-4 and math.abs(drop) < math.huge then
 			drop = clamp(drop, -0.5, 0.5)
@@ -1080,7 +1100,7 @@ function Gait.Legs(state, skip, fade, now: number)
 				local dir = horiz + outward * (reach - h)
 				horiz = (dir.Magnitude > 1e-4 and dir.Unit or outward) * reach
 				vec = Vector3.new(horiz.X, -below, horiz.Z)
-			elseif g.inGetUp then
+			elseif g.inGetUp or leg == g.liftStretched then
 				-- (getting up, a hip up out of reach of its spot lifts its foot off the floor rather than
 				-- drag it, and the leg hangs, swinging toward the spot as the body comes over it, to set
 				-- down there: live, rolling off its side, a top foot dragged 0.47 along the floor, and
