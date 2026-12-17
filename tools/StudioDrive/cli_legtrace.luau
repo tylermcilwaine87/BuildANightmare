@@ -11,8 +11,7 @@ for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end e
 local foot = m:GetAttribute("FootOffset")
 local s = _G.LT_LEG or "L"
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
-local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
-	c:Disconnect()
+local function go()
 	local t0, floorY, rows = os.clock(), nil, {}
 	RS:BindToRenderStep("LegTrace", Enum.RenderPriority.Last.Value + 53, function()
 		local t = os.clock() - t0
@@ -32,5 +31,14 @@ local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 			for i = 1, #rows, 6 do print("[LT]", table.concat(rows, " | ", i, math.min(i + 5, #rows))) end
 		end
 	end)
-end)
+end
+if _G.LT_AFTER_UP then
+	task.spawn(function()
+		repeat task.wait() until m:GetAttribute("Ragdolled")
+		repeat task.wait() until not m:GetAttribute("Ragdolled")
+		go()
+	end)
+else
+	local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function() c:Disconnect(); go() end)
+end
 print("[LT] armed")

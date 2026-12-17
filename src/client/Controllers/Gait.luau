@@ -280,15 +280,28 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local nowCF = root.CFrame
 	local look = nowCF.LookVector
 	local turn = 0
+	-- (no reading off a body that isn't upright, or that jumped round in one step: stood back up
+	-- after a ragdoll it went from lying at any angle to standing in a frame, read as a fast spin,
+	-- and the feet it got up on were set down turned, one ahead and one behind: live, a foot
+	-- slid 0.5 as the body came up over them. Getting up the body stays put: no guessing ahead)
+	local upright = nowCF.UpVector.Y > 0.95
+	if not upright or ctx.getUp then
+		g.turnRate, g.lastLook = 0, nil
+	end
 	if g.lastLook and g.lastStep and g.lastStep > 0 then
 		local a = g.lastLook
-		local rate = clamp(math.atan2(a.Z * look.X - a.X * look.Z, a.X * look.X + a.Z * look.Z) / g.lastStep, -15, 15)
+		local step = math.atan2(a.Z * look.X - a.X * look.Z, a.X * look.X + a.Z * look.Z)
+		if math.abs(step) > 1.2 then
+			step, g.turnRate = 0, 0
+		end
+		local rate = clamp(step / g.lastStep, -15, 15)
 		turn = clamp(rate * ahead, -0.5, 0.5)
 		-- (and that measured turn is the body's turn rate everywhere below)
 		g.turnRate = (g.turnRate or rate) + (rate - (g.turnRate or rate)) * min(1, frameDt * 20)
 	end
-	g.lastLook, g.lastStep = look, frameDt
-	local rootCF = CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
+	g.lastLook, g.lastStep = upright and look or nil, frameDt
+	local rootCF = ctx.getUp and nowCF
+		or CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
 	g.rootCF = rootCF
 	-- A SPIN (a clip turning the whole body round on its feet: a tail whip, a sweep) is the body
 	-- turning, to the feet: they step round with it, as they do turning on the spot, instead of
