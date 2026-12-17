@@ -214,6 +214,17 @@ local function buildLegs(state, g)
 	end
 	g.legs = legs
 	g.hipRadius = max(radius, 0.5)
+	-- a leg splayed out to the side (a spider's, most of its length sideways) has little room fore and
+	-- aft of where it stands: its strides are kept inside it (faster steps, not longer ones). Live, a
+	-- spider's sprinting feet came down already at full stretch and slid.
+	local room = math.huge
+	for _, leg in legs do
+		local out = (leg.neutral - leg.hipXZ).Magnitude
+		if out > 0.4 * leg.L then
+			room = min(room, sqrt(max(leg.reach * leg.reach - out * out, 0)))
+		end
+	end
+	g.foreAft = room
 	g.L = legs[1].L
 	return legs
 end
@@ -399,7 +410,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local effective = max(speed, abs(yawRate) * (g.hipRadius or 1))
 	-- half a stance's travel (capped: a rigid leg reaching further would drop the body too far;
 	-- past that it goes faster by quicker steps, not longer ones)
-	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride) * clamp(effective / walkSpeed, 0.35, 1)
+	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride, 0.6 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
 	local strideLen = max(2 * half / duty, 0.5)
 	local moving = legs ~= nil and effective > MotionProfiles.MinSpeed and not airborne
 	if moving then
