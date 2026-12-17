@@ -505,23 +505,52 @@ local function applyPose(state, now: number, dt: number)
 	-- without them sliding or sinking through the floor. GetUp.Side: +1 the hips start behind
 	-- the feet (off its back), -1 ahead of them (off its front); GetUp.Lat: -1 to their left, +1 to
 	-- their right (a four-legged body off its side).
-	if def.GetUp and state.gait and state.gait.L then
+	local firstLeg = def.GetUp and state.gait and state.gait.legs and state.gait.legs[1]
+	if firstLeg and firstLeg.rest then
 		local core, legsJoint = state.motors.Joint_Core, state.motors.Joint_Legs
 		if core and legsJoint then
-			local L = state.gait.L
+			-- (the leg as it stands: L long, its hip H0 over the floor, its foot out0 from under the hip.
+			-- Live, the floor taken as a fixed hip depth less the leg had a 3.3-stud leg lying 1.6 deep)
+			local rest, L = firstLeg.rest, firstLeg.L
+			local H0 = -rest.Y
+			local out0 = math.sqrt(rest.X * rest.X + rest.Z * rest.Z)
 			local rise = math.clamp((angleAt(def, "Rise", t)), 0, 1)
-			local low = math.min(def.GetUp.Low or 0.8, L * 0.6)
-			local h = low + (L - low) * rise
+			local low = math.min(def.GetUp.Low or 0.8, H0 * 0.6)
+			local h = low + (H0 - low) * rise
 			local hipDrop = legsJoint.C0.Position -- (the hips under the core, at rest)
+			local side, lat = def.GetUp.Side or 0, def.GetUp.Lat or 0
+			if lat ~= 0 then
+				-- (lying on its side the legs it stands on are the low side's, a hip's width out from the
+				-- middle: live, measured from the middle a hound's low hips sat a stud under the floor)
+				local wide = 0
+				for _, leg in state.gait.legs do
+					wide = math.max(wide, math.abs(leg.hipXZ.X))
+				end
+				hipDrop += Vector3.new(lat * wide, 0, 0)
+			end
 			local turned = core.C0.Rotation * core.Transform.Rotation
 			local hips = turned * hipDrop
-			local floorY = hipDrop.Y - L
-			local reach = math.sqrt(math.max(L * L - h * h, 0))
-			local want = Vector3.new((def.GetUp.Lat or 0) * reach, floorY + h, (def.GetUp.Side or 0) * reach)
+			-- the leg a straight strut swinging up over its planted foot: the hip that far out from
+			-- the foot (sz back along the body, sx to the side), always exactly a leg from it (nearer,
+			-- a rigid leg splays out sideways to make up the length, and the foot slides with it: live,
+			-- 0.4 off its front). Off its front the hips start ahead of the feet and swing over them.
+			local sz0 = -rest.Z -- (standing: the hip this far behind its foot)
+			local down = math.acos(math.clamp(low / L, -1, 1)) -- (the leg's angle lying)
+			local sx, sz = 0, sz0
+			if side ~= 0 then
+				local stand = math.asin(math.clamp(sz0 / L, -1, 1))
+				sz = L * math.sin(side * down + (stand - side * down) * rise)
+			elseif lat ~= 0 then
+				sx = L * math.sin(lat * down * (1 - rise))
+			end
+			if side ~= 0 or lat ~= 0 then
+				h = math.sqrt(math.max(L * L - sx * sx - sz * sz, 0))
+			end
+			local want = hipDrop + Vector3.new(sx, h - H0, rest.Z + sz)
 			-- (over where the feet really lie: the root drifts a little while it is down, and a leg
 			-- nearly straight has no give to make up the difference)
 			local lay, n = Vector3.zero, 0
-			for _, leg in state.gait.legs or {} do
+			for _, leg in state.gait.legs do
 				if leg.pos and leg.neutral then
 					lay += Vector3.new(leg.pos.X - leg.neutral.X, 0, leg.pos.Z - leg.neutral.Z)
 					n += 1

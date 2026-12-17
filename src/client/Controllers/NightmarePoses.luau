@@ -2953,7 +2953,8 @@ local STEADY = {
 	{ T = 0.3, Rise = { 0.95, 0, 0 }, Joint_Core = { -4, 0, -2 } },
 	{ T = 0.6, Rise = { 1, 0, 0 } },
 }
-POSES.Biped.GetUp_Feet = getUp(nil, nil, 0.6, { { 0.3, "StepR" } }, STEADY)
+-- (on its feet already the gait keeps them: a plain clip, no getting up over them)
+POSES.Biped.GetUp_Feet = { Duration = 0.6, Curve = "Spline", Markers = { { 0.3, "StepR" } }, Keys = STEADY }
 -- FOUR LEGS: off its side it rolls up over the feet (they lie out to one side of it), a shake
 -- as it comes square; off its back it rolls right over first
 local function quadSide(sign: number)
@@ -2981,10 +2982,10 @@ POSES.Quadruped.GetUp_Front = getUp(nil, nil, 1.0, { { 0.6, "StepL" }, { 0.75, "
 	{ T = 0.8, Rise = { 1, 0, 0 }, Joint_Core = { 2, 0, 0 } },
 	{ T = 1.0, Rise = { 1, 0, 0 } },
 })
-POSES.Quadruped.GetUp_Feet = getUp(nil, nil, 0.6, { { 0.3, "StepR" } }, {
+POSES.Quadruped.GetUp_Feet = { Duration = 0.6, Curve = "Spline", Markers = { { 0.3, "StepR" } }, Keys = {
 	{ T = 0, Rise = { 0.8, 0, 0 }, Joint_Core = { 6, 0, 8 }, Joint_Head = { -6, 0, 0 } },
 	{ T = 0.3, Rise = { 0.97, 0, 0 }, Joint_Core = { -2, 0, -3 } },
 	{ T = 0.6, Rise = { 1, 0, 0 } },
-})
+} }
 
 return POSES

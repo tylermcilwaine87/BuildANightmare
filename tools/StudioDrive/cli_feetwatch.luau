@@ -26,7 +26,10 @@ task.spawn(function()
 				ang[s] = math.max(ang[s] or 0, math.deg(math.abs(a)))
 				local off = (s:sub(-1) == "L") and Vector3.new(-foot.X, foot.Y, foot.Z) or foot
 				local f = (base * fr(j)):PointToWorldSpace(off)
-				floorY = floorY or f.Y -- (where the feet stood when the clip began)
+				-- (the floor: under the root by its standing height, or where the feet stood when the clip
+				-- began; a foot in the air at the start, a body getting up, set it too high)
+				local hum = m:FindFirstChildOfClass("Humanoid")
+				floorY = (_G.FW_AFTER_UP and hum) and (root.Position.Y - hum.HipHeight - root.Size.Y / 2) or floorY or f.Y
 				if f.Y > floorY + 0.05 then
 					lifted[s] = true; anchor[s] = nil -- (a swing: a new spot when it lands)
 				else

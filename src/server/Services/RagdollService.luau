@@ -182,9 +182,14 @@ local function restore(model: Model, record)
 		local legsJoint = model:FindFirstChild("Joint_Legs", true)
 		if typeof(foot) == "Vector3" and legsJoint and legsJoint:IsA("Motor6D") and from ~= "Feet"
 			and (model:GetAttribute("Archetype") ~= "Quadruped" or from == "SideL" or from == "SideR") then
-			local L = math.abs(foot.Y)
-			local low = math.min(0.8, L * 0.6)
-			local reach = math.abs(legsJoint.C0.Position.Y) + math.sqrt(math.max(L * L - low * low, 0))
+			-- (as NightmareAnimator GetUp lays it: the hips low, the legs out straight from them)
+			local L, H0 = foot.Magnitude, math.abs(foot.Y)
+			local low = math.min(0.8, H0 * 0.6)
+			local out0 = math.sqrt(foot.X * foot.X + foot.Z * foot.Z)
+			-- (off its back the feet are a little nearer the hips than straight out, off its front a
+			-- little further: standing, the foot is out0 ahead of its hip)
+			local ahead = model:GetAttribute("Archetype") == "Quadruped" and 0 or (from == "Back" and -out0 or out0)
+			local reach = math.abs(legsJoint.C0.Position.Y) + math.sqrt(math.max(L * L - low * low, 0)) + ahead
 			-- (its feet lie the way its body's "down" points, whichever way it fell)
 			local down = Vector3.new(-up.X, 0, -up.Z)
 			shift = down.Magnitude > 0.05 and down.Unit * reach * math.min(down.Magnitude * 1.5, 1) or Vector3.zero

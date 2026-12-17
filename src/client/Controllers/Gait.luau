@@ -912,6 +912,13 @@ end
 -- body). `skip`: joints a clip or a track is driving (left alone). `fade`: the animator's
 -- cross-fade, so a clip's legs hand back to the feet smoothly.
 ------------------------------------------------------------------------------------------
+-- (a leg out of reach of its spot getting up: straight down when far, toward the spot as it nears)
+local function hangToward(d: Vector3, L: number): Vector3
+	local k = clamp((2 * L - d.Magnitude) / L, 0, 1)
+	local dir = Vector3.new(0, -1, 0):Lerp(d.Unit, k * k * (3 - 2 * k))
+	return (dir.Magnitude > 1e-4 and dir.Unit or d.Unit) * L
+end
+
 function Gait.Legs(state, skip, fade, now: number)
 	local g = state.gait
 	-- (feet planned in a spinning body's frame: back into the body's, see Gait.Body)
@@ -1072,13 +1079,20 @@ function Gait.Legs(state, skip, fade, now: number)
 				local outward = Vector3.new(leg.out, 0, 0)
 				local dir = horiz + outward * (reach - h)
 				horiz = (dir.Magnitude > 1e-4 and dir.Unit or outward) * reach
+				vec = Vector3.new(horiz.X, -below, horiz.Z)
+			elseif g.inGetUp then
+				-- (getting up, a hip up out of reach of its spot lifts its foot off the floor rather than
+				-- drag it, and the leg hangs, swinging toward the spot as the body comes over it, to set
+				-- down there: live, rolling off its side, a top foot dragged 0.47 along the floor, and
+				-- reaching straight for its spot the hound's top legs swung 155 degrees through its body)
+				vec = hangToward(d, L)
 			else
 				horiz = horiz.Unit * reach -- (out of reach: the leg leans at it)
+				vec = Vector3.new(horiz.X, -below, horiz.Z)
 			end
-			vec = Vector3.new(horiz.X, -below, horiz.Z)
 		else
 			-- can't reach the floor at all (lifted): hang toward it
-			vec = d.Unit * L
+			vec = g.inGetUp and hangToward(d, L) or d.Unit * L
 		end
 		local want = hip:VectorToObjectSpace(vec).Unit
 		local from = leg.restDir

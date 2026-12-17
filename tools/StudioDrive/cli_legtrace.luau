@@ -12,7 +12,7 @@ local foot = m:GetAttribute("FootOffset")
 local s = _G.LT_LEG or "L"
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
 local function go()
-	local t0, floorY, rows = os.clock(), nil, {}
+	local t0, floorY, rows, lastF = os.clock(), nil, {}, nil
 	RS:BindToRenderStep("LegTrace", Enum.RenderPriority.Last.Value + 53, function()
 		local t = os.clock() - t0
 		local j = mot["Sub_Legs_" .. s]
@@ -21,7 +21,10 @@ local function go()
 		local hip = base * j.C0
 		local f = (base * fr(j)):PointToWorldSpace(off)
 		floorY = floorY or f.Y
-		if t >= (_G.LT_FROM or 0) and t <= (_G.LT_TO or 2) then
+		-- (_G.LT_MOVES: only frames where the foot moved, with its height over the lowest it went)
+		local moved = not _G.LT_MOVES or not lastF or (f - lastF).Magnitude > 0.015
+		if _G.LT_MOVES and moved then lastF = f end
+		if moved and t >= (_G.LT_FROM or 0) and t <= (_G.LT_TO or 2) then
 			local _, a = j.Transform:ToAxisAngle()
 			local _, ry = root.CFrame:ToEulerAnglesYXZ(); local _, cy = mot.Joint_Core.Transform:ToEulerAnglesYXZ(); local _, ly = mot.Joint_Legs.Transform:ToEulerAnglesYXZ()
 			table.insert(rows, string.format("%.2f f%.2f,%.2f h%.2f hip%.2f,%.2f d%.2f a%.0f r%.2f,%.2f ry%.0f cy%.0f ly%.0f", t, f.X, f.Z, f.Y - floorY, hip.Position.X, hip.Position.Z, Vector3.new(f.X - hip.Position.X, 0, f.Z - hip.Position.Z).Magnitude, math.deg(a), root.Position.X, root.Position.Z, math.deg(ry), math.deg(cy), math.deg(ly)))
