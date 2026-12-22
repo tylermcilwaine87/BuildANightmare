@@ -416,6 +416,23 @@ function NightmareAnimator:PlayKeyframed(state)
 	end
 	state.action = action
 	local speed = state.windup > 0.01 and hitTime(def) / state.windup or 1
+	-- into the clip for as long as the joints need to get from where they are to its first pose at a
+	-- believable speed (~700 deg/s), never past most of its windup (the hit still lands on time).
+	-- Live: in a fixed 0.09 s, the forearm swung into a combo at 1760 deg/s, faster than any blow
+	-- in it; chained off the last string's recovery, 1050.
+	if state.fade then
+		local far = 0
+		for joint in jointsOf(def) do
+			local from = state.fade.From[joint]
+			if from and joint:sub(1, 9) ~= "Sub_Legs_" then
+				local x, y, z = angleAt(def, joint, 0)
+				local _, a = (from.Rotation:Inverse() * CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))):ToAxisAngle()
+				far = math.max(far, math.deg(math.abs(a)))
+			end
+		end
+		local most = math.max(0.09, math.min(0.25, 0.6 * state.windup))
+		state.fade.Time = math.clamp(far / 700, 0.09, most)
+	end
 	local id = assetId(prefix, state.action)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if id and humanoid then
