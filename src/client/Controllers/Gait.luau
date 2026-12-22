@@ -450,7 +450,14 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			-- the hip's own velocity (turning on the spot moves the hips round)
 			local hipVel = planar + Vector3.new(yawRate * neutral.Z, 0, -yawRate * neutral.X)
 			local target = neutral + hipVel * (stanceTime / 2)
-			target = withinFrom(neutral, target, leg.hipXZ, leg.reach * 0.9) -- (no further than it can stand)
+			if (neutral - leg.hipXZ).Magnitude > 0.3 * leg.L then
+				target = withinFrom(neutral, target, leg.hipXZ, leg.reach * 0.9) -- (no further than it can stand)
+			else
+				local fromHip = target - leg.hipXZ
+				if fromHip.Magnitude > leg.reach * 0.9 then
+					target = leg.hipXZ + fromHip.Unit * leg.reach * 0.9
+				end
+			end
 
 			local foot = leg.world and toRoot(rootCF, leg.world, leg.floor) or Vector3.new(neutral.X, leg.floor, neutral.Z)
 			-- teleported, respawned, flung: start again standing
@@ -577,7 +584,14 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				local sinkRoom = g.sinkRoom[g.archetype == "Quadruped" and leg.side:sub(1, 1) or "A"] or 0
 				local hipUp = max(hipNow.Y - leg.floor - (GIVE_ON_LANDING and min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive) or 0), 0.1 * L)
 				local canReach = sqrt(max(L * L - hipUp * hipUp, 0)) * 0.97
-				goal = withinFrom(flat(neutral) + (flat(hipNow) - leg.hipXZ), flat(goal), flat(hipNow), canReach)
+				if (leg.neutral - leg.hipXZ).Magnitude > 0.3 * L then
+					goal = withinFrom(flat(neutral) + (flat(hipNow) - leg.hipXZ), flat(goal), flat(hipNow), canReach)
+				else
+					local out2 = flat(goal) - flat(hipNow)
+					if out2.Magnitude > canReach then
+						goal = flat(hipNow) + out2.Unit * canReach
+					end
+				end
 				-- `goal` is where the foot lands relative to the body WHEN it lands; the body is
 				-- still travelling till then, so aim that much further on. The landing spot then
 				-- stands still in the world and the foot eases onto it, instead of skimming the
