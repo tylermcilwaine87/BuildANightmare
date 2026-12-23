@@ -25,7 +25,7 @@ Walking, running, turning, stopping, jumping and landing (`Gait`); how tails, te
 | Strikes, combos, ultimates, intros, victories | 82 clips on 5 kinds of legs against the floor |
 | Hit reactions | by where the blow lands, on two and four legs and on each boss |
 | Knockdowns, get-ups, defeats | every body goes all the way down and gets up off what it landed on |
-| Idle | a habit for each of the 28 parts |
+| Idle | a habit for each of the 28 parts, all filmed; left alone for 45 s, bodies started 4 to 7 by themselves with their feet still (two legs, phantom, hound) |
 | Bosses | own movement, attacks, reactions, falls, get-ups and deaths |
 | Underground | champions fight with the same clips; throws, knockouts and victories |
 
@@ -37,10 +37,14 @@ real throw and real knockouts. All four bosses were run through real encounters 
 ## Known and not fixed
 - Feet can still slip a little live. Running 0 to 10% of planted steps move more than 0.1 studs; walking 3 to 19%,
   sprinting 3 to 53%, turning 15 to 59%, depending on the legs; standing up to 24% on one spider run. The offline
-  simulation (`GAIT_RESULTS.txt`) shows none at 60 fps.
+  simulation (`GAIT_RESULTS.txt`) shows none at 60 fps; at 30 fps, walking in a circle, up to 11%.
 - The Scrap Titan slips on corners (78% of steps over 0.1, worst 0.3).
 - The spinning back kick and the knee clinch slide the standing foot 0.3 to 0.4.
-- The round jelly shin dips 0.2 under the floor in six abilities; the hound's paws 0.3 to 0.4 in some clips.
+- The round jelly shin dips 0.2 under the floor in six abilities. The hound's paws and hammer dip 0.3 to 0.7 in
+  some clips, and its tail up to 0.8 in the roll (the spider's 0.5).
+- Boss attacks go into the floor: mostly 0.2 to 0.7 studs, but the Titan's foot 1.1 to 1.4 in Magnet Uppercut,
+  Scrap Quake and Recover, the Beast's claws up to 1.0 at slams, and the Warden's blade 0.8 to 1.3 in four attacks
+  and 2.2 in Recover. During get-ups the Beast's back legs dip 1.2 to 1.8 for a moment (Titan's feet 1.2).
 - Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
   round rounded pieces, so an upper bound).
 - Tentacle slams thrown with the left arm stop 0.7 to 0.8 above the floor on two legs.
@@ -48,6 +52,10 @@ real throw and real knockouts. All four bosses were run through real encounters 
   misses were not traced.
 
 ## Not tested
+- The Abyssal Maw's attacks were not measured against the floor, and its open phase was not filmed.
+- The ultimates were filmed on the hound only; on the other legs they were only measured.
+- An idle habit being dropped was measured for an attack, not for a hit or for walking off. The spider's and the
+  wisp's self-started habits were not counted.
 - Two real players in an Underground round, and matchmaking across live servers.
 - A timed parry against Heavy Throw; a four-legged fighter throwing one.
 - My own fighter knocked out in the middle of the ring (only in the corner).
