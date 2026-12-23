@@ -1,0 +1,58 @@
+# Animation overhaul: report (2026-12-23)
+
+## Asset IDs: there are none
+Every Nightmare and boss animation runs from **keyframes stored in the code** (`NightmarePoses`, `IdlePoses`,
+`TitanPoses`, `WardenPoses`, `BeastPoses`, `MawPoses`), played by `NightmareAnimator`. They are keyed clips, with
+legs, tails and limp bodies solved live on top. **None of them is a published Roblox animation**: publishing needs
+the owner's own upload in Studio, and that has not been done.
+
+- The game does not need them: with no id it plays the keyframes, in Studio and live.
+- `src/shared/Animations/*.rbxm` were exported on 15 December and are **stale**. Export again
+  (`tools/AnimationExporter.luau`) before uploading any.
+- Exported Titan and Storm Beast clips have few or no leg keys, because the gait solves their legs.
+- `Config.Dev.PreviewKeyframesInStudio` is off.
+
+## What is solved live, not animated
+Walking, running, turning, stopping, jumping and landing (`Gait`); how tails, tentacles and wingtips trail
+(`Chains`); reaching a target, landing on the floor and staying out of it (`FightAim`); limp bodies
+(`RagdollService`).
+
+## Done
+| Area | State |
+|---|---|
+| Movement | feet plant and step on every body plan; knees and ankles on the sculpted legs |
+| Abilities | 22 measured on two legs, jelly, hound, spider and phantom legs; slams reach the floor |
+| Strikes, combos, ultimates, intros, victories | 82 clips on 5 kinds of legs against the floor |
+| Hit reactions | by where the blow lands, on two and four legs and on each boss |
+| Knockdowns, get-ups, defeats | every body goes all the way down and gets up off what it landed on |
+| Idle | a habit for each of the 28 parts |
+| Bosses | own movement, attacks, reactions, falls, get-ups and deaths |
+| Underground | champions fight with the same clips; throws, knockouts and victories |
+
+## Tested in real play
+A hound, a two-legged and a spider companion fought Training enemies for 40 s each on their own AI: 229 hits, 11
+enemies beaten, 4 knockdowns taken and got up from, no script errors. Underground champion fights were run with a
+real throw and real knockouts. All four bosses were run through real encounters earlier in the work.
+
+## Known and not fixed
+- Feet can still slip a little live. Running 0 to 10% of planted steps move more than 0.1 studs; walking 3 to 19%,
+  sprinting 3 to 53%, turning 15 to 59%, depending on the legs; standing up to 24% on one spider run. The offline
+  simulation (`GAIT_RESULTS.txt`) shows none at 60 fps.
+- The Scrap Titan slips on corners (78% of steps over 0.1, worst 0.3).
+- The spinning back kick and the knee clinch slide the standing foot 0.3 to 0.4.
+- The round jelly shin dips 0.2 under the floor in six abilities; the hound's paws 0.3 to 0.4 in some clips.
+- Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
+  round rounded pieces, so an upper bound).
+- Tentacle slams thrown with the left arm stop 0.7 to 0.8 above the floor on two legs.
+- In the boss encounters Kaleidoscope landed no hit and ThunderMaul missed once; Storm Charge and Thunderstorm
+  misses were not traced.
+
+## Not tested
+- Two real players in an Underground round, and matchmaking across live servers.
+- A timed parry against Heavy Throw; a four-legged fighter throwing one.
+- My own fighter knocked out in the middle of the ring (only in the corner).
+
+## Before publishing the game
+- 36 monetization ids are still 0, so nothing can be bought.
+- The Robux button has not been clicked through to a real prompt.
+- Re-export the clips if any are to be uploaded; they are not needed to play.
