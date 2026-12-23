@@ -1132,7 +1132,12 @@ do
 		UG_ChargedFinisher = { Action = "UG_Launcher", Duration = 1.1, Recovery = 0.36, Display = "CHARGED FINISHER", Cost = 20, Height = "Head", Power = true, Needs = SHOCK, Tags = { "Finisher" }, Hits = { { 0.44, 2.5, 0, true, { Lift = 30, Push = 14, Spin = 3 }, { Force = true, Up = 3 } } } },
 		UG_TentaclePull = { Action = "Ability_MagnetPull", Duration = 1.6, Recovery = 0.2, Display = "DRAG IN", Cost = 8, Height = "Body", Needs = TENTACLE, Hits = { { 0.4, 0.8, -10 } } },
 		UG_AbyssBite = { Action = "Ability_Bite", Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = TENTACLE, Hits = { { 0.3, 1.3, 4 } } },
-		UG_AbyssalSlam = { Action = "Rage_GrabSlam", Duration = 1.9, Recovery = 0.3, Display = "ABYSSAL SLAM", Cost = 18, Height = "Head", Power = true, Needs = TENTACLE, Tags = { "GuardBreak" }, Hits = { { 1.12, 2.4, 20, true } } },
+		UG_AbyssalSlam = { Action = "Combo_TentacleSlam", Duration = 2.2, Recovery = 0.3, Display = "ABYSSAL SLAM", Cost = 18, Height = "Head", Power = true, Needs = TENTACLE, Tags = { "Finisher" },
+			-- the same rules as the Heavy Throw, with the tentacle: wrapped, hauled in, hoisted, smashed down
+			-- (Tentacle: whichever arm it is; the damage is the old single slam's, 2.4, over the four beats)
+			Clinch = true, GrabFighters = true, TentacleHold = true, ExtraReach = 1.5, Whiff = 0.5, Floors = 1.1,
+			Hold = { Path = { Vector3.new(2.0, 0, -4.6), Vector3.new(0.8, 3.0, -3.6), Vector3.new(1.0, 7.0, -3.0), Vector3.new(1.0, 0, -4.2) }, Tilt = { 0, 20, 70, 20 } },
+			Hits = { { 0.32, 0.1 }, { 0.6, 0.1 }, { 0.95, 0.1 }, { 1.25, 2.1, 0, true, { Lift = 26, Push = 18, Spin = 2 } } } },
 	}
 	for name, def in moves do
 		F.Moves.Biped[name] = def

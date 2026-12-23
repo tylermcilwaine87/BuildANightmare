@@ -1,7 +1,7 @@
 # usage: contact.ps1 -Prefix burst -Out sheet.png [-Cols 4] : tiles burstNN.png frames into one contact sheet
 param([string]$Prefix = "burst", [string]$Out = "sheet.png", [int]$Cols = 4)
 Add-Type -AssemblyName System.Drawing
-$files = @(Get-ChildItem "$Prefix*.png" | Where-Object { $_.Name -match '\d\d\.png$' } | Sort-Object Name)
+$files = @(Get-ChildItem "$Prefix*.png" | Where-Object { $_.Name -match '\d\d\.png$' } | Sort-Object { $_.Name.Length }, Name)
 $first = [System.Drawing.Image]::FromFile($files[0].FullName); $fw = $first.Width; $fh = $first.Height; $first.Dispose()
 $rows = [math]::Ceiling($files.Count / $Cols)
 $sheet = New-Object System.Drawing.Bitmap ($fw * $Cols), ($fh * $rows)

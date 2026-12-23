@@ -1,4 +1,5 @@
 -- server: an Underground champion fight (started if there isn't one), then one HEAVY THROW a time:
+-- (_G.UG_SEQ = "TLLH": the ABYSSAL SLAM instead; _G.UG_PARTS builds the fighter for it before the fight)
 -- _G.UG_CASES = { "hit", "guard", "slip", "bot" ("bot": the champion throws it at the player) }. [UT]
 local P = game.Players:GetPlayers()[1]
 local B = game.ServerStorage.DevBridge
@@ -6,6 +7,7 @@ local function call(s, f, ...) return B:Invoke(s, f, ...) end
 task.spawn(function()
 	local mine = call("NightmareSpawnService", "GetNightmare", P)
 	if not (mine and mine:GetAttribute("UGFighter")) then
+		if _G.UG_PARTS then call("NightmareSpawnService", "DevSpawn", P, { Name = "Grabber", Parts = _G.UG_PARTS }) task.wait(2) end
 		local r = call("UGChallengeService", "Fight", P, 1)
 		print("[UT] fight", r.Ok, r.Error)
 		task.wait(9)
@@ -31,7 +33,7 @@ task.spawn(function()
 		task.wait(0.15)
 		local h = on:FindFirstChildOfClass("Humanoid"); local h0 = h.Health; local s0 = call("UndergroundFightService", "StateOf", on); local d0 = s0 and s0.Downs
 		local owner = not b.Anchored and b:GetNetworkOwner()
-		local threw = call("UndergroundFightService", "DevThrow", by == mine and P or bot, "SLLH")
+		local threw = call("UndergroundFightService", "DevThrow", by == mine and P or bot, _G.UG_SEQ or "SLLH")
 		if case == "guard" then call("BlockService", "Press", on, 0) end
 		if case == "slip" then task.wait(0.12); call("UndergroundFightService", "Dodge", on == mine and P or bot, "Back") end
 		local t0, gripped, freed, down, top = os.clock(), nil, nil, false, 0

@@ -2518,6 +2518,11 @@ fromStance(POSES.Quadruped, POSES.Stance.Quadruped)
 for _, name in { "Combo_NightmareFrenzy", "Combo_TentacleSlam" } do
 	fromStance({ [name] = POSES.Common[name] }, BOXER)
 end
+-- (the tentacle on the other arm, and on four legs)
+POSES.Common.Combo_TentacleSlam_Left = mirrored(POSES.Common.Combo_TentacleSlam)
+for _, name in { "Combo_TentacleSlam", "Combo_TentacleSlam_Left" } do
+	POSES.Quadruped[name] = forQuadruped(POSES.Common[name])
+end
 
 ------------------------------------------------------------------------------------------
 -- UNLEASHED (Config.Possession.Rampage): the heavy moveset of a POSSESSED Nightmare. Every
@@ -2785,6 +2790,26 @@ aim(POSES.Common, "UG_Overhand", { { 0.5, "R" } })
 aim(POSES.Common, "UG_BodyBlast", { { 0.42, "R", "B" } })
 aim(POSES.Quadruped, "Rage_Haymaker", { { 0.36, "FrontRight", "B" } })
 aim(POSES.Quadruped, "Rage_Elbow", { { 0.3, "FrontLeft", "B" } })
+
+-- INTO THE FLOOR: blows that hit the ground itself, and with which hand (B: both). A floating body hangs
+-- too high for them (its hammer stopped 2.1 studs up, the cracks opening under it): it drops onto its
+-- fist for each of these and floats back up (FightAim.Land).
+local GROUND = {
+	Ability_HammerSlam = { { 0.8, "R" } }, Ability_MeteorFist = { { 0.85, "R" } }, Ability_MagnetPull = { { 1.15, "R" } }, Ability_TentacleLash = { { 1.2, "R" } },
+	Ability_HammerSlam_Left = { { 0.8, "L" } }, Ability_MeteorFist_Left = { { 0.85, "L" } }, Ability_MagnetPull_Left = { { 1.15, "L" } }, Ability_TentacleLash_Left = { { 1.2, "L" } },
+	Ability_CrystalBarrier = { { 0.45, "B" } }, Rage_Smash = { { 0.52, "B" } }, Rage_GrabSlam = { { 1.12, "B" } }, Rage_Leap = { { 0.6, "B" } },
+	Combo_TentacleSlam = { { 1.25, "R" } }, Combo_TentacleSlam_Left = { { 1.25, "L" } }, UG_DoubleSlam = { { 0.58, "B" } }, UG_IntroBeast = { { 1.52, "B" } },
+	Ultimate_BastionQuake = { { 1.1, "B" }, { 1.9, "B" } }, Ultimate_CrystalCataclysm = { { 1.2, "B" } }, Ultimate_ScrapApocalypse = { { 2.8, "B" } },
+}
+for name, list in GROUND do
+	local def = POSES.Common[name]
+	if def then
+		def.Ground = {}
+		for _, blow in list do
+			table.insert(def.Ground, { T = blow[1], Left = blow[2] ~= "R", Right = blow[2] ~= "L" })
+		end
+	end
+end
 
 -- every combination lands: flows through its keys, fast into each contact, stopped dead on it
 local PoseTools = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PoseTools"))

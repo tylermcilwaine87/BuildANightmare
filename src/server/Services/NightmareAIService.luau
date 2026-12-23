@@ -565,13 +565,17 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 		self:Stop(brain)
 	end
 	-- (the client plays the animation at hitTime / windup = 1 / speedScale)
-	self:PlayAction(brain, def.Action, def.Duration * 0.45 * speedScale, def.Duration * speedScale)
+	self:PlayAction(brain, def.TentacleHold and brain.model:GetAttribute("RightArmSet") ~= "Tentacle" and def.Action .. "_Left" or def.Action, def.Duration * 0.45 * speedScale, def.Duration * speedScale)
 
 	local castToken = brain.castToken
 	local services = self.Services
 	local reach = brain.stats.Reach + (def.ExtraReach or 0)
 	local can = bodyCan(brain)
 	local hasGrip = can.BothArms or (can.Quad and can.Head) -- (two hands, or a beast's jaws)
+	-- (held in a tentacle: one is enough, on whichever arm it is; on the left the clip and the path it
+	-- carries them along are mirrored)
+	local leftTentacle = def.TentacleHold and not can.Tentacle
+	hasGrip = hasGrip or def.TentacleHold == true
 	local grabbed = nil
 	local groups = {} -- (the held body's parts and the collision groups they go back to)
 	local function release()
@@ -752,6 +756,9 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				end
 				local standing = brain.holdStandY or targetRoot.Position.Y
 				local function holdAt(offset: Vector3, lifted: number?, tilt: number?)
+					if leftTentacle then
+						offset = Vector3.new(-offset.X, offset.Y, offset.Z)
+					end
 					local at = (brain.root.CFrame * CFrame.new(offset.X, 0, offset.Z)).Position
 					local y = lifted or math.clamp(brain.root.Position.Y + hold.Height - targetRoot.Size.Y * 0.25, standing, standing + hold.Lift)
 					at = Vector3.new(at.X, y, at.Z)

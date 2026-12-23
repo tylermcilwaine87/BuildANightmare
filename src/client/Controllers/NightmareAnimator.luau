@@ -710,7 +710,7 @@ local function applyPose(state, now: number, dt: number)
 	if state.gripWeight > 0 and state.held and state.held.Parent then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
 		local w = state.gripWeight
-		FightAim.Grip(state.aimRig, state.held, w * w * (3 - 2 * w), state.action == "Combo_TentacleSlam" and "Right" or nil)
+		FightAim.Grip(state.aimRig, state.held, w * w * (3 - 2 * w), state.action == "Combo_TentacleSlam" and "Right" or state.action == "Combo_TentacleSlam_Left" and "Left" or nil)
 	end
 	-- (kept: when the clip ends the blend out starts from here, not from the frame's procedural pose,
 	-- which the body would snap to. Live: the spinning back kick ends turned 10 degrees and it
@@ -831,6 +831,10 @@ end
 ------------------------------------------------------------------------------------------
 -- Per-frame animation
 ------------------------------------------------------------------------------------------
+local function humanoidOf(state): Humanoid?
+	return state.model:FindFirstChildOfClass("Humanoid")
+end
+
 local function animate(state, root: BasePart, dt: number, now: number)
 	local model = state.model
 	local motors = state.motors
@@ -1188,6 +1192,13 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		end
 		Gait.Legs(state, skip, state.fade, now)
 	end
+	-- a floating body comes down onto the blows it lands on the ground
+	local blow = floating and state.pose and state.pose.Def.Ground
+	if blow and humanoidOf(state) then
+		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+		local hover = humanoidOf(state).HipHeight
+		FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, root.Position.Y - root.Size.Y / 2 - hover, math.min(hover, 3.2))
+	end
 	-- and no hand goes through the floor it stands on (a body in the air or lying down is on its own)
 	local g = state.gait
 	local lying = model:GetAttribute("Ragdolled") or (state.pose and state.pose.Def.GetUp)
@@ -1197,7 +1208,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		for _, leg in g and g.legs or {} do
 			down = math.min(down or 0, leg.floor or 0)
 		end
-		local humanoid = not down and model:FindFirstChildOfClass("Humanoid")
+		local humanoid = not down and humanoidOf(state)
 		if humanoid then
 			down = -(root.Size.Y / 2 + humanoid.HipHeight)
 		end
