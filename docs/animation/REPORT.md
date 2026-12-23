@@ -35,10 +35,15 @@ enemies beaten, 4 knockdowns taken and got up from, no script errors. Undergroun
 real throw and real knockouts. All four bosses were run through real encounters earlier in the work.
 
 ## Known and not fixed
-- Feet can still slip a little live. Running 0 to 10% of planted steps move more than 0.1 studs; walking 3 to 19%,
-  sprinting 3 to 53%, turning 15 to 59%, depending on the legs; standing up to 24% on one spider run. The offline
-  simulation (`GAIT_RESULTS.txt`) shows none at 60 fps; at 30 fps, walking in a circle, up to 11%.
-- The Scrap Titan slips on corners (78% of steps over 0.1, worst 0.3).
+- Feet can still slip a little live, much less than before (2026-12-23: the body is now drawn where its feet were
+  fitted). Steps that move more than 0.1 studs, on the scrap, hound and spider legs, one 36 s run or more each: running
+  0 to 4%, walking 0 to 6%, sprinting 0 to 1%, turning 2 to 25% (the two-leg scrap legs are the worst: 3 or 4 of about
+  15 turning steps). The jelly and phantom legs were not measured again. The offline simulation (`GAIT_RESULTS.txt`)
+  shows none on player bodies at 60 fps; at 30 fps, walking in a circle, up to 11%.
+- The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
+  a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
+  instead of snapping. The Storm Beast still slides a little: 28 of 146 steps over 0.1, worst 0.20 (74 of 137, worst
+  1.07). In its sharpest turns, in the simulation, a paw on a long catch-up step can flip across under the hip in a frame.
 - The spinning back kick slides the standing foot 0.11 to 0.14 and the knee clinch 0.04 to 0.12 (six runs each,
   2026-12-23; they were 0.3 to 0.4 before the feet were reworked for the bosses).
 - The round jelly shin dips 0.2 under the floor in six abilities. The hound's paws and hammer dip 0.3 to 0.7 in

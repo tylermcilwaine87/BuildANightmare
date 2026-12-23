@@ -159,6 +159,9 @@ local function untrack(model: Model)
 	for _, connection in state.connections do
 		connection:Disconnect()
 	end
+	if state.hung and state.hung.Joint.Parent then -- (settleRoot's shift: never left on)
+		state.hung.Joint.C0 = state.hung.C0
+	end
 	tracked[model] = nil
 end
 
@@ -957,8 +960,96 @@ local function holdStood(state, root: BasePart, now: number)
 	end
 end
 
+-- A BOSS SQUARES UP. As it strikes the server turns it to its target at once (Context:Face: what the blow hits is
+-- worked out from there): up to a half turn in one frame. It is drawn coming round to it instead, inside the
+-- windup, and its feet step round with it (Gait.Body plans them on this).
+local EASE_FROM, EASE_RATE = math.rad(6), math.rad(600) -- (a frame's turn over both is a snap: none turns so fast by itself)
+local EASE_SPEED = math.rad(360)
+local function easeFacing(state, root: BasePart, dt: number, now: number)
+	local model = state.model
+	local cf = root.CFrame
+	if not model:GetAttribute("BossId") or cf.UpVector.Y < 0.95 or model:GetAttribute("Ragdolled") or model:GetAttribute("Defeated") then
+		state.easeYaw, state.easeLast = nil, nil
+		return
+	end
+	local last, from = state.easeLast, state.easeFrom
+	state.easeLast, state.easeNow, state.easeDt = cf, now, dt
+	local left = 0
+	if from then
+		local p = (now + math.min(dt, 0.1) - state.easeAt) / state.easeTime -- (as it will be when this frame is drawn)
+		left = p < 1 and from * (1 - p * p * (3 - 2 * p)) or 0
+		state.easeFrom = p < 1 and from or nil
+	end
+	if last and (cf.Position - last.Position).Magnitude < 4 then
+		local a, b = last.LookVector, cf.LookVector
+		local step = math.atan2(a.Z * b.X - a.X * b.Z, a.X * b.X + a.Z * b.Z)
+		if math.abs(step) > EASE_FROM and math.abs(step) > EASE_RATE * dt then
+			left = (left - step + math.pi) % (2 * math.pi) - math.pi
+			state.easeFrom, state.easeAt = left, now
+			state.easeTime = math.clamp(math.abs(left) / EASE_SPEED, 0.12, 0.42)
+		end
+	elseif last then
+		left, state.easeFrom = 0, nil -- (put somewhere else)
+	end
+	state.easeYaw = left
+end
+
+-- DRAWN WHERE THE FEET WERE FITTED. The legs are aimed before the physics step, at where the root is guessed to be when the
+-- frame is drawn; a body the server moves then lands a little off that (live: 0.05 studs, and in a turn a degree
+-- or two, as its turning comes over the network unevenly), and every planted foot trembles by it, the more the further
+-- it stands from the middle: the Storm Beast's 0.3 studs. Nothing can guess that, so the body is drawn on the guess
+-- instead, on this screen only. The root itself is not touched (written here, it came off the network and walked
+-- away): the joint the whole body hangs from it by is shifted for the drawing, and put back before anything
+-- reads it again. (Not a body simulated here, its player's.) Further off than this, something really moved it,
+-- and the shift gives way, all gone at twice as far. (Not all at once: a body whipped round dropped 6 degrees
+-- in a frame, and its feet went half a stud.)
+local SETTLE_FAR, SETTLE_TURN = 0.4, math.rad(12)
+local function settleRoot(state, root: BasePart)
+	-- (the server's snap often comes in after the gait's look at it, just before the frame is drawn: missed, the
+	-- boss was drawn turned for that one frame and back again the next)
+	if state.easeLast then
+		easeFacing(state, root, state.easeDt, state.easeNow)
+	end
+	local at = root.CFrame
+	local core = state.motors.Joint_Core
+	local g = state.gait
+	local fitted = g and g.fresh and g.rootCF
+	if g then
+		g.fresh = false
+	end
+	if at.UpVector.Y < 0.98 or not core or core.Part0 ~= root then
+		return
+	end
+	local model = state.model
+	local eased = state.easeYaw and state.easeYaw ~= 0
+	local drawn = eased and CFrame.new(at.Position) * CFrame.Angles(0, state.easeYaw, 0) * at.Rotation or at
+	if fitted and g.legs and not (g.airborne or g.inGetUp or root.Anchored or model:GetAttribute("Ragdolled") or model:GetAttribute("PossessedBy") == Players.LocalPlayer.UserId) then
+		local off = Vector3.new(fitted.X - at.X, 0, fitted.Z - at.Z)
+		local turn = math.acos(math.clamp(fitted.LookVector:Dot(drawn.LookVector), -1, 1))
+		local k = 2 - math.max(off.Magnitude / SETTLE_FAR, turn / SETTLE_TURN, 1)
+		if k > 0 then
+			drawn = drawn:Lerp(CFrame.new(fitted.X, at.Y, fitted.Z) * fitted.Rotation, k)
+			eased = true
+		end
+	end
+	if eased then
+		state.hung = { Joint = core, C0 = core.C0 }
+		core.C0 = at:ToObjectSpace(drawn) * core.C0
+	end
+end
+local function unsettle(state)
+	local hung = state.hung
+	if hung then
+		state.hung = nil
+		if hung.Joint.Parent then
+			hung.Joint.C0 = hung.C0
+		end
+	end
+end
+
 local function animate(state, root: BasePart, dt: number, now: number)
 	holdStood(state, root, now)
+	easeFacing(state, root, dt, now)
 	local model = state.model
 	local motors = state.motors
 	if state.track and not state.track.IsPlaying then
@@ -1492,6 +1583,19 @@ function NightmareAnimator:Start()
 		for model, state in tracked do
 			if state.stood and model.PrimaryPart then
 				holdStood(state, model.PrimaryPart, os.clock())
+			end
+		end
+	end)
+	-- (put back as soon as the frame is drawn, before any other code of the next one)
+	RunService.PreAnimation:Connect(function()
+		for _, state in tracked do
+			unsettle(state)
+		end
+	end)
+	RunService:BindToRenderStep("NightmareRoots", Enum.RenderPriority.Last.Value + 1, function()
+		for model, state in tracked do
+			if (state.gait or state.easeYaw) and model.PrimaryPart then
+				settleRoot(state, model.PrimaryPart)
 			end
 		end
 	end)

@@ -61,6 +61,7 @@ local STEP_MARKER = { R = "StepR", L = "StepL", FR = "StepR", BR = "StepR", FL =
 local DEFAULT_LEG = { Biped = 3.0, Quadruped = 2.0 }
 local GIVE_ON_LANDING = false
 local LAND_LOCK = 0.75 -- (how far through a swing its landing spot is fixed in the world)
+local AIM_SPEED = 5 -- (how fast that spot can be brought round before then, leg lengths a second)
 local DEBUG_ON = game:GetService("RunService"):IsStudio() -- (the GaitDebug attribute: see Gait.Legs)
 
 local function smooth(p: number): number
@@ -421,6 +422,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.aheadV = g.aheadV and g.aheadV:Lerp(velocity, min(1, frameDt * 30)) or velocity
 	local ahead = min(frameDt, 0.1)
 	local nowCF = root.CFrame
+	if state.easeYaw and state.easeYaw ~= 0 then -- (a boss drawn still coming round: NightmareAnimator easeFacing)
+		nowCF = CFrame.new(nowCF.Position) * CFrame.Angles(0, state.easeYaw, 0) * nowCF.Rotation
+	end
 	local look = nowCF.LookVector
 	local turn = 0
 	-- (no reading off a body that isn't upright, or that jumped round in one step: stood back up
@@ -438,14 +442,14 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			step, g.turnRate = 0, 0
 		end
 		local rate = clamp(step / g.lastStep, -15, 15)
-		turn = clamp(rate * ahead, -0.5, 0.5)
+		turn = state.easeYaw and state.easeYaw ~= 0 and 0 or clamp(rate * ahead, -0.5, 0.5) -- (that one is told as it will be drawn)
 		-- (and that measured turn is the body's turn rate everywhere below)
 		g.turnRate = (g.turnRate or rate) + (rate - (g.turnRate or rate)) * min(1, frameDt * 20)
 	end
 	g.lastLook, g.lastStep = upright and look or nil, frameDt
 	local rootCF = ctx.getUp and nowCF
 		or CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
-	g.rootCF = rootCF
+	g.rootCF, g.fresh = rootCF, true -- (fresh: this frame's, NightmareAnimator settleRoot)
 	-- A SPIN (a clip turning the whole body round on its feet: a tail whip, a sweep) is the body
 	-- turning, to the feet: they step round with it, as they do turning on the spot, instead of
 	-- standing where they were while the hips swing round over them. The feet are planned in the
@@ -640,6 +644,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				leg.planted = false
 				leg.liftWorld = leg.world
 				leg.landWorld = nil
+				leg.aimWorld = nil
 				leg.s = 0
 				leg.swingTime = max(time, 0.12)
 				leg.forced = forced
@@ -730,6 +735,17 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				local ahead = min(remaining, 0.5)
 				-- (turning: by then the body has turned as well as moved on)
 				goal = planar * ahead + CFrame.Angles(0, yawRate * ahead, 0) * Vector3.new(goal.X, 0, goal.Z)
+				-- (walking on, that spot hardly moves in the world. The body turning off another way moves it at once,
+				-- by studs, and a foot half way there went with it in one frame: in the sim 4.5 studs. It is brought
+				-- round to the new one instead)
+				local aim = toWorld(rootCF, goal)
+				local gap = leg.aimWorld and (aim - leg.aimWorld).Magnitude or 0
+				local most = AIM_SPEED * L * frameDt
+				if g.boss and gap > most then -- (short quick legs keep up better chasing it: in the sim a hound held to this slid 0.6 circling)
+					aim = leg.aimWorld:Lerp(aim, most / gap)
+				end
+				leg.aimWorld = aim
+				goal = toRoot(rootCF, aim, 0)
 				-- past the middle of the swing the spot is chosen: it stays put in the world
 				-- (a foot committed to a step doesn't chase the body), and the foot eases onto it
 				if leg.landWorld and leg.s >= LAND_LOCK then

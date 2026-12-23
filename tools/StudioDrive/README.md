@@ -18,6 +18,11 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_measure2.luau` | client: per-gait footfalls, slips (foot slid >0.1 stud while touching the floor), drift, sink; measured at the end of the render step with joint maths |
 | `cli_foottrack.luau` | client: one foot (`_G.TRACK_LEG`) frame by frame: height, world move, root-relative z, hip give |
 | `cli_cam2.luau` | client: side camera on the test body (Nightmares far from the camera aren't animated) |
+| `corners.sh [BossId] [speed]` + `srv_titan.luau` + `cli_corner.luau` | a boss with no brain walks a square: how fast it turns at each corner, slips there and on the straights ([CORNER]; `FOR=28`) |
+| `circlefight.sh BossId ...` + `srv_circlefight.luau` + `cli_circlerun.luau` + `cli_drawnturn.luau` | a real fight with the player running round the boss: attacks, hits, how far off its front they were, and how fast its root turned against how fast it was drawn turning (KEEP_AI=true; `ENRAGE=true`: Overdrive) |
+| `cli_sliptrace.luau` / `cli_starttrace.luau` | frame by frame: a foot sliding on the floor / what the root did when a planted foot jumped |
+| `cli_guess.luau` / `cli_latefit.luau` | ways of guessing where the root will be drawn, scored / whether a joint changed just before drawing shows (Transform no, C0 yes) |
+| `cli_cornercam.luau` | camera that follows the lab boss round its corner, for `burst.ps1` |
 | `cli_rootlag.luau` | client: how far the root moves between the gait's update and the frame being drawn |
 | `srv_react.luau` / `cli_reactwatch.luau` | server fires hit reactions at the test body / client logs leg angles and foot drift |
 | `srv_clip.luau` / `clipcheck.sh` / `cli_clipwatch.luau` | play clips on the test body; leg angles and standing-foot drift; one joint frame by frame |

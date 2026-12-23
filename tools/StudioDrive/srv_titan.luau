@@ -20,13 +20,16 @@ m.PrimaryPart:SetNetworkOwner(nil)
 P.Character:PivotTo(CFrame.new(-60, 606, 60))
 local nm = game.ServerStorage.DevBridge:Invoke("NightmareSpawnService", "GetNightmare", P); if nm then nm:PivotTo(CFrame.new(-70, 606, 70)) end
 print("[LAB]", id, "standing", h.HipHeight)
+-- (it comes round as it does in a fight: Bosses/Turning)
+local turning = require(module.Parent.Turning).new(m, h, m.PrimaryPart, _G.TURN_RATE or def.TurnRate or 200)
 if _G.WALK then task.spawn(function()
 	local pts = { Vector3.new(0, 0, -45), Vector3.new(40, 0, -45), Vector3.new(40, 0, 20), Vector3.new(0, 0, 20) }
 	local i = 0
 	while m.Parent do
 		i = i % #pts + 1
-		h.WalkSpeed = _G.WALK_SPEED or def.WalkSpeed
-		repeat h:MoveTo(pts[i] + Vector3.new(0, 601, 0)); task.wait(0.2) until not m.Parent or not _G.WALK or ((m.PrimaryPart.Position - pts[i]) * Vector3.new(1, 0, 1)).Magnitude < 4
+		local goal = pts[i] + Vector3.new(0, 601, 0)
+		turning:Toward(goal)
+		repeat h.WalkSpeed = (_G.WALK_SPEED or def.WalkSpeed) * turning:Pace(); h:MoveTo(goal); task.wait(0.1) until not m.Parent or not _G.WALK or ((m.PrimaryPart.Position - pts[i]) * Vector3.new(1, 0, 1)).Magnitude < 4
 		if not _G.WALK then h:MoveTo(m.PrimaryPart.Position) break end
 	end
 end) end

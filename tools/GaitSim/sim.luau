@@ -20,6 +20,7 @@ local Gait = require("./Gait")
 
 local ONLY = nil -- { "HeavyK" }: just these rigs
 local FPS, JITTER = 60, false
+local SNAPS = nil -- (a number: every foot that goes further than that in one frame is printed)
 local NANS = 0
 
 local function motor(name, c0)
@@ -110,6 +111,7 @@ local function run(kind, label, duration, drive)
 	local pos = Vector3.new(0, 5, 0)
 	local s = { drift = 0, sink = 0, hover = 0, clear = math.huge, steps = 0, slips = 0, low = math.huge, high = -math.huge, touches = 0, skims = 0 }
 	local plantedAt, wasPlanted, slipped, byHeight = {}, {}, {}, {}
+	local lastFoot, snap = {}, 0 -- (the furthest a foot goes in one frame over what the body and a brisk swing carry it)
 	for _ = 1, 30 do -- (stand a moment first)
 		Gait.Body(state, root, dt, t, { stance = 0 }, nil)
 		t += dt
@@ -155,6 +157,14 @@ local function run(kind, label, duration, drive)
 			for _, leg in g.legs or {} do
 				local f = footWorld(state, root, leg)
 				local h = f.Y - (root.CFrame.Y + leg.floor)
+				if lastFoot[leg] and dt < 0.03 then
+					local jump = Vector3.new(f.X - lastFoot[leg].X, 0, f.Z - lastFoot[leg].Z).Magnitude
+					if SNAPS and jump > SNAPS then
+						print(string.format("   snap %s %.2f at %.2f s: planted %s s %.2f forced %s waitBeat %s u %.2f", leg.side, jump, t - 0.5, tostring(leg.planted), leg.s or -1, tostring(leg.forced), tostring(leg.waitBeat), g.phase))
+					end
+					snap = math.max(snap, jump)
+				end
+				lastFoot[leg] = f
 				s.sink = math.min(s.sink, h)
 				-- as the game test sees it: a foot touching the floor (within 0.02) counts as down, however
 				-- the gait labels it (catches a foot skimming the floor at the end of a swing)
@@ -198,9 +208,9 @@ local function run(kind, label, duration, drive)
 			dt = (seed % 100 < 5) and 0.1 or (1 / 60 + (seed % 7) / 1000)
 		end
 	end
-	print(string.format("%-7s %-28s slips>0.1 %3d%%  by-height %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f",
+	print(string.format("%-7s %-28s slips>0.1 %3d%%  by-height %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f  quickest %.2f",
 		kind, label, math.floor(100 * s.slips / math.max(s.steps, 1) + 0.5), math.floor(100 * s.skims / math.max(s.touches, 1) + 0.5), s.drift, s.sink, s.hover,
-		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high))
+		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high, snap))
 end
 
 local function const(speed, yawRate, strafe)
@@ -238,7 +248,31 @@ for _, kind in ONLY or { "Biped", "Heavy", "Hound", "Spider", "Floater", "BipedK
 	run(kind, "strafe right 6", 2, const(0, 0, 6))
 	run(kind, "jump, land at -60", 2, jump)
 end
+-- a boss hunting round a square: every 1.8 s where it is going swings 90 degrees; it walks that way at once and comes
+-- round to face it as Bosses/Turning brings it (rate in deg/s), slowed while it is still turned away
+local function corners(speed, rate)
+	local yaw, spin, goal, nextAt, last = 0, 0, 0, 1, nil
+	rate = math.rad(rate)
+	return function(t)
+		local dt = last and math.max(t - last, 0) or 0
+		last = t
+		yaw += spin * dt
+		if t >= nextAt then
+			goal += math.pi / 2
+			nextAt += 1.8
+		end
+		local off = goal - yaw
+		local gather = rate / 0.22
+		local want = math.sign(off) * math.min(rate, math.sqrt(2 * gather * math.abs(off)) * 0.9)
+		spin += math.clamp(want - spin, -gather / FPS, gather / FPS)
+		local pace = speed * (0.35 + 0.65 * math.max(math.cos(off), 0))
+		-- (its way in the world, in its own frame)
+		return pace * math.cos(off), spin, -pace * math.sin(off), 0, false
+	end
+end
 if not ONLY or table.find(ONLY, "Titan") then
+	run("Titan", "corners at 9, 150 deg/s", 9, corners(9, 150))
+	run("Titan", "corners at 12, 188 deg/s", 9, corners(12.15, 188))
 	run("Titan", "stand", 3, const(0))
 	run("Titan", "walk 9", 6, const(9))
 	run("Titan", "overdrive 12", 6, const(12.15))
@@ -253,6 +287,8 @@ if not ONLY or table.find(ONLY, "Titan") then
 	run("Titan", "leap", 2, jump)
 end
 if not ONLY or table.find(ONLY, "Beast") then
+	run("Beast", "corners at 15, 230 deg/s", 9, corners(15, 230))
+	run("Beast", "corners at 20, 288 deg/s", 9, corners(20, 288))
 	run("Beast", "stalk 7", 5, const(7))
 	run("Beast", "lope 15", 5, const(15))
 	run("Beast", "bound 19.5", 5, const(19.5))

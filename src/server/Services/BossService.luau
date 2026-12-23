@@ -41,6 +41,7 @@ local BossDefinitions = require(Shared:WaitForChild("BossDefinitions"))
 
 local BossesFolder = script.Parent:WaitForChild("Bosses")
 local ArenaBuilder = require(BossesFolder:WaitForChild("ArenaBuilder"))
+local Turning = require(BossesFolder:WaitForChild("Turning"))
 
 local BossService = {}
 
@@ -590,6 +591,8 @@ function BossService:RescueFallen(enc)
 	end
 end
 
+local OVERDRIVE_TURN = 1.25 -- (it comes round that much faster)
+local SQUARE, SQUARE_WAIT = math.rad(35), 0.9 -- (it comes round to within this of its target before it strikes, waiting no longer than that)
 function BossService:Tick(brain, now: number)
 	local enc = brain.Encounter
 	local ctx = brain.Context
@@ -602,6 +605,8 @@ function BossService:Tick(brain, now: number)
 	local thresholds = ctx.ModeConfig.PhaseThresholds or brain.Definition.PhaseThresholds
 	local nextThreshold = thresholds[brain.Phase]
 	if ctx.ModeConfig.Overdrive and nextThreshold and brain.Humanoid.Health / brain.Humanoid.MaxHealth <= nextThreshold and brain.State == "Chase" then
+		brain.Turning:Hold()
+		brain.Turning.Boost = OVERDRIVE_TURN
 		brain.Phase += 1
 		brain.Model:SetAttribute("Phase", brain.Phase)
 		ctx.Overdrive = true
@@ -628,7 +633,7 @@ function BossService:Tick(brain, now: number)
 		brain.NextAttackAt = math.max(brain.NextAttackAt, now + (brain.Model:GetAttribute("Ragdolled") and 1.2 or 0.6))
 		return
 	end
-	brain.Humanoid.WalkSpeed = (ctx.Overdrive and brain.Definition.WalkSpeed * 1.35 or brain.Definition.WalkSpeed) * self.Services.StatusService:SpeedMultiplier(brain.Model)
+	brain.Humanoid.WalkSpeed = (ctx.Overdrive and brain.Definition.WalkSpeed * 1.35 or brain.Definition.WalkSpeed) * self.Services.StatusService:SpeedMultiplier(brain.Model) * brain.Turning:Pace()
 
 	local target = self:PickTarget(brain, now)
 	if not target then
@@ -637,8 +642,11 @@ function BossService:Tick(brain, now: number)
 	end
 	local targetPosition = ctx:Position(target)
 	local distance = Util.FlatDistance(brain.Root.Position, targetPosition)
+	brain.Turning:Toward(targetPosition)
 
-	if now >= brain.NextAttackAt then
+	-- (it turns to them before it strikes, instead of snapping round as it does)
+	if now >= brain.NextAttackAt and (math.abs(brain.Turning:Off()) < SQUARE or now >= brain.NextAttackAt + SQUARE_WAIT) then
+		brain.Turning:Hold()
 		local name, attack = brain.Behaviour.ChooseAttack(ctx, distance)
 		ctx.LastAttack = name
 		brain.State = "Attacking"
@@ -673,8 +681,7 @@ function BossService:Tick(brain, now: number)
 	if distance > brain.Behaviour.PreferredRange then
 		brain.Humanoid:MoveTo(targetPosition)
 	else
-		ctx:Stop()
-		ctx:Face(targetPosition)
+		ctx:Stop() -- (and goes on turning to face them)
 	end
 end
 
@@ -932,6 +939,7 @@ function BossService:SpawnBoss(enc)
 		Target = nil,
 		NextSwitch = os.clock() + 10,
 		Random = Random.new(),
+		Turning = Turning.new(model, humanoid, model.PrimaryPart :: BasePart, definition.TurnRate or 200),
 	}
 	local ctx = setmetatable({
 		Encounter = enc,
