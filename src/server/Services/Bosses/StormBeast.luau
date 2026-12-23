@@ -90,6 +90,16 @@ function StormBeast.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "StormBeast"
 	model:SetAttribute("Archetype", "Quadruped")
+	-- (its legs are the gait's: planted paws, bending knees; MotionProfiles.Bosses. Where the joints are,
+	-- from the hip)
+	model:SetAttribute("KneeOffset", V(0, -3, 0))
+	model:SetAttribute("AnkleOffset", V(0, -5.6, 0))
+	model:SetAttribute("FootOffset", V(0, -6.5, 0))
+	model:SetAttribute("LegLength", 6.5)
+	model:SetAttribute("ToeLength", 2.2)
+	model:SetAttribute("HeelLength", 1.2)
+	model:SetAttribute("GetUpLow", 2.6)
+	model:SetAttribute("OwnDeath", true) -- (BossService stands the body for its Death clip)
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = hitboxSize
@@ -116,9 +126,12 @@ function StormBeast.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 		local height = (i == 2 or i == 3) and 3.6 or 2.6
 		piece(model, core, "BackSpike", V(1.2, height, 2.4), at(0, 4.2 + height / 2 - 0.6, z) * CFrame.Angles(math.rad(-25), 0, 0), RGB(255, 225, 80), Mat.Neon, "Wedge")
 	end
-	-- Crackling mane around the neck.
+	-- Crackling mane around the neck, on a joint of its own: it bristles (Sub_Mane, -X = up).
+	local maneCF = at(0, 2.4, -5.2)
+	local mane = helper(model, "Mane_Root", maneCF)
+	motor("Sub_Mane", core, mane, maneCF)
 	for _, offset in { V(-3.4, 3, -6), V(3.4, 3, -6), V(-2.4, 4.6, -5.5), V(2.4, 4.6, -5.5), V(0, 5.4, -5) } do
-		piece(model, core, "Mane", V(1.6, 3.2, 1.6), at(offset.X, offset.Y, offset.Z) * CFrame.Angles(math.rad(-30), 0, math.rad(offset.X * 8)), BOLT, Mat.Neon)
+		piece(model, mane, "Mane", V(1.6, 3.2, 1.6), at(offset.X, offset.Y, offset.Z) * CFrame.Angles(math.rad(-30), 0, math.rad(offset.X * 8)), BOLT, Mat.Neon)
 	end
 
 	-- Head: wolf-like snout, glowing eyes, lightning horns.
@@ -127,7 +140,14 @@ function StormBeast.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	motor("Joint_Head", core, head, neck)
 	piece(model, head, "Head", V(5, 4.2, 5), neck * CFrame.new(0, 0.6, -2.4), fur, Mat.Slate)
 	piece(model, head, "Snout", V(3.4, 2.4, 3.4), neck * CFrame.new(0, -0.4, -5.6), fur, Mat.Slate)
-	piece(model, head, "Jaw", V(3.2, 1, 3.6), neck * CFrame.new(0, -1.8, -5.2), dark, Mat.Slate)
+	-- (the jaw hangs on a hinge at the back of the skull: Sub_Head_Jaw, -X drops it open)
+	local jawCF = neck * CFrame.new(0, -1.2, -2.8)
+	local jaw = helper(model, "Head_Jaw", jawCF)
+	motor("Sub_Head_Jaw", head, jaw, jawCF)
+	piece(model, jaw, "Jaw", V(3.2, 1, 3.9), neck * CFrame.new(0, -1.9, -5), dark, Mat.Slate)
+	for _, side in { -1, 1 } do
+		piece(model, jaw, "FangLow", V(0.4, 0.9, 0.4), neck * CFrame.new(0.8 * side, -1.1, -6.6), RGB(240, 240, 220), Mat.SmoothPlastic)
+	end
 	piece(model, head, "Fang", V(0.5, 1.2, 0.5), neck * CFrame.new(-1.1, -1.4, -7.2), RGB(240, 240, 220), Mat.SmoothPlastic)
 	piece(model, head, "Fang", V(0.5, 1.2, 0.5), neck * CFrame.new(1.1, -1.4, -7.2), RGB(240, 240, 220), Mat.SmoothPlastic)
 	for _, side in { -1, 1 } do
@@ -136,25 +156,43 @@ function StormBeast.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 		piece(model, head, "HornFork", V(0.6, 1.8, 0.6), neck * CFrame.new(2.6 * side, 4.4, -1) * CFrame.Angles(math.rad(-10), 0, math.rad(-55 * side)), BOLT, Mat.Neon)
 	end
 
-	-- Four legs on Sub_Legs_* motors (the client animator trots them).
+	-- Four legs, each jointed at the hip (Sub_Legs_*), the knee (Knee_*) and the ankle (Ankle_*): the
+	-- client plants its paws and bends its legs over them (Gait).
 	local legs = { FL = V(-3.2, -2, -4.2), FR = V(3.2, -2, -4.2), BL = V(-3.2, -2, 4.4), BR = V(3.2, -2, 4.4) }
 	for name, offset in legs do
 		local hip = at(offset.X, offset.Y, offset.Z)
 		local legRoot = helper(model, "Leg_" .. name, hip)
 		motor("Sub_Legs_" .. name, core, legRoot, hip)
-		piece(model, legRoot, "Thigh", V(2.4, 3.4, 2.8), hip * CFrame.new(0, -1.4, 0), fur, Mat.Slate)
-		piece(model, legRoot, "Shin", V(1.8, 3, 2), hip * CFrame.new(0, -4, 0.2), dark, Mat.Slate)
-		piece(model, legRoot, "Paw", V(2.6, 1, 3.2), hip * CFrame.new(0, -5.6, -0.4), dark, Mat.Slate)
-		piece(model, legRoot, "Claws", V(2.4, 0.4, 0.8), hip * CFrame.new(0, -5.8, -2.1), BOLT, Mat.Neon)
+		local hind = name:sub(1, 1) == "B"
+		piece(model, legRoot, "Thigh", V(2.5, 3.8, hind and 3.8 or 3), hip * CFrame.new(0, -1.2, 0), fur, Mat.Slate)
+		local kneeCF = hip * CFrame.new(0, -3, 0)
+		local shin = helper(model, "Shin_" .. name, kneeCF)
+		motor("Knee_" .. name, legRoot, shin, kneeCF)
+		piece(model, shin, "Knee", V(2.1, 2.1, 2.1), kneeCF, fur, Mat.Slate, "Ball")
+		piece(model, shin, "Shin", V(1.7, 2.8, 1.9), kneeCF * CFrame.new(0, -1.3, 0), dark, Mat.Slate)
+		local ankleCF = hip * CFrame.new(0, -5.6, 0)
+		local paw = helper(model, "Paw_" .. name, ankleCF)
+		motor("Ankle_" .. name, shin, paw, ankleCF)
+		piece(model, paw, "Paw", V(2.7, 1.2, 3.3), ankleCF * CFrame.new(0, -0.3, -0.5), dark, Mat.Slate)
+		piece(model, paw, "Claws", V(2.4, 0.4, 0.8), ankleCF * CFrame.new(0, -0.6, -2.3), BOLT, Mat.Neon)
 	end
 
-	-- Forked lightning tail.
+	-- Forked lightning tail, in three joints (Joint_Tail, Sub_Tail_2, Sub_Tail_3): a whip (BossMotion).
 	local tailBase = at(0, 2.5, 6.6)
 	local tail = helper(model, "Tail_Root", tailBase)
 	motor("Joint_Tail", core, tail, tailBase)
-	piece(model, tail, "Tail", V(1.4, 1.4, 6), tailBase * CFrame.new(0, 1.2, 2.8) * CFrame.Angles(math.rad(25), 0, 0), fur, Mat.Slate)
-	piece(model, tail, "TailFork", V(0.8, 0.8, 3), tailBase * CFrame.new(-0.9, 2.8, 6.2) * CFrame.Angles(math.rad(35), math.rad(-25), 0), BOLT, Mat.Neon)
-	piece(model, tail, "TailFork", V(0.8, 0.8, 3), tailBase * CFrame.new(0.9, 2.8, 6.2) * CFrame.Angles(math.rad(35), math.rad(25), 0), BOLT, Mat.Neon)
+	piece(model, tail, "Tail", V(1.7, 1.7, 3), tailBase * CFrame.new(0, 0, 1.3), fur, Mat.Slate)
+	local part, from = tail, tailBase
+	for i = 2, 3 do
+		from = from * CFrame.new(0, 0, 2.6)
+		local nextPart = helper(model, "Tail_Root" .. i, from)
+		motor("Sub_Tail_" .. i, part, nextPart, from)
+		piece(model, nextPart, "Tail", i == 2 and V(1.35, 1.35, 3) or V(1, 1, 2.6), from * CFrame.new(0, 0, 1.2), i == 2 and fur or dark, Mat.Slate)
+		part = nextPart
+	end
+	for _, side in { -1, 1 } do
+		piece(model, part, "TailFork", V(0.8, 0.8, 3), from * CFrame.new(0.7 * side, 0.4, 3.4) * CFrame.Angles(math.rad(12), math.rad(25 * side), 0), BOLT, Mat.Neon)
+	end
 
 	local light = Instance.new("PointLight")
 	light.Name = "StormGlow"
@@ -244,10 +282,14 @@ Attacks.ThunderPounce = {
 			local windup = ctx:WindupTime(i == 1 and 1.0 or 0.8)
 			ctx:Circle(position, 8, windup)
 			ctx:Action("ThunderPounce", windup, windup + 0.4)
-			if not ctx:Wait(windup) then
+			-- (it gathers for half of it, then really flies there, landing as the windup ends)
+			if not ctx:Wait(windup * 0.5) then
 				return
 			end
-			ctx:PlaceAt(position, position + (position - ctx.Root.Position))
+			ctx:Leap(ctx:ClampToArena(position), windup * 0.5)
+			if not ctx:Wait(windup * 0.5) then
+				return
+			end
 			ctx:Impact(position, 8)
 			ctx:DamageCircle(position, 8, 24, { Heavy = true, Knockback = 40 })
 			if i < pounces and not ctx:Wait(0.35) then

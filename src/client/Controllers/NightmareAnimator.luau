@@ -35,6 +35,8 @@ local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
 local POSES = require(script.Parent:WaitForChild("NightmarePoses"))
 local PoseCurve = require(script.Parent:WaitForChild("PoseCurve"))
 local BOSS_POSES = require(script.Parent:WaitForChild("BossPoses"))
+-- (the smaller joints every body may have; a boss's others are its own)
+local SHARED_SUBS = { Sub_RightArm_Fore = true, Sub_LeftArm_Fore = true, Sub_Head_Jaw = true }
 local BossMotion = require(script.Parent:WaitForChild("BossMotion"))
 local FightAim = require(script.Parent:WaitForChild("FightAim"))
 local RingCraft = require(script.Parent:WaitForChild("RingCraft"))
@@ -188,6 +190,10 @@ local function track(model: Model)
 			state.pose = nil
 			return
 		end
+		-- (dead, it stays down)
+		if model:GetAttribute("Defeated") then
+			return
+		end
 		-- up the way it came down (RagdollService: "GetUpFrom" Back / Front / SideL / SideR / Feet),
 		-- in its own body plan's get-up if it has one
 		local from = model:GetAttribute("GetUpFrom")
@@ -280,6 +286,8 @@ local LEG_TAKE = 0.08 -- (seconds for a kick to take its leg off the gait)
 local LEG_GIVE = 0.12 -- (and to give it back)
 local clipTakes = setmetatable({}, { __mode = "k" })
 local function clipJoints(def)
+	-- (def.Legs: the legs a clip says it has, and from when to when: a knee it kneels on, a body
+	-- toppling. How far they turn says nothing there)
 	local joints = clipTakes[def]
 	if not joints then
 		local swing = {}
@@ -293,7 +301,7 @@ local function clipJoints(def)
 		joints = {}
 		for name in jointsOf(def) do
 			-- (and the body height stays the gait's to correct, so that standing foot stays in reach)
-			if name ~= "Joint_Core" and not (swing[name] and swing[name] <= STANDING_LEG) then
+			if name ~= "Joint_Core" and not (swing[name] and not (def.Legs and def.Legs[name]) and swing[name] <= STANDING_LEG) then
 				joints[name] = true
 			end
 		end
@@ -392,6 +400,10 @@ end
 local WIND_GAP = 0.1 -- seconds: a wind-back this close before a swing is part of it
 local swingsOf = setmetatable({}, { __mode = "k" })
 local function legSwings(def, joint: string)
+	local said = def.Legs and def.Legs[joint]
+	if said then
+		return { { from = said[1], to = said[2], peak = 90, whole = true } }
+	end
 	local byJoint = swingsOf[def]
 	if not byJoint then
 		byJoint = {}
@@ -527,6 +539,14 @@ local function applyPose(state, now: number, dt: number)
 		pose.Start += dt
 	end
 	local t = (now - pose.Start) * pose.Speed
+	-- (held on its last frame, or round and round its last part, till something else takes over)
+	if def.Hold then
+		t = math.min(t, def.Duration)
+	elseif def.Loop and t > def.Duration then
+		pose.Start += (def.Duration - def.Loop) / pose.Speed
+		t -= def.Duration - def.Loop
+		pose.LastT = math.min(pose.LastT, t)
+	end
 	for _, marker in def.Markers or {} do
 		if marker[1] > pose.LastT and marker[1] <= t then
 			markerEvent:Fire(state.model, state.action, marker[2])
@@ -586,7 +606,8 @@ local function applyPose(state, now: number, dt: number)
 	local firstLeg = def.GetUp and state.gait and state.gait.legs and state.gait.legs[1]
 	if firstLeg and firstLeg.rest then
 		local core, legsJoint = state.motors.Joint_Core, state.motors.Joint_Legs
-		if core and legsJoint then
+		local hipSub = firstLeg.sub
+		if core and (legsJoint or hipSub) then
 			-- (the leg as it stands: L long, its hip H0 over the floor, its foot out0 from under the hip.
 			-- Live, the floor taken as a fixed hip depth less the leg had a 3.3-stud leg lying 1.6 deep)
 			local rest, L = firstLeg.rest, firstLeg.L
@@ -598,7 +619,8 @@ local function applyPose(state, now: number, dt: number)
 			local sole = knee and knee.sole and -knee.sole.Y or 0
 			local low = math.max(math.min((def.GetUp.Low or 0.8) - sole, H0 * 0.6), 0.15)
 			local h = low + (H0 - low) * rise
-			local hipDrop = legsJoint.C0.Position -- (the hips under the core, at rest)
+			-- (the hips under the core, at rest; a boss hangs its legs straight off the core)
+			local hipDrop = legsJoint and legsJoint.C0.Position or Vector3.new(0, hipSub.C0.Position.Y, hipSub.C0.Position.Z)
 			local side, lat = def.GetUp.Side or 0, def.GetUp.Lat or 0
 			if lat ~= 0 then
 				-- (lying on its side the legs it stands on are the low side's, a hip's width out from the
@@ -833,6 +855,33 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	local rightSwing, leftSwing, lunge, headPitch, headYaw = 0, 0, 0, 0, 0
 	local ultimateLift, hopLean, hopCrouch = 0, 0, 0
 	local staggered = (model:GetAttribute("StaggeredUntil") or 0) > Workspace:GetServerTimeNow()
+	-- a boss that breaks, and dies, in a way of its own (its clips: Broken, looped while it is open,
+	-- then Recover; Death, held)
+	local bossClips = model:GetAttribute("BossId") and BOSS_POSES[model:GetAttribute("BossId")]
+	local function own(name: string)
+		startFade(state, 0.12)
+		state.action, state.actionStart, state.duration = name, now, 0
+		state.pose = { Def = bossClips[name], Start = now, Speed = 1, LastT = -1 }
+	end
+	local ownDeath = bossClips ~= nil and bossClips.Death ~= nil
+	local ownBreak = bossClips ~= nil and bossClips.Broken ~= nil
+	if not model:GetAttribute("Ragdolled") then
+		if ownDeath and defeated and not state.dying then
+			state.dying = true
+			state.react = nil
+			own("Death")
+		elseif ownBreak and not defeated then
+			if staggered and not state.broken then
+				state.broken = true
+				own("Broken")
+			elseif state.broken and not staggered then
+				state.broken = false
+				if state.pose and state.pose.Def == bossClips.Broken then
+					own("Recover")
+				end
+			end
+		end
+	end
 	local actionTime = now - state.actionStart
 	if state.action and actionTime <= state.duration then
 		local hasRight = motors.Joint_RightArm ~= nil
@@ -928,7 +977,9 @@ local function animate(state, root: BasePart, dt: number, now: number)
 
 	local lean = -0.12 * move + hopLean + hitPitch
 	local sink, collapse = hopCrouch, 0
-	if defeated then
+	if defeated and ownDeath or staggered and ownBreak then
+		sink = 0 -- (its own clip has it)
+	elseif defeated then
 		sink = -1.2 * state.defeatT
 		collapse = 1.1 * state.defeatT
 	elseif staggered and model:GetAttribute("BossId") then
@@ -936,13 +987,14 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		sink -= 1.4
 		collapse = -0.55 -- (+X leans back; the stagger's own +0.25 is folded into this)
 	end
-	local wobble = staggered and math.sin(now * 28) * 0.18 or 0
+	local tipped = staggered and not ownBreak
+	local wobble = tipped and math.sin(now * 28) * 0.18 or 0
 	if gait then
 		-- (the gait carries the body; the action, hit and stagger layers act on top of it)
-		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * gait.core * CFrame.Angles(hopLean + hitPitch + collapse + (staggered and 0.25 or 0), 0, wobble + hitRoll))
+		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * gait.core * CFrame.Angles(hopLean + hitPitch + collapse + (tipped and 0.25 or 0), 0, wobble + hitRoll))
 		setTransform(motors.Joint_Head, CFrame.Angles(headPitch + hitPitch * 1.4 + gait.headPitch, headYaw + gait.headYaw, hitRoll * 1.6 + gait.headRoll))
 	else
-		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, bob + sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * CFrame.Angles(lean + collapse + (staggered and 0.25 or 0), 0, math.sin(state.walkPhase) * 0.05 * move + wobble + hitRoll))
+		setTransform(motors.Joint_Core, CFrame.new(hitShove.X, bob + sink + ultimateLift + hitShove.Y, -0.7 * lunge + hitShove.Z) * CFrame.Angles(lean + collapse + (tipped and 0.25 or 0), 0, math.sin(state.walkPhase) * 0.05 * move + wobble + hitRoll))
 		-- Head (whips further than the body on a hit)
 		setTransform(motors.Joint_Head, CFrame.Angles(headPitch + hitPitch * 1.4 + math.sin(now * 0.9 + state.seed) * 0.04, headYaw + math.sin(now * 0.5 + state.seed) * 0.08, hitRoll * 1.6))
 	end
@@ -1022,10 +1074,25 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			setTransform(motors.Joint_Legs, CFrame.identity)
 		end
 	end -- (not gait)
-	setTransform(motors.Knee_L, CFrame.identity)
-	setTransform(motors.Knee_R, CFrame.identity)
+	if not gait then
+		setTransform(motors.Knee_L, CFrame.identity)
+		setTransform(motors.Knee_R, CFrame.identity)
+	end
 	if bossMotion then
-		bossMotion(state, motors, root, dt, now, speed, markerEvent)
+		-- (joints only this boss has, a tail in pieces, a wrist, a crown: back to rest too, for the same
+		-- reason. Live, without it the Mirror Warden's crown crept 30 studs into the floor)
+		if not state.ownJoints then
+			state.ownJoints = {}
+			for name, motor in motors do
+				if name:sub(1, 4) == "Sub_" and not SHARED_SUBS[name] and not name:find("^Sub_Legs_") and not name:find("^Sub_Back_") then
+					table.insert(state.ownJoints, motor)
+				end
+			end
+		end
+		for _, motor in state.ownJoints do
+			setTransform(motor, CFrame.identity)
+		end
+		bossMotion(state, motors, root, dt, now, speed, markerEvent, gait)
 	end
 	applyStance(state, stance, now)
 	local ringed = not bossId and CollectionService:HasTag(model, "Nightmare")
@@ -1081,6 +1148,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 						local a = 0
 						for _, swing in legSwings(def, joint) do
 							if t >= swing.from - 0.12 and t <= swing.to then
+								a = swing.whole and 90 or a
 								for _, at in { t, t + 0.06, t + 0.12 } do
 									local x, y, z = angleAt(def, joint, math.min(at, def.Duration))
 									a = math.max(a, math.abs(x), math.abs(y), math.abs(z))
@@ -1153,13 +1221,14 @@ function NightmareAnimator:React(model: Model?, kind: string, severity: number?)
 	if not state or not POSES.Reactions then
 		return false
 	end
-	local set = model:GetAttribute("Archetype") == "Quadruped" and POSES.Reactions.Quadruped or POSES.Reactions.Biped
+	local own = model:GetAttribute("BossId") and BOSS_POSES[model:GetAttribute("BossId")]
+	local set = own and own.Reactions or model:GetAttribute("Archetype") == "Quadruped" and POSES.Reactions.Quadruped or POSES.Reactions.Biped
 	local def = set[kind]
 	if not def then
 		return false
 	end
 	-- (a bigger body takes the same blow slower)
-	local scale = model:GetAttribute("BossId") and 1.25 or 1
+	local scale = model:GetAttribute("BossId") and not (own and own.Reactions) and 1.25 or 1
 	local amp = math.clamp(severity or 1, 0.4, 1.5)
 	-- (four short legs hold less: rocked further than this, a foot slid before it could step.
 	-- Live, MangyHoundLegs: 0.29)

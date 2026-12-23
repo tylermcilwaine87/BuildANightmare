@@ -108,6 +108,7 @@ function MirrorWarden.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "MirrorWarden"
 	model:SetAttribute("Archetype", "Floating") -- client animator: gentle hover bob
+	model:SetAttribute("OwnDeath", true) -- (BossService stands the body for its Death clip)
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = hitboxSize
@@ -130,10 +131,15 @@ function MirrorWarden.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	piece(model, core, "ChestPlate", V(5.4, 4.5, 0.5), at(0, 2, -2.1), silver, Mat.Metal)
 	piece(model, core, "HeartGem", V(1.8, 1.8, 1.8), at(0, 2.2, -2.4) * CFrame.Angles(0, 0, math.rad(45)), gem, Mat.Neon)
 	piece(model, core, "Waist", V(4.5, 2.5, 3), at(0, -3, 0), deep)
-	-- Tapering crystal tail instead of legs.
-	piece(model, core, "TailUpper", V(3.2, 2.6, 2.4), at(0, -5.2, 0), pale)
-	piece(model, core, "TailLower", V(1.8, 2.2, 1.4), at(0, -7.2, 0.2) * CFrame.Angles(math.rad(8), 0, 0), deep)
-	piece(model, core, "TailTip", V(0.8, 1.4, 0.8), at(0, -8.6, 0.45) * CFrame.Angles(math.rad(15), 0, math.rad(45)), gem, Mat.Neon)
+	-- Tapering crystal tail instead of legs, in three joints: it trails and curls (BossMotion).
+	local tail = {}
+	for i, y in { -4.1, -6.3, -7.9 } do
+		tail[i] = helper(model, "Tail_Root" .. i, at(0, y, i == 1 and 0 or 0.15 * i))
+		motor("Sub_Tail_" .. i, tail[i - 1] or core, tail[i], tail[i].CFrame)
+	end
+	piece(model, tail[1], "TailUpper", V(3.2, 2.6, 2.4), at(0, -5.2, 0), pale)
+	piece(model, tail[2], "TailLower", V(1.8, 2.2, 1.4), at(0, -7.2, 0.2) * CFrame.Angles(math.rad(8), 0, 0), deep)
+	piece(model, tail[3], "TailTip", V(0.8, 1.4, 0.8), at(0, -8.6, 0.45) * CFrame.Angles(math.rad(15), 0, math.rad(45)), gem, Mat.Neon)
 	for _, side in { -1, 1 } do
 		piece(model, core, "Pauldron", V(3.2, 1.6, 3.6), at(4.6 * side, 4.3, 0) * CFrame.Angles(0, 0, math.rad(-15 * side)), silver, Mat.Metal)
 		piece(model, core, "PauldronShard", V(0.8, 3.4, 0.8), at(5.6 * side, 5.8, 0) * CFrame.Angles(0, 0, math.rad(-25 * side)), pale)
@@ -145,30 +151,45 @@ function MirrorWarden.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	motor("Joint_Head", core, head, neck)
 	piece(model, head, "Head", V(3.4, 3.8, 3), neck * CFrame.new(0, 2, 0), deep)
 	piece(model, head, "Mask", V(2.8, 3.2, 0.3), neck * CFrame.new(0, 2, -1.55), silver, Mat.SmoothPlastic).Reflectance = 0.85
+	-- (the crown floats over the mask on a joint of its own)
+	local crown = helper(model, "Crown_Root", neck * CFrame.new(0, 3.9, 0))
+	motor("Sub_Head_Crown", head, crown, crown.CFrame)
 	for i, x in { -1.2, -0.6, 0, 0.6, 1.2 } do
 		local height = (i == 3) and 3.2 or ((i == 2 or i == 4) and 2.4 or 1.6)
-		piece(model, head, "Crown", V(0.5, height, 0.5), neck * CFrame.new(x, 3.9 + height / 2, 0) * CFrame.Angles(0, 0, math.rad(-x * 12)), gem, Mat.Neon)
+		piece(model, crown, "Crown", V(0.5, height, 0.5), neck * CFrame.new(x, 3.9 + height / 2, 0) * CFrame.Angles(0, 0, math.rad(-x * 12)), gem, Mat.Neon)
+	end
+
+	-- An arm: jointed at the shoulder, the elbow (Sub_<arm>_Fore: a gem) and the wrist (Sub_<arm>_Hand,
+	-- which holds the blade / the mirror).
+	local function arm(name: string, shoulder: CFrame, side: number)
+		local upper = helper(model, name .. "_Root", shoulder)
+		motor("Joint_" .. name, core, upper, shoulder)
+		piece(model, upper, "UpperArm", V(1.9, 2.7, 1.9), shoulder * CFrame.new(0.4 * side, -1.3, 0), deep)
+		local elbow = shoulder * CFrame.new(0.4 * side, -2.9, 0)
+		local fore = helper(model, name .. "_Fore", elbow)
+		motor("Sub_" .. name .. "_Fore", upper, fore, elbow)
+		piece(model, fore, "ElbowGem", V(1.5, 1.5, 1.5), elbow, gem, Mat.Neon, Enum.PartType.Ball)
+		piece(model, fore, "ForeArm", V(1.5, 2.2, 1.5), elbow * CFrame.new(0, -1.2, 0), deep)
+		piece(model, fore, "Gauntlet", V(2.2, 1.6, 2.2), elbow * CFrame.new(0.1 * side, -2.2, 0), silver, Mat.Metal)
+		local wrist = elbow * CFrame.new(0.1 * side, -2.6, 0)
+		local hand = helper(model, name .. "_Hand", wrist)
+		motor("Sub_" .. name .. "_Hand", fore, hand, wrist)
+		return hand, wrist
 	end
 
 	-- Right arm: a long glass blade.
-	local rightShoulder = at(4.8, 3, 0)
-	local rightArm = helper(model, "RightArm_Root", rightShoulder)
-	motor("Joint_RightArm", core, rightArm, rightShoulder)
-	piece(model, rightArm, "UpperArm", V(1.8, 4.5, 1.8), rightShoulder * CFrame.new(0.4, -2.3, 0), deep)
-	piece(model, rightArm, "Gauntlet", V(2.2, 1.6, 2.2), rightShoulder * CFrame.new(0.5, -5, 0), silver, Mat.Metal)
-	local bladeCF = rightShoulder * CFrame.new(0.5, -8.6, -1.2) * CFrame.Angles(math.rad(-20), 0, 0)
-	piece(model, rightArm, "Blade", V(0.6, 7.5, 2.2), bladeCF, pale)
-	piece(model, rightArm, "BladeEdge", V(0.25, 7.2, 0.4), bladeCF * CFrame.new(0, 0, -1.2), gem, Mat.Neon)
+	local rightHand, rightWrist = arm("RightArm", at(4.8, 3, 0), 1)
+	local bladeCF = rightWrist * CFrame.new(0, -4.4, 0)
+	piece(model, rightHand, "BladeGuard", V(1, 0.6, 3.4), rightWrist * CFrame.new(0, -0.5, 0), silver, Mat.Metal)
+	piece(model, rightHand, "Blade", V(0.6, 7.5, 2.2), bladeCF, pale)
+	piece(model, rightHand, "BladeEdge", V(0.25, 7.2, 0.4), bladeCF * CFrame.new(0, 0, 1.2), gem, Mat.Neon) -- (underneath, held level: it leads a cut down)
 
-	-- Left arm: a round mirror shield.
-	local leftShoulder = at(-4.8, 3, 0)
-	local leftArm = helper(model, "LeftArm_Root", leftShoulder)
-	motor("Joint_LeftArm", core, leftArm, leftShoulder)
-	piece(model, leftArm, "UpperArm", V(1.8, 4.5, 1.8), leftShoulder * CFrame.new(-0.4, -2.3, 0), deep)
-	piece(model, leftArm, "Gauntlet", V(2.2, 1.6, 2.2), leftShoulder * CFrame.new(-0.5, -5, 0), silver, Mat.Metal)
-	local shieldCF = leftShoulder * CFrame.new(-1.6, -5.5, -1.2) * CFrame.Angles(0, math.rad(90), 0)
-	piece(model, leftArm, "ShieldRim", V(0.5, 7.4, 7.4), shieldCF, silver, Mat.Metal, Enum.PartType.Cylinder)
-	piece(model, leftArm, "ShieldMirror", V(0.55, 6.4, 6.4), shieldCF, silver, Mat.SmoothPlastic, Enum.PartType.Cylinder).Reflectance = 0.9
+	-- Left arm: a round mirror shield. It floats off the hand, turning on the wrist to face whoever
+	-- the Warden faces, however the arm is held.
+	local leftHand, leftWrist = arm("LeftArm", at(-4.8, 3, 0), -1)
+	local shieldCF = leftWrist * CFrame.new(-0.4, 0, -1.7) * CFrame.Angles(0, math.rad(90), 0)
+	piece(model, leftHand, "ShieldRim", V(0.5, 7.4, 7.4), shieldCF, silver, Mat.Metal, Enum.PartType.Cylinder)
+	piece(model, leftHand, "ShieldMirror", V(0.55, 6.4, 6.4), shieldCF, silver, Mat.SmoothPlastic, Enum.PartType.Cylinder).Reflectance = 0.9
 
 	local light = Instance.new("PointLight")
 	light.Name = "WardenGlow"

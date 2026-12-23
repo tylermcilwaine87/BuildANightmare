@@ -246,7 +246,7 @@ Every Stage 1 move is a real, editable **KeyframeSequence** in `src/shared/Anima
 ### Making / changing animations (dev workflow)
 1. Tune the move's keyframes in `HandlerPoses` / `NightmarePoses` / `BossPoses`. Check them in a playtest with the scrub attributes: `ScrubPose` / `ScrubTime` for your character, `NMScrubAction` / `NMScrubTime` for Nightmares and bosses. You can also tune live with `ScrubPose = "Lab"`.
 2. Export (edit mode, command bar):
-   `require(game.ServerStorage.DevTools.AnimationExporter:Clone()).Export("Handler", {"Jab", ...})` (or `"Nightmare"`, `"ScrapTitan"`)
+   `require(game.ServerStorage.DevTools.AnimationExporter:Clone()).Export("Handler", {"Jab", ...})` (or `"Nightmare"`, `"Boss"`)
 3. Right-click the selected folder → Save / Export → Save to File → `src/shared/Animations/<Kind>.rbxm`.
 4. To edit in the Animation Editor, or to publish one: copy a KeyframeSequence into `ServerStorage.RBX_ANIMSAVES.<RigName>` on a matching rig, Load, edit, then Publish to Roblox. Paste the id into `AnimationDefinitions` (Handler / Nightmare / Boss) and it plays everywhere, including live servers. Until then, live servers play the same keyframes from code.
 

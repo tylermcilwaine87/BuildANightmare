@@ -46,10 +46,13 @@ RIGS.PhantomK = bends("Biped", Vector3.new(0, -3.56, -0.1), Vector3.new(0, -1.55
 RIGS.HeavyK = bends("Heavy", Vector3.new(0, -3.33, -0.27), Vector3.new(0, -1.65, 0), Vector3.new(0, -2.92, 0))
 RIGS.HoundK = bends("Hound", Vector3.new(0, -1.75, -0.2), Vector3.new(0, -0.74, 0.06), Vector3.new(0, -1.4, -0.07))
 RIGS.SpiderK = bends("Spider", Vector3.new(1.6, -2.31, 0), Vector3.new(1.2, 0.79, 0), nil)
+-- (a boss on the gait: its own stride, MotionProfiles.Bosses; hips 4.2 under the core's centre)
+RIGS.Titan = { "Biped", nil, Vector3.new(0, -5.9, 0), { R = Vector3.new(2.5, -2.7, 0), L = Vector3.new(-2.5, -2.7, 0) }, Knee = Vector3.new(0, -3.1, 0), Ankle = Vector3.new(0, -5.1, 0), Boss = "ScrapTitan" }
+RIGS.Beast = { "Quadruped", nil, Vector3.new(0, -6.5, 0), { FR = Vector3.new(3.2, -0.5, -4.2), FL = Vector3.new(-3.2, -0.5, -4.2), BR = Vector3.new(3.2, -0.5, 4.4), BL = Vector3.new(-3.2, -0.5, 4.4) }, Knee = Vector3.new(0, -3, 0), Ankle = Vector3.new(0, -5.6, 0), Boss = "StormBeast" }
 
 local function rig(kind)
 	local spec = RIGS[kind]
-	local attrs = { Archetype = spec[1], BodyParts = spec[2], FootOffset = spec[3], KneeOffset = spec.Knee, AnkleOffset = spec.Ankle }
+	local attrs = { Archetype = spec[1], BodyParts = spec[2], FootOffset = spec[3], KneeOffset = spec.Knee, AnkleOffset = spec.Ankle, BossId = spec.Boss }
 	local motors = {
 		Joint_Core = motor("Joint_Core", CFrame.new(0, 0, 0)),
 		Joint_Legs = motor("Joint_Legs", CFrame.new(0, -1.5, 0)),
@@ -66,7 +69,7 @@ local function rig(kind)
 			end
 		end
 	end
-	local humanoid = { FloorMaterial = Enum.Material.Plastic }
+	local humanoid = { FloorMaterial = Enum.Material.Plastic, Health = 100 }
 	local model = {
 		GetAttribute = function(_, name)
 			return attrs[name]
@@ -77,7 +80,7 @@ local function rig(kind)
 	}
 	humanoid.Parent = model
 	local state = { model = model, motors = motors, seed = 1.3, walkPhase = 0 }
-	local root = { CFrame = CFrame.new(0, 5, 0), AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero }
+	local root = { CFrame = CFrame.new(0, 5, 0), Position = Vector3.new(0, 5, 0), Anchored = false, AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero }
 	return state, root, humanoid
 end
 
@@ -117,7 +120,7 @@ local function run(kind, label, duration, drive)
 		local worldVel = rot:VectorToWorldSpace(Vector3.new(strafe or 0, 0, -speed)) + Vector3.new(0, vy or 0, 0)
 		-- (as live: the gait runs first, then physics moves the body on before the frame is drawn
 		-- and the feet are seen)
-		root.CFrame = CFrame.new(pos) * rot
+		root.CFrame, root.Position = CFrame.new(pos) * rot, pos
 		-- (a replicated body: the client sees its velocity off by up to a quarter, frame to frame)
 		root.AssemblyLinearVelocity = VNOISE and worldVel * ({ 0.75, 1, 1.25, 1, 1 })[1 + math.floor(t * 997) % 5] or worldVel
 		root.AssemblyAngularVelocity = Vector3.new(0, yawRate or 0, 0)
@@ -234,6 +237,33 @@ for _, kind in ONLY or { "Biped", "Heavy", "Hound", "Spider", "Floater", "BipedK
 	run(kind, "backpedal 5", 2, const(-5))
 	run(kind, "strafe right 6", 2, const(0, 0, 6))
 	run(kind, "jump, land at -60", 2, jump)
+end
+if not ONLY or table.find(ONLY, "Titan") then
+	run("Titan", "stand", 3, const(0))
+	run("Titan", "walk 9", 6, const(9))
+	run("Titan", "overdrive 12", 6, const(12.15))
+	run("Titan", "speed up to 12, then stop", 4, function(t)
+		return t < 2.5 and 12 * math.clamp(t, 0, 1) or math.max(0, 12 - (t - 2.5) * 40), 0, 0, 0, false
+	end)
+	run("Titan", "turn on the spot 1.5 rad/s", 4, const(0, 1.5))
+	run("Titan", "turn on the spot 3 rad/s", 3, const(0, 3))
+	run("Titan", "circle 9 studs/s 0.6 rad/s", 5, const(9, 0.6))
+	run("Titan", "backpedal 5", 4, const(-5))
+	run("Titan", "strafe right 6", 4, const(0, 0, 6))
+	run("Titan", "leap", 2, jump)
+end
+if not ONLY or table.find(ONLY, "Beast") then
+	run("Beast", "stalk 7", 5, const(7))
+	run("Beast", "lope 15", 5, const(15))
+	run("Beast", "bound 19.5", 5, const(19.5))
+	run("Beast", "speed up to 19, then stop", 4, function(t)
+		return t < 2.5 and 19 * math.clamp(t, 0, 1) or math.max(0, 19 - (t - 2.5) * 40), 0, 0, 0, false
+	end)
+	run("Beast", "turn on the spot 1.5 rad/s", 4, const(0, 1.5))
+	run("Beast", "turn on the spot 4 rad/s", 3, const(0, 4))
+	run("Beast", "circle 15 studs/s 0.8 rad/s", 5, const(15, 0.8))
+	run("Beast", "backpedal 5", 4, const(-5))
+	run("Beast", "strafe right 6", 4, const(0, 0, 6))
 end
 for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true }, { "replicated (noisy velocity)", 60, false, true }, { "fight-stance lean layered on top", 60, false, false, true } } do
 	FPS, JITTER, VNOISE, LEAN = mode[2], mode[3], mode[4], mode[5]

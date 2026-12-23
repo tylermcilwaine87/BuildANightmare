@@ -65,7 +65,9 @@ function Exporter.RigFromModel(model: Model)
 end
 
 local function freshRequire(module: ModuleScript)
-	return require(module:Clone())
+	-- (with the modules beside it: BossPoses requires each boss's own file from the same folder)
+	local folder = module.Parent:Clone()
+	return require(folder:FindFirstChild(module.Name))
 end
 
 -- Nightmare skeleton (NightmareAssembler): Motor6D name -> { part, parent part }. Slots a
@@ -97,22 +99,6 @@ local SOURCES = {
 	Handler = function()
 		return freshRequire(StarterPlayer.StarterPlayerScripts.Client.Controllers.HandlerPoses), HANDLER_RIG, "Root", "RootPos"
 	end,
-	ScrapTitan = function()
-		local library = {}
-		for action, def in freshRequire(StarterPlayer.StarterPlayerScripts.Client.Controllers.BossPoses).ScrapTitan do
-			library["Boss_ScrapTitan_" .. action] = def
-		end
-		return library, {
-			Joint_Core = { "Core_Root", "HumanoidRootPart" },
-			Joint_Head = { "Head_Root", "Core_Root" },
-			Joint_RightArm = { "RightArm_Root", "Core_Root" },
-			Joint_LeftArm = { "LeftArm_Root", "Core_Root" },
-			Sub_Legs_L = { "Legs_L", "Core_Root" },
-			Knee_L = { "Shin_L", "Legs_L" },
-			Sub_Legs_R = { "Legs_R", "Core_Root" },
-			Knee_R = { "Shin_R", "Legs_R" },
-		}, "Joint_Core", "Joint_CorePos"
-	end,
 	-- every boss (Boss_<BossId>_<Action>): the rig is read off the boss's own model, built
 	-- for the moment by its behaviour module (BuildModel) far below the map
 	Boss = function()
@@ -125,10 +111,16 @@ local SOURCES = {
 			local model = behaviour.BuildModel(CFrame.new(0, -2000, 0), def.HitboxSize)
 			rigs[bossId] = Exporter.RigFromModel(model)
 			model:Destroy()
-			for action, move in moves do
-				library["Boss_" .. bossId .. "_" .. action] = move
-				move.__rig = bossId
+			local function take(prefix: string, list)
+				for action, move in list do
+					if move.Keys then
+						library[prefix .. action] = move
+						move.__rig = bossId
+					end
+				end
 			end
+			take("Boss_" .. bossId .. "_", moves)
+			take("Boss_" .. bossId .. "_React_", moves.Reactions or {})
 		end
 		return library, rigs, "Joint_Core", "Joint_CorePos"
 	end,

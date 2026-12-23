@@ -89,6 +89,31 @@ MotionProfiles.Gaits = {
 	},
 }
 
+-- BOSSES THAT WALK ON THE GAIT'S PLANTED FEET, each with a stride of its own (what the rest of its
+-- body does over them is its own too: BossMotion). MaxStride / SettleStep / Bulk as below;
+-- Impact: how hard each footfall drops the body (studs per second); Ride: how much lower than
+-- full height it carries itself, of its leg's length.
+MotionProfiles.Bosses = {
+	-- tons of scrap on short thick legs: long slow strides, each foot hauled up high and dropped
+	ScrapTitan = {
+		Archetype = "Biped", Bulk = 1, MaxStride = 0.58, SettleStep = 0.9, Impact = 5.5, Ride = 0.05,
+		Gaits = {
+			{ Name = "Trudge", Speed = 9, Swing = 40, Duty = 0.6, Lift = 1.7, Lean = 5, Twist = 9, Bank = 5, Offsets = { R = 0, L = 0.5 } },
+			{ Name = "Overdrive", Speed = 13, Swing = 46, Duty = 0.54, Lift = 2.1, Lean = 12, Twist = 13, Bank = 8, Offsets = { R = 0, L = 0.5 } },
+		},
+	},
+	-- a big hunting cat of lightning: it stalks low, one silent paw at a time, breaks into a loping
+	-- run and, supercharged, a full bound, hind paws landing past where the front ones were
+	StormBeast = {
+		Archetype = "Quadruped", Bulk = 0.5, MaxStride = 0.5, SettleStep = 0.7, Impact = 1.6, Ride = 0.1,
+		Gaits = {
+			{ Name = "Stalk", Speed = 7, Swing = 26, Duty = 0.68, Lift = 0.7, Lean = 1, Spine = 2, Bank = 4, Offsets = { BL = 0, FL = 0.25, BR = 0.5, FR = 0.75 } },
+			{ Name = "Lope", Speed = 15, Swing = 34, Duty = 0.42, Lift = 1.1, Lean = 3, Spine = 6, Bank = 9, Offsets = { BL = 0, BR = 0.18, FL = 0.5, FR = 0.68 } },
+			{ Name = "Bound", Speed = 20, Swing = 42, Duty = 0.32, Lift = 1.5, Lean = 5, Spine = 10, Bank = 12, Offsets = { BL = 0, BR = 0.1, FL = 0.52, FR = 0.62 } },
+		},
+	},
+}
+
 -- How far the gait's stride really carries the body: when it's turning on the spot or just
 -- shuffling, its feet still step (MinSpeed: below this it stands and only steps to settle).
 MotionProfiles.MinSpeed = 0.8

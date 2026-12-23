@@ -2,6 +2,7 @@ local P = game.Players.LocalPlayer
 local RS = game:GetService("RunService")
 local m
 for _, x in workspace:GetDescendants() do if x:IsA("Model") and x:GetAttribute("OwnerUserId") == P.UserId and x:GetAttribute("BodyParts") then local r = x.PrimaryPart or x:FindFirstChild("HumanoidRootPart"); if not m or (r and r.Position.Y > 500) then m = x end end end
+if _G.BODY then m = workspace:FindFirstChild(_G.BODY, true) end -- (some other body: a boss)
 local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
 local mot = {}
 for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end end
@@ -34,7 +35,7 @@ RS:BindToRenderStep("GaitMeasure", Enum.RenderPriority.Last.Value + 50, function
 	local st = stats[phase]
 	if not st then st = { frames = 0, sink = 0, maxDrift = 0, steps = 0, slips = 0, drifts = {} }; stats[phase] = st end
 	st.frames += 1; st.time = (st.time or 0) + dt
-	local base = root.CFrame * fr(mot.Joint_Core) * fr(mot.Joint_Legs)
+	local base = root.CFrame * fr(mot.Joint_Core) * (mot.Joint_Legs and fr(mot.Joint_Legs) or CFrame.identity)
 	for _, s in sides do
 		local leg = legs[s]
 		local f = footOf(base, s)

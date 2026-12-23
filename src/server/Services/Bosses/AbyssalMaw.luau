@@ -90,6 +90,8 @@ function AbyssalMaw.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "AbyssalMaw"
 	model:SetAttribute("Archetype", "Floating") -- slow sway
+	model:SetAttribute("Rooted", true) -- (it goes down into the floor: never thrown off its feet as a ragdoll)
+	model:SetAttribute("OwnDeath", true) -- (BossService stands the body for its Death clip)
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = hitboxSize
@@ -107,41 +109,79 @@ function AbyssalMaw.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 		return rootCF * CFrame.new(x, y, z)
 	end
 
-	-- Segmented body rising out of the ground (bottom segments sink below the floor).
-	for i, segment in { { -10, 13 }, { -6, 12 }, { -2, 11 }, { 2, 10.5 } } do
+	-- THE BODY: a spine of three joints rising out of the floor (Sub_Body_1 at the floor, then 2 and 3), so
+	-- it bends like a worm instead of tipping like a post. What is under the floor stays there, long enough
+	-- that it can rear up without its end showing.
+	local ROUND = CFrame.Angles(0, 0, math.rad(90))
+	local function ring(parent, y, width, colour)
+		piece(model, parent, "Segment", V(4, width, width), at(0, y, 0) * ROUND, colour, Mat.Slate, Enum.PartType.Cylinder)
+		piece(model, parent, "SegmentRidge", V(0.6, width + 0.6, width + 0.6), at(0, y + 1.7, 0) * ROUND, GLOW, Mat.Neon, Enum.PartType.Cylinder)
+	end
+	ring(core, -18, 13, hide)
+	ring(core, -14, 13, plate)
+	ring(core, -10, 12.6, hide)
+	local below = core
+	for i, segment in { { -8, 12 }, { -4, 11.2 }, { 0, 10.6 } } do
 		local y, width = segment[1], segment[2]
-		piece(model, core, "Segment", V(4, width, width), at(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)), i % 2 == 0 and plate or hide, Mat.Slate, Enum.PartType.Cylinder)
-		piece(model, core, "SegmentRidge", V(0.6, width + 0.6, width + 0.6), at(0, y + 2, 0) * CFrame.Angles(0, 0, math.rad(90)), GLOW, Mat.Neon, Enum.PartType.Cylinder)
+		local joint = helper(model, "Body_Root" .. i, at(0, y, 0))
+		motor("Sub_Body_" .. i, below, joint, at(0, y, 0))
+		-- (muscle in the bend, so it never opens up)
+		piece(model, joint, "Muscle", V(width - 0.6, width - 0.6, width - 0.6), at(0, y, 0), gum, Mat.Slate, Enum.PartType.Ball)
+		ring(joint, y + 2, width, i % 2 == 0 and hide or plate)
+		below = joint
 	end
 
-	-- Head: a huge round maw facing forward, ringed with teeth.
+	-- THE HEAD: a round maw facing forward, ringed with teeth.
 	local neck = at(0, 5, 0)
 	local head = helper(model, "Head_Root", neck)
-	motor("Joint_Head", core, head, neck)
+	motor("Joint_Head", below, head, neck)
+	piece(model, head, "Muscle", V(9.6, 9.6, 9.6), neck, gum, Mat.Slate, Enum.PartType.Ball)
 	local mouth = neck * CFrame.new(0, 1.5, -1.2)
 	piece(model, head, "Head", V(12, 11, 9), neck * CFrame.new(0, 1.5, 1), hide, Mat.Slate)
-	piece(model, head, "Maw", V(1, 8.5, 8.5), mouth * CFrame.new(0, 0, -3.4) * CFrame.Angles(0, math.rad(90), 0), gum, Mat.SmoothPlastic, Enum.PartType.Cylinder)
-	piece(model, head, "Throat", V(1.1, 5, 5), mouth * CFrame.new(0, 0, -3.5) * CFrame.Angles(0, math.rad(90), 0), RGB(10, 5, 12), Mat.SmoothPlastic, Enum.PartType.Cylinder)
+	piece(model, head, "Maw", V(1, 8.5, 8.5), mouth * CFrame.new(0, 0, -2.2) * CFrame.Angles(0, math.rad(90), 0), gum, Mat.SmoothPlastic, Enum.PartType.Cylinder)
+	piece(model, head, "Throat", V(1.1, 5.4, 5.4), mouth * CFrame.new(0, 0, -2.3) * CFrame.Angles(0, math.rad(90), 0), RGB(10, 5, 12), Mat.SmoothPlastic, Enum.PartType.Cylinder)
 	for i = 1, 12 do
 		local angle = (i / 12) * math.pi * 2
-		local radius = 3.6
-		piece(model, head, "Tooth", V(0.7, 1.8, 0.7), mouth * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -4) * CFrame.Angles(0, 0, angle + math.rad(90)), tooth, Mat.SmoothPlastic, "Wedge")
+		local radius = 3.3
+		piece(model, head, "Tooth", V(0.6, 1.6, 0.6), mouth * CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius, -2.9) * CFrame.Angles(0, 0, angle + math.rad(90)), tooth, Mat.SmoothPlastic, "Wedge")
 	end
-	-- Eyes: a cluster of glowing dots above the maw.
-	for _, offset in { V(-3.4, 5.4), V(3.4, 5.4), V(-1.6, 6.4), V(1.6, 6.4), V(0, 5.6) } do
-		piece(model, head, "Eye", V(1, 1, 0.4), neck * CFrame.new(offset.X, offset.Y, -3.6), GLOW, Mat.Neon, Enum.PartType.Ball)
+	-- THE JAWS: four of them round the maw, shut over it like a bud, opening like a flower (Sub_Petal_U /
+	-- D / L / R: +X opens, 0 shut, about 115 wide open), teeth down the inside of each.
+	for name, turn in { U = 0, L = 90, D = 180, R = 270 } do
+		local hinge = mouth * CFrame.Angles(0, 0, math.rad(turn)) * CFrame.new(0, 4.3, -2.2)
+		local jaw = helper(model, "Petal_" .. name, hinge)
+		motor("Sub_Petal_" .. name, head, jaw, hinge)
+		local shut = hinge * CFrame.Angles(math.rad(-46), 0, 0) -- (from its hinge toward the middle, and forward)
+		piece(model, jaw, "Petal", V(5.8, 1, 3.2), shut * CFrame.new(0, 0.2, -1.6), hide, Mat.Slate)
+		piece(model, jaw, "PetalTip", V(3.4, 0.8, 2.8), shut * CFrame.new(0, 0.1, -4.3), plate, Mat.Slate)
+		piece(model, jaw, "PetalGum", V(4.6, 0.4, 4.6), shut * CFrame.new(0, -0.4, -2.5), gum, Mat.SmoothPlastic)
+		for i = -1, 1 do
+			piece(model, jaw, "Tooth", V(0.6, 1.5, 0.6), shut * CFrame.new(1.7 * i, -1.1, -2.4 - 1.4 * (1 - math.abs(i))) * CFrame.Angles(math.rad(180), 0, 0), tooth, Mat.SmoothPlastic, "Wedge")
+		end
+		piece(model, jaw, "Fang", V(0.7, 0.8, 2), shut * CFrame.new(0, -0.1, -6.2) * CFrame.Angles(math.rad(-24), 0, 0), tooth, Mat.SmoothPlastic)
+	end
+	-- Eyes: a cluster of glowing dots on a brow over the maw.
+	piece(model, head, "Brow", V(10, 1.6, 3), neck * CFrame.new(0, 7.2, -1.6), plate, Mat.Slate)
+	for _, offset in { V(-4, 7), V(4, 7), V(-2.1, 7.5), V(2.1, 7.5), V(0, 7.2) } do
+		piece(model, head, "Eye", V(1.1, 1.1, 1.1), neck * CFrame.new(offset.X, offset.Y, -3.1), GLOW, Mat.Neon, Enum.PartType.Ball)
 	end
 
-	-- Two great tentacles on the arm joints (the animator swings them for attacks).
+	-- THE TENTACLES: six joints each (Joint_<side>Arm, then Sub_<side>Arm_2 to _6), eighteen studs of them,
+	-- hung from the top of the body: they coil, whip and lie along the floor.
 	for _, side in { -1, 1 } do
-		local shoulder = at(6.4 * side, 2, -1)
-		local arm = helper(model, side < 0 and "LeftArm_Root" or "RightArm_Root", shoulder)
-		motor(side < 0 and "Joint_LeftArm" or "Joint_RightArm", core, arm, shoulder)
-		for i = 1, 4 do
-			local size = 2.6 - i * 0.4
-			piece(model, arm, "Tentacle", V(size, 3, size), shoulder * CFrame.new(1.2 * side * i, -i * 1.6, -i * 0.8) * CFrame.Angles(math.rad(-20), 0, math.rad(35 * side)), i % 2 == 0 and plate or hide, Mat.Slate)
+		local arm = side < 0 and "LeftArm" or "RightArm"
+		local from = at(5.6 * side, 2, -1)
+		local onto, thick = below, 2.7
+		for i = 1, 6 do
+			local joint = helper(model, arm .. "_Root" .. (i > 1 and i or ""), from)
+			motor(i == 1 and "Joint_" .. arm or "Sub_" .. arm .. "_" .. i, onto, joint, from)
+			piece(model, joint, "TentacleJoint", V(thick, thick, thick), from, i % 2 == 0 and hide or plate, Mat.Slate, Enum.PartType.Ball)
+			piece(model, joint, i == 6 and "TentacleTip" or "Tentacle", V(3, thick * 0.92, thick * 0.92), from * CFrame.new(0, -1.5, 0) * ROUND, i == 6 and GLOW or (i % 2 == 0 and plate or hide), i == 6 and Mat.Neon or Mat.Slate, Enum.PartType.Cylinder)
+			if i < 6 then
+				piece(model, joint, "Sucker", V(0.9, 0.9, 0.9), from * CFrame.new(0, -1.5, thick * 0.42), GLOW, Mat.Neon, Enum.PartType.Ball)
+			end
+			onto, from, thick = joint, from * CFrame.new(0, -3, 0), thick - 0.32
 		end
-		piece(model, arm, "TentacleTip", V(0.8, 2.2, 0.8), shoulder * CFrame.new(6 * side, -7.6, -4) * CFrame.Angles(math.rad(-20), 0, math.rad(35 * side)), GLOW, Mat.Neon)
 	end
 
 	local light = Instance.new("PointLight")
@@ -204,7 +244,7 @@ Attacks.BurrowErupt = {
 	end,
 	Run = function(ctx, target)
 		ctx:Action("Burrow", 0.3, 1)
-		if not ctx:Wait(0.5) then
+		if not ctx:Wait(0.85) then -- (long enough to see it go under)
 			return
 		end
 		local home = ctx:GroundPosition(ctx.Model)
@@ -214,7 +254,7 @@ Attacks.BurrowErupt = {
 			ctx.Root.Anchored = false
 			ctx:PlaceAt(position)
 		end
-		if not ctx:Wait(0.6) then
+		if not ctx:Wait(0.25) then
 			emerge(home)
 			return
 		end
@@ -227,7 +267,7 @@ Attacks.BurrowErupt = {
 			return
 		end
 		emerge(position)
-		ctx:Action("Erupt", 0.05, 0.8)
+		ctx:Action("Erupt", 0.05, 1.4)
 		ctx:Impact(position, 10)
 		ctx:DamageCircle(position, 10, 30, { Heavy = true, Knockback = 50 })
 		ctx:Wait(1.5) -- recovery: the punish window
@@ -462,7 +502,7 @@ Attacks.Undertow = {
 		local home = ctx:GroundPosition(ctx.Model)
 		local function sink(): boolean
 			ctx:Action("Burrow", 0.3, 1)
-			if not ctx:Wait(0.5) then
+			if not ctx:Wait(0.8) then
 				return false
 			end
 			ctx.Root.Anchored = true

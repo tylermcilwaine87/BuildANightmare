@@ -181,6 +181,10 @@ function Context:Leap(landing: Vector3, airTime: number)
 	local began = os.clock()
 	local connection
 	connection = RunService.Heartbeat:Connect(function()
+		if self.Model:GetAttribute("OwnDeath") and self.Model:GetAttribute("Defeated") then
+			connection:Disconnect() -- (killed on the way: LayToRest has the body now)
+			return
+		end
 		local t = math.min(os.clock() - began, airTime)
 		local position = start + Vector3.new(velocity.X * t, velocity.Y * t - 0.5 * gravity * t * t, velocity.Z * t)
 		if root.Parent then
@@ -224,6 +228,10 @@ function Context:Dash(to: Vector3, time: number)
 	local began = os.clock()
 	local connection
 	connection = RunService.Heartbeat:Connect(function()
+		if self.Model:GetAttribute("OwnDeath") and self.Model:GetAttribute("Defeated") then
+			connection:Disconnect()
+			return
+		end
 		local k = math.min((os.clock() - began) / time, 1)
 		if root.Parent then
 			root.CFrame = CFrame.new(from:Lerp(goal, k)) * facing
@@ -824,6 +832,30 @@ function BossService:GetEncounter(player: Player)
 	return playerEncounter[player]
 end
 
+-- A boss with a death of its own (attribute OwnDeath; its BossPoses.Death) dies on its feet: a dead
+-- Humanoid stops holding the hips up, so without this the body would drop a leg's length into the
+-- floor under its own animation. It is held at its standing height, falling to it first if it was
+-- killed in the air. (Killed while floored, it just stays down: RagdollService leaves it limp.)
+local function layToRest(root: BasePart, standY: number)
+	root.Anchored = true
+	root.CollisionGroup = "BossPhasing"
+	local fall = 0
+	local connection
+	connection = RunService.Heartbeat:Connect(function(dt)
+		if not root.Parent then
+			connection:Disconnect()
+			return
+		end
+		fall += Workspace.Gravity * dt
+		local y = root.Position.Y
+		local nextY = y > standY and math.max(standY, y - fall * dt) or math.min(standY, y + 12 * dt)
+		root.CFrame += Vector3.new(0, nextY - y, 0)
+		if math.abs(nextY - standY) < 0.01 then
+			connection:Disconnect()
+		end
+	end)
+end
+
 function BossService:SpawnBoss(enc)
 	local definition = BossDefinitions.Get(enc.BossId)
 	local behaviour = behaviourFor(enc.BossId)
@@ -908,6 +940,9 @@ function BossService:SpawnBoss(enc)
 	end
 
 	humanoid.Died:Connect(function()
+		if model:GetAttribute("OwnDeath") and not model:GetAttribute("Ragdolled") then
+			layToRest(model.PrimaryPart, enc.Arena.GroundY + humanoid.HipHeight + model.PrimaryPart.Size.Y / 2)
+		end
 		model:SetAttribute("Defeated", true)
 		self:Victory(enc)
 	end)

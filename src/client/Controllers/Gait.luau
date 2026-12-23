@@ -99,13 +99,17 @@ local function profileOf(state)
 	end
 	local model = state.model
 	local parts = MotionProfiles.ParseParts(model:GetAttribute("BodyParts"))
-	local archetype = model:GetAttribute("Archetype") or "Biped"
-	local bulk = MotionProfiles.BulkOf(parts)
+	local boss = MotionProfiles.Bosses[model:GetAttribute("BossId") or ""]
+	local archetype = boss and boss.Archetype or model:GetAttribute("Archetype") or "Biped"
+	local bulk = boss and boss.Bulk or MotionProfiles.BulkOf(parts)
 	local wing = parts.Back and MotionProfiles.Wings[parts.Back]
 	g = {
 		archetype = archetype,
 		floating = archetype == "Floating",
 		bulk = bulk,
+		boss = boss, -- (a boss walking on the gait: its own stride, MotionProfiles.Bosses)
+		maxStride = boss and boss.MaxStride or MotionProfiles.MaxStride,
+		settleStep = boss and boss.SettleStep or MotionProfiles.SettleStep,
 		parts = parts,
 		rng = Random.new(),
 		phase = 0,
@@ -366,6 +370,20 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 
 	-- how the body is really moving
 	local velocity = root.AssemblyLinearVelocity
+	-- (a boss leaping or charging is carried there anchored, frame by frame: no velocity to read, so
+	-- it is measured, and it is in the air when it is up off the height it stands at)
+	local carriedUp = false
+	if g.boss then
+		local at = root.Position
+		if root.Anchored and g.lastAt and frameDt > 1e-3 then
+			velocity = (at - g.lastAt) / frameDt
+			velocity = velocity.Magnitude < 200 and velocity or Vector3.zero
+			carriedUp = at.Y > (g.standY or at.Y) + 0.35
+		elseif not root.Anchored then
+			g.standY = g.standY and g.standY + (at.Y - g.standY) * min(1, frameDt * 6) or at.Y
+		end
+		g.lastAt = at
+	end
 	-- This runs before the physics step, and the body moves on by about v*dt before the frame is
 	-- drawn: feet fixed against where the root is NOW are drawn that far along, so as the frame
 	-- time wobbles a planted foot jumps. The legs are fitted to where the root will be drawn.
@@ -437,6 +455,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		g.humanoid = humanoid
 	end
 	local offGround = not g.floating and humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
+	if g.boss and (root.Anchored or humanoid == nil or humanoid.Health <= 0) then
+		offGround = carriedUp
+	end
 	g.airTime = offGround and g.airTime + dt or 0
 	local airborne = g.airTime > 0.1
 	local landed = g.airborne and not airborne
@@ -465,7 +486,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.lastVy = velocity.Y
 
 	------------------------------------------------------------------ the gait
-	local list = MotionProfiles.Gaits[g.archetype == "Quadruped" and (g.foreAft or math.huge) < math.huge and "Splayed" or g.archetype]
+	local list = g.boss and g.boss.Gaits or MotionProfiles.Gaits[g.archetype == "Quadruped" and (g.foreAft or math.huge) < math.huge and "Splayed" or g.archetype]
 	local p = list and gaitAt(list, speed) or nil
 	local walkSpeed = list and list[1].Speed or 6
 	local moveFrac = clamp(speed / walkSpeed, 0, 1)
@@ -485,7 +506,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 	-- half a stance's travel (capped: a rigid leg reaching further would drop the body too far;
 	-- past that it goes faster by quicker steps, not longer ones)
-	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride, 0.4 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
+	local half = min(L * sin(rad(swingDeg)), L * g.maxStride, 0.4 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
 	local strideLen = max(2 * half / duty, 0.5)
 	local moving = legs ~= nil and effective > MotionProfiles.MinSpeed and not airborne
 	if moving then
@@ -603,7 +624,15 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				leg.forced = false
 				leg.plantedAt = now
 				leg.world = toWorld(rootCF, Vector3.new(at.X, 0, at.Z))
-				if markerEvent and stance < 0.5 and now - g.lastStep > 0.12 and ((bulk > 0.55 and speed > 4) or speed > 17) then
+				if g.boss then
+					-- (tons coming down on that foot: the body drops onto it, and every step is heard)
+					g.dipV -= (g.boss.Impact or 0) * (0.5 + 0.5 * moveFrac)
+					g.footfall = now
+					if markerEvent and now - g.lastStep > 0.12 then
+						g.lastStep = now
+						markerEvent:Fire(model, "Gait", STEP_MARKER[leg.side])
+					end
+				elseif markerEvent and stance < 0.5 and now - g.lastStep > 0.12 and ((bulk > 0.55 and speed > 4) or speed > 17) then
 					g.lastStep = now
 					markerEvent:Fire(model, "Gait", STEP_MARKER[leg.side])
 				end
@@ -633,7 +662,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 						liftOff(swingTime, false)
 						leg.s = (u - duty) / (1 - duty)
 					end
-				elseif not moving and not anySwinging and (flat(foot) - neutral).Magnitude > MotionProfiles.SettleStep then
+				elseif not moving and not anySwinging and (flat(foot) - neutral).Magnitude > g.settleStep then
 					liftOff(0.26 * (1 + 0.5 * bulk), true) -- standing: put that foot back under it
 				end
 			end
@@ -805,7 +834,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		end
 		-- (legs that bend carry the body level, a little below their full reach, deeper the faster it
 		-- goes, with a trace of the rise and fall of a walk; stiff ones ride up over every step)
-		local ride = g.kneed and -L * (0.015 + 0.045 * clamp(speed / 14, 0, 1)) or nil
+		local ride = g.kneed and -L * ((g.boss and g.boss.Ride or 0.015) + 0.045 * clamp(speed / 14, 0, 1)) or nil
 		local function fit(lo: number, hi: number): number
 			if ride then
 				lo = min(lo, ride + 0.2 * clamp(lo - ride, 0, 0.15 * L))
@@ -1157,8 +1186,11 @@ function Gait.Legs(state, skip, fade, now: number)
 				-- the floor at game speed.)
 				local prev, prevAt = leg.clipFootPrev, leg.clipFootAt
 				leg.clipFootPrev, leg.clipFootAt = footAt, now
-				if prev and prevAt and now - prevAt > 1e-3 and now - prevAt < 0.1 then
-					local speed = flat(footAt - prev).Magnitude / (now - prevAt)
+				-- (and on the very frame the clip takes it, with nothing to go by yet: out of a deep crouch a
+				-- boss's straight leg went 3 studs through the floor for that one frame)
+				local fresh = not (prev and prevAt and now - prevAt < 0.1)
+				if fresh or now - prevAt > 1e-3 then
+					local speed = fresh and 0 or flat(footAt - prev).Magnitude / (now - prevAt)
 					local clear = min(speed * 0.04, 0.12 * leg.L)
 					local under = leg.pos.Y + clear - footAt.Y
 					if under > 1e-3 and knee then
@@ -1170,12 +1202,16 @@ function Gait.Legs(state, skip, fade, now: number)
 				end
 			end
 			if not raised then
-				if knee and knee.ankle and not skip[knee.ankle.Name] then
-					-- (square to the shin in the air; near the floor it lies flat on it)
+				if knee and knee.ankle then
+					-- (the clip's, or square to the shin, in the air; near the floor it lies flat on it, and the
+					-- toes and heel never point through it)
 					local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 					local up = (hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(clipRest))).Y - leg.pos.Y
 					local flatFoot = footFlat(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, 0, 0)
-					knee.ankle.Transform = flatFoot:Lerp(CFrame.identity, smooth(up / 0.6))
+					local held = skip[knee.ankle.Name] and knee.ankle.Transform.Rotation or flatFoot:Lerp(CFrame.identity, smooth(up / 0.6))
+					local tip = (hip.Rotation * sub.Transform.Rotation * clipKnee.Rotation * held * leg.square:Inverse()).LookVector.Y
+					local drop = tip < 0 and -tip * knee.toe or tip * knee.heel
+					knee.ankle.Transform = drop > max(up, 0) and held:Lerp(flatFoot, 1 - max(up, 0) / drop) or held
 				end
 				continue
 			end
@@ -1203,6 +1239,14 @@ function Gait.Legs(state, skip, fade, now: number)
 			local p = from:Lerp(clipFoot, clipShare)
 			p = Vector3.new(p.X, max(p.Y, leg.pos.Y + 0.25 * L * clipShare), p.Z)
 			d = p - hip.Position
+		end
+		-- (down on the floor an ankle can't lay the foot flat under a shin lying down: it rests on its toes, or
+		-- its heel, the ankle held up by that much. Live, getting up off its front the Titan's toes
+		-- were 1.9 studs through the floor)
+		if knee and g.inGetUp then
+			d += Vector3.new(0, knee.tuck or 0, 0)
+		elseif knee then
+			knee.tuck = 0
 		end
 		-- (a knee makes the leg whatever length this takes, within what the two bones can do)
 		if knee then
@@ -1319,14 +1363,22 @@ function Gait.Legs(state, skip, fade, now: number)
 				end
 				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch)
 				knee.ankle.Transform = clipTransform and flatFoot:Lerp(CFrame.identity, clipShare) or flatFoot
+				if g.inGetUp then
+					local tip = (hip.Rotation * transform.Rotation * bend.Rotation * flatFoot * leg.square:Inverse()).LookVector.Y
+					knee.tuck = (knee.tuck or 0) * 0.4 + 0.6 * (tip < 0 and -tip * knee.toe or tip * knee.heel)
+				end
 			end
 		end
 	end
 end
 
--- Does this model use the gait? (player-built Nightmares, not bosses)
+-- Does this model use the gait? (player-built Nightmares, and the bosses that walk on planted feet)
 function Gait.Applies(model: Model): boolean
-	return model:GetAttribute("BossId") == nil and model:GetAttribute("BodyParts") ~= nil
+	local bossId = model:GetAttribute("BossId")
+	if bossId then
+		return MotionProfiles.Bosses[bossId] ~= nil and model:GetAttribute("FootOffset") ~= nil
+	end
+	return model:GetAttribute("BodyParts") ~= nil
 end
 
 

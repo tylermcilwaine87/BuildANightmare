@@ -28,6 +28,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -138,11 +139,92 @@ local function makeJoint(record, name: string, a0: Attachment, a1: Attachment)
 	table.insert(record.Created, noCollide)
 end
 
+-- The pieces you can see on either side of a joint (a thigh and its shin, a shoulder and the chest)
+-- are welded to small unseen blocks that carry the joints, and they overlap: left to collide, they
+-- shove each other for as long as the body lies there. (Live: a downed hound walked itself round at
+-- a steady 1-2 rad/s, up to 184 degrees, on its own knees.)
+local function letOverlap(model: Model, record)
+	local pieces, holder = {}, {} -- [block] = what is welded on it; [block] = the block it hangs from
+	for _, d in model:GetDescendants() do
+		if d:IsA("Weld") and d.Part0 and d.Part1 and d.Part1.Transparency < 1 then
+			pieces[d.Part0] = pieces[d.Part0] or {}
+			table.insert(pieces[d.Part0], d.Part1)
+		elseif d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			holder[d.Part1] = d.Part0
+		end
+	end
+	local function pass(a: BasePart, b: BasePart)
+		local pair = Instance.new("NoCollisionConstraint")
+		pair.Part0, pair.Part1 = a, b
+		pair.Parent = a
+		table.insert(record.Created, pair)
+	end
+	-- (and its legs pass each other: four of them folded under one body have nowhere else to go)
+	local legs = {}
+	for joint in record.Joints do
+		local leg = joint:IsA("Motor6D") and (joint.Name:match("^Sub_Legs_(%w+)$") or joint.Name:match("^Knee_(%w+)$") or joint.Name:match("^Ankle_(%w+)$"))
+		for _, piece in leg and pieces[joint.Part1] or {} do
+			table.insert(legs, { leg, piece })
+		end
+	end
+	for i, a in legs do
+		for j = i + 1, #legs do
+			if legs[j][1] ~= a[1] then
+				pass(a[2], legs[j][2])
+			end
+		end
+	end
+	for joint in record.Joints do
+		if joint:IsA("Motor6D") then
+			local own, above, guard = pieces[joint.Part1], joint.Part0, 0
+			while above and not pieces[above] and guard < 5 do -- (past blocks with nothing on them)
+				above, guard = holder[above], guard + 1
+			end
+			for _, a in own or {} do
+				for _, b in above and pieces[above] or {} do
+					pass(a, b)
+				end
+			end
+		end
+	end
+end
+
+-- Once it is down it comes to REST: whatever turn about the upright it still has dies away, the way
+-- a heavy body's does against the floor. (Limbs jostling at their limits kept a downed body turning.
+-- Each piece only ever loses motion of its own: turning them all by the torso's spin, a noisy
+-- number, fed the jostling instead, and a downed hound took 3.5 s to lie still.)
+local REST_AFTER, REST_TURN, REST_SLIDE = 0.45, 9, 3 -- seconds after the fall starts; share of its turn / slide lost per second
+local function bringToRest(model: Model, record, root: BasePart)
+	local started = os.clock()
+	local loop
+	loop = RunService.Heartbeat:Connect(function(dt)
+		if active[model] ~= record or not root.Parent then
+			loop:Disconnect()
+			return
+		end
+		if os.clock() - started < REST_AFTER or root.AssemblyLinearVelocity.Magnitude > 8 or root:GetNetworkOwner() ~= nil then
+			return
+		end
+		local turn, slide = math.exp(-REST_TURN * dt), math.exp(-REST_SLIDE * dt)
+		for _, part in record.Loose do
+			if part.Parent and part.AssemblyRootPart == part then
+				local v, w = part.AssemblyLinearVelocity, part.AssemblyAngularVelocity
+				part.AssemblyLinearVelocity = Vector3.new(v.X * slide, v.Y, v.Z * slide)
+				part.AssemblyAngularVelocity = Vector3.new(w.X, w.Y * turn, w.Z)
+			end
+		end
+	end)
+end
+
 local function restore(model: Model, record)
 	if active[model] ~= record then
 		return
 	end
 	active[model] = nil
+	local dead = model:FindFirstChildOfClass("Humanoid")
+	if model:GetAttribute("OwnDeath") and dead and dead.Health <= 0 then
+		return -- (a boss killed while it was floored: it stays down, limp)
+	end
 	for _, item in record.Created do
 		if item.Parent then
 			item:Destroy()
@@ -196,12 +278,12 @@ local function restore(model: Model, record)
 		-- the client brings the body up over them, NightmareAnimator GetUp)
 		local shift = Vector3.zero
 		local foot = model:GetAttribute("FootOffset")
-		local legsJoint = model:FindFirstChild("Joint_Legs", true)
+		local legsJoint = model:FindFirstChild("Joint_Legs", true) or model:FindFirstChild("Sub_Legs_L", true)
 		if typeof(foot) == "Vector3" and legsJoint and legsJoint:IsA("Motor6D") and from ~= "Feet"
 			and (model:GetAttribute("Archetype") ~= "Quadruped" or from == "SideL" or from == "SideR") then
 			-- (as NightmareAnimator GetUp lays it: the hips low, the legs out straight from them)
 			local L, H0 = foot.Magnitude, math.abs(foot.Y)
-			local low = math.min(0.8, H0 * 0.6)
+			local low = math.min(model:GetAttribute("GetUpLow") or 0.8, H0 * 0.6)
 			local out0 = math.sqrt(foot.X * foot.X + foot.Z * foot.Z)
 			-- (off its back the feet are a little nearer the hips than straight out, off its front a
 			-- little further: standing, the foot is out0 ahead of its hip)
@@ -248,6 +330,9 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	if active[model] or (model:GetAttribute("KnockbackImmune") and not (options and options.AllowImmune)) then
 		return false
 	end
+	if model:GetAttribute("Rooted") then
+		return false -- (the Abyssal Maw: half of it is under the floor)
+	end
 	if Passives.Has(model, "Hover") then
 		return false -- (passive) it just drifts with the blow: never floored
 	end
@@ -288,6 +373,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 			joint.Enabled = false
 		end
 	end
+	letOverlap(model, record)
 	for _, part in model:GetDescendants() do
 		local accessory = part:FindFirstAncestor("HeldWeapon") or part:FindFirstAncestor("FistRightHand") or part:FindFirstAncestor("FistLeftHand")
 		if part:IsA("BasePart") and part ~= root and (part.Transparency < 1 or part:GetAttribute("Gloved")) and not accessory then
@@ -322,6 +408,13 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 		self.PlayerFX:FireClient(player, "Ragdoll", { Velocity = throw or Vector3.zero, Spin = spin, Duration = length })
 	elseif root:GetNetworkOwner() == nil then
 		RagdollService.Throw(model, throw or root.AssemblyLinearVelocity, spin or Vector3.zero)
+		record.Loose = {}
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and not part.Anchored then
+				table.insert(record.Loose, part)
+			end
+		end
+		bringToRest(model, record, root)
 	elseif model:GetAttribute("PossessedBy") and root:GetNetworkOwner().UserId == model:GetAttribute("PossessedBy") then
 		-- a Nightmare its player is driving (NIGHTMARE UNDERGROUND): their client simulates
 		-- it, so the throw happens there

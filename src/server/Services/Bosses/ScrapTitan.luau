@@ -114,8 +114,9 @@ function ScrapTitan.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	for _, side in { -1, 1 } do
 		piece(model, core, "Shoulder", V(3.2, 3.2, 3.2), at(5.6 * side, 4.2, 0), metal, Mat.Metal, Enum.PartType.Ball)
 	end
-	-- Legs: jointed at the hip (Sub_Legs_L/R, like a Biped Nightmare's) and the knee
-	-- (Knee_L/R), so it can squat, leap and land instead of sliding around on stilts.
+	-- Legs: jointed at the hip (Sub_Legs_L/R, like a Biped Nightmare's), the knee (Knee_L/R) and
+	-- the ankle (Ankle_L/R): the client plants its feet and bends its legs over them (Gait, with
+	-- the Titan's own stride: MotionProfiles.Bosses). The attributes tell it where the joints are.
 	for _, side in { -1, 1 } do
 		local tag = side < 0 and "L" or "R"
 		local hip = at(2.5 * side, -4.2, 0)
@@ -126,9 +127,21 @@ function ScrapTitan.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 		local kneeCF = hip * CFrame.new(0, -3.1, 0)
 		local shin = helper(model, "Shin_" .. tag, kneeCF)
 		motor("Knee_" .. tag, thigh, shin, kneeCF)
-		piece(model, shin, "Leg", V(2.4, 2.6, 2.4), kneeCF * CFrame.new(0, -1.3, 0), rust, Mat.CorrodedMetal)
-		piece(model, shin, "Foot", V(3.4, 1, 4.2), kneeCF * CFrame.new(0, -2.3, -0.6), dark, Mat.Metal)
+		piece(model, shin, "Leg", V(2.4, 2.2, 2.4), kneeCF * CFrame.new(0, -1.1, 0), rust, Mat.CorrodedMetal)
+		local ankleCF = kneeCF * CFrame.new(0, -2, 0)
+		local foot = helper(model, "Foot_" .. tag, ankleCF)
+		motor("Ankle_" .. tag, shin, foot, ankleCF)
+		piece(model, foot, "AnkleCap", V(1.9, 1.9, 1.9), ankleCF * CFrame.new(0, 0.1, 0), metal, Mat.Metal, Enum.PartType.Ball)
+		piece(model, foot, "Foot", V(3.4, 1, 4.2), ankleCF * CFrame.new(0, -0.3, -0.6), dark, Mat.Metal)
 	end
+	model:SetAttribute("KneeOffset", V(0, -3.1, 0))
+	model:SetAttribute("AnkleOffset", V(0, -5.1, 0))
+	model:SetAttribute("FootOffset", V(0, -5.9, 0))
+	model:SetAttribute("LegLength", 5.9)
+	model:SetAttribute("ToeLength", 2.7)
+	model:SetAttribute("HeelLength", 1.5)
+	model:SetAttribute("OwnDeath", true) -- (BossService stands the body for its Death clip)
+	model:SetAttribute("GetUpLow", 3) -- (how high its hips lie: it is that thick)
 
 	-- Head
 	local neck = at(0, 5, 0)
@@ -137,25 +150,40 @@ function ScrapTitan.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	piece(model, head, "Head", V(4, 3, 3.5), neck * CFrame.new(0, 1.6, -0.3), metal, Mat.DiamondPlate)
 	piece(model, head, "Eye", V(0.9, 0.5, 0.2), neck * CFrame.new(0.9, 1.9, -2.1), RGB(255, 200, 60), Mat.Neon)
 	piece(model, head, "Eye", V(0.9, 0.5, 0.2), neck * CFrame.new(-0.9, 1.9, -2.1), RGB(255, 200, 60), Mat.Neon)
-	piece(model, head, "Jaw", V(3.4, 0.8, 3), neck * CFrame.new(0, 0.3, -0.6), dark, Mat.Metal)
+	-- (the jaw hangs on a hinge at the back of the skull: Sub_Head_Jaw, -X drops it open)
+	local jawCF = neck * CFrame.new(0, 0.6, 0.8)
+	local jaw = helper(model, "Head_Jaw", jawCF)
+	motor("Sub_Head_Jaw", head, jaw, jawCF)
+	piece(model, jaw, "Jaw", V(3.4, 0.8, 3), neck * CFrame.new(0, 0.3, -0.6), dark, Mat.Metal)
 
 	-- Right arm: wrecking-ball fist
 	local rightShoulder = at(6, 3.5, 0)
 	local rightArm = helper(model, "RightArm_Root", rightShoulder)
 	motor("Joint_RightArm", core, rightArm, rightShoulder)
-	piece(model, rightArm, "UpperArm", V(2.4, 6, 2.4), rightShoulder * CFrame.new(0.6, -3, 0), rust, Mat.CorrodedMetal)
-	piece(model, rightArm, "Fist", V(4.2, 3.6, 4.2), rightShoulder * CFrame.new(0.8, -7, 0), metal, Mat.DiamondPlate)
+	piece(model, rightArm, "UpperArm", V(2.4, 3.6, 2.4), rightShoulder * CFrame.new(0.6, -1.8, 0), rust, Mat.CorrodedMetal)
+	-- (each arm bends at a ball elbow: Sub_<arm>_Fore, +X folds the forearm up in front)
+	local rightElbow = rightShoulder * CFrame.new(0.7, -3.6, 0)
+	piece(model, rightArm, "Elbow", V(2.6, 2.6, 2.6), rightElbow, dark, Mat.Metal, Enum.PartType.Ball)
+	local rightFore = helper(model, "RightArm_Fore", rightElbow)
+	motor("Sub_RightArm_Fore", rightArm, rightFore, rightElbow)
+	piece(model, rightFore, "ForeArm", V(2.2, 2.6, 2.2), rightShoulder * CFrame.new(0.75, -4.7, 0), rust, Mat.CorrodedMetal)
+	piece(model, rightFore, "Fist", V(4.2, 3.6, 4.2), rightShoulder * CFrame.new(0.8, -7, 0), metal, Mat.DiamondPlate)
 
 	-- Left arm: giant magnet
 	local leftShoulder = at(-6, 3.5, 0)
 	local leftArm = helper(model, "LeftArm_Root", leftShoulder)
 	motor("Joint_LeftArm", core, leftArm, leftShoulder)
-	piece(model, leftArm, "UpperArm", V(2.4, 6, 2.4), leftShoulder * CFrame.new(-0.6, -3, 0), rust, Mat.CorrodedMetal)
-	piece(model, leftArm, "MagnetBase", V(4, 1.2, 2), leftShoulder * CFrame.new(-0.8, -6.4, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
-	piece(model, leftArm, "MagnetPoleA", V(1.2, 2.2, 2), leftShoulder * CFrame.new(-2.2, -8, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
-	piece(model, leftArm, "MagnetPoleB", V(1.2, 2.2, 2), leftShoulder * CFrame.new(0.6, -8, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
-	piece(model, leftArm, "MagnetTip", V(1.25, 0.5, 2.05), leftShoulder * CFrame.new(-2.2, -9.2, 0), RGB(230, 230, 240), Mat.Metal)
-	piece(model, leftArm, "MagnetTip", V(1.25, 0.5, 2.05), leftShoulder * CFrame.new(0.6, -9.2, 0), RGB(230, 230, 240), Mat.Metal)
+	piece(model, leftArm, "UpperArm", V(2.4, 3.6, 2.4), leftShoulder * CFrame.new(-0.6, -1.8, 0), rust, Mat.CorrodedMetal)
+	local leftElbow = leftShoulder * CFrame.new(-0.7, -3.6, 0)
+	piece(model, leftArm, "Elbow", V(2.6, 2.6, 2.6), leftElbow, dark, Mat.Metal, Enum.PartType.Ball)
+	local leftFore = helper(model, "LeftArm_Fore", leftElbow)
+	motor("Sub_LeftArm_Fore", leftArm, leftFore, leftElbow)
+	piece(model, leftFore, "ForeArm", V(2.2, 2.6, 2.2), leftShoulder * CFrame.new(-0.75, -4.7, 0), rust, Mat.CorrodedMetal)
+	piece(model, leftFore, "MagnetBase", V(4, 1.2, 2), leftShoulder * CFrame.new(-0.8, -6.4, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
+	piece(model, leftFore, "MagnetPoleA", V(1.2, 2.2, 2), leftShoulder * CFrame.new(-2.2, -8, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
+	piece(model, leftFore, "MagnetPoleB", V(1.2, 2.2, 2), leftShoulder * CFrame.new(0.6, -8, 0), RGB(200, 40, 40), Mat.SmoothPlastic)
+	piece(model, leftFore, "MagnetTip", V(1.25, 0.5, 2.05), leftShoulder * CFrame.new(-2.2, -9.2, 0), RGB(230, 230, 240), Mat.Metal)
+	piece(model, leftFore, "MagnetTip", V(1.25, 0.5, 2.05), leftShoulder * CFrame.new(0.6, -9.2, 0), RGB(230, 230, 240), Mat.Metal)
 
 	return model, hipHeight
 end
