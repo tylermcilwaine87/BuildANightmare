@@ -16,10 +16,10 @@ task.spawn(function()
 		local t0, best = os.clock(), {}
 		while os.clock() - t0 < c[3] + 0.2 do
 			game:GetService("RunService").RenderStepped:Wait()
-			for g, list in groups do for _, p in list do local y = low(p) if not best[g] or y < best[g][1] then best[g] = { y, os.clock() - t0 } end end end
+			for g, list in groups do for _, p in list do local y = low(p) if not best[g] or y < best[g][1] then best[g] = { y, os.clock() - t0, p.Name } end end end
 		end
 		local o = {}
-		for g, b in best do table.insert(o, string.format("%s %.2f@%.2f", g, b[1], b[2])) end
+		for g, b in best do table.insert(o, string.format("%s %.2f@%.2f", b[1] < -0.15 and b[3] or g, b[1], b[2])) end
 		table.sort(o)
 		print(string.format("[REACH] %-24s hit %.2f  %s", c[1], c[2], table.concat(o, "  ")))
 	end

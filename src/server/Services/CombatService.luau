@@ -381,21 +381,26 @@ function CombatService:ApplyDamage(params): number
 		return 0
 	end
 
-	-- NIGHTMARE UNDERGROUND: the blow that finishes a fighter puts it on the floor, thrown the
-	-- way that blow drove it (a launcher flips it, an overhand folds it where it stands)
-	if attacker and amount >= humanoid.Health and target:GetAttribute("UGFighter") and not target:GetAttribute("Ragdolled") then
+	-- The blow that finishes a Nightmare or an enemy puts it on the floor, thrown the way that blow
+	-- drove it (a launcher flips it, an overhand folds it where it stands). (Bosses have deaths of
+	-- their own: OwnDeath. A burn or poison finishes it with no blow: it folds where it stands.)
+	local fighter = target:GetAttribute("UGFighter")
+	local falls = fighter and attacker or not fighter and not target:GetAttribute("OwnDeath")
+		and (CollectionService:HasTag(target, "Nightmare") or CollectionService:HasTag(target, "Enemy"))
+	if falls and amount >= humanoid.Health and not target:GetAttribute("Ragdolled") and not target:FindFirstChildOfClass("ForceField") then
 		local koRoot = target:FindFirstChild("HumanoidRootPart")
 		local direction = (params.HitDirection and Util.FlatUnit(params.HitDirection))
-			or (koRoot and Util.FlatUnit(koRoot.Position - attacker:GetPivot().Position)) or Vector3.zAxis
+			or (koRoot and attacker and Util.FlatUnit(koRoot.Position - attacker:GetPivot().Position))
+			or (koRoot and Util.FlatUnit(-koRoot.CFrame.LookVector)) or Vector3.zAxis
 		local force = math.max(params.Knockback or 0, RAG.MinThrow)
 		local throw
-		local options = { IgnoreCooldown = true }
+		local options = { IgnoreCooldown = true, Dead = true }
 		local move = params.Move
 		if params.Launch then
 			-- an uppercut knockout: lifted off its feet and over
 			throw = direction * params.Launch.Push + Vector3.new(0, params.Launch.Lift, 0)
 			options.Flip = params.Launch.Spin
-		elseif params.Crumple or (move and move.Height == "Body") then
+		elseif params.Crumple or not attacker or (move and move.Height == "Body") then
 			-- a body-shot knockout: it folds where it stands
 			throw = direction * force * RAG.Launch * 0.3 + Vector3.new(0, -force * 0.25, 0)
 			options.SpinScale = 0.5
@@ -407,8 +412,16 @@ function CombatService:ApplyDamage(params): number
 			throw = direction * 14 + Vector3.new(0, 5, 0)
 			options.SpinScale = 0.6
 		end
-		target:SetAttribute("UGKO", true)
-		fight:NoteFinish(attacker, target, params)
+		if koRoot and target:GetAttribute("Archetype") == "Quadruped" and not params.Launch then
+			-- (four legs prop it up: pushed straight back it only sat down. It rolls onto its side,
+			-- the way the blow was going)
+			throw = Vector3.new(throw.X, math.max(throw.Y, 17), throw.Z)
+			options.Roll = direction:Dot(koRoot.CFrame.RightVector) >= 0 and 5 or -5
+		end
+		if fighter then
+			target:SetAttribute("UGKO", true)
+			fight:NoteFinish(attacker, target, params)
+		end
 		self.Services.RagdollService:Ragdoll(target, throw, direction, Config.Underground.BetweenRoundsTime + 3, options)
 	end
 

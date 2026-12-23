@@ -29,6 +29,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -194,6 +195,7 @@ end
 -- Each piece only ever loses motion of its own: turning them all by the torso's spin, a noisy
 -- number, fed the jostling instead, and a downed hound took 3.5 s to lie still.)
 local REST_AFTER, REST_TURN, REST_SLIDE = 0.45, 9, 3 -- seconds after the fall starts; share of its turn / slide lost per second
+local LIE_AFTER, LIE_STILL = 0.9, 7 -- (and then all its swinging: a heavy hammer hand bobbed at its shoulder's limit till the body was gone)
 local function bringToRest(model: Model, record, root: BasePart)
 	local started = os.clock()
 	local loop
@@ -206,11 +208,12 @@ local function bringToRest(model: Model, record, root: BasePart)
 			return
 		end
 		local turn, slide = math.exp(-REST_TURN * dt), math.exp(-REST_SLIDE * dt)
+		local still = os.clock() - started > LIE_AFTER and math.exp(-LIE_STILL * dt) or 1
 		for _, part in record.Loose do
 			if part.Parent and part.AssemblyRootPart == part then
 				local v, w = part.AssemblyLinearVelocity, part.AssemblyAngularVelocity
 				part.AssemblyLinearVelocity = Vector3.new(v.X * slide, v.Y, v.Z * slide)
-				part.AssemblyAngularVelocity = Vector3.new(w.X, w.Y * turn, w.Z)
+				part.AssemblyAngularVelocity = Vector3.new(w.X * still, w.Y * turn, w.Z * still)
 			end
 		end
 	end)
@@ -222,8 +225,8 @@ local function restore(model: Model, record)
 	end
 	active[model] = nil
 	local dead = model:FindFirstChildOfClass("Humanoid")
-	if model:GetAttribute("OwnDeath") and dead and dead.Health <= 0 then
-		return -- (a boss killed while it was floored: it stays down, limp)
+	if dead and dead.Health <= 0 and not Players:GetPlayerFromCharacter(model) then
+		return -- (killed, or finished while it was floored: it stays down, limp)
 	end
 	for _, item in record.Created do
 		if item.Parent then
@@ -325,7 +328,8 @@ end
 -- CombatService's knockback). Returns true if it happened.
 -- options: AllowImmune (a boss, floored by CombatService's odd-time roll), SpinScale (how
 -- fast it tips over: a huge body topples slowly), Flip (rad/s: a leg sweep's heels-over-
--- head rotation instead of the usual tip-over).
+-- head rotation instead of the usual tip-over), Dead (the blow that finished it: even a
+-- hovering body drops), Roll (rad/s: over onto its right side, or its left below zero).
 function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector3?, duration: number?, options): boolean
 	if active[model] or (model:GetAttribute("KnockbackImmune") and not (options and options.AllowImmune)) then
 		return false
@@ -333,7 +337,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	if model:GetAttribute("Rooted") then
 		return false -- (the Abyssal Maw: half of it is under the floor)
 	end
-	if Passives.Has(model, "Hover") then
+	if Passives.Has(model, "Hover") and not (options and options.Dead) then
 		return false -- (passive) it just drifts with the blow: never floored
 	end
 	local now = os.clock()
@@ -399,6 +403,10 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	-- (options.Flip: a swept body rotates much faster, heels over head)
 	local spin = dir and Vector3.yAxis:Cross(dir) * (options and options.Flip or 7) * (options and options.SpinScale or 1) or nil
 
+	if options and options.Roll then
+		spin = root.CFrame.LookVector * options.Roll
+	end
+
 	local length = duration or CFG.Duration
 	if Passives.Has(model, "Bouncy") then
 		length *= Passives.ById.Bouncy.DurationMultiplier -- (passive) springs back up
@@ -423,6 +431,28 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	end
 	task.delay(length, restoreWhenSettled, model, record, root)
 	return true
+end
+
+-- A beaten body lies there for `seconds`, then fades out and is gone (it blinked out).
+local FADE = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+function RagdollService:TakeAway(model: Model, seconds: number)
+	task.delay(math.max(seconds - FADE.Time, 0), function()
+		for _, item in model:GetDescendants() do
+			if item:IsA("BasePart") or item:IsA("Decal") then
+				if item.Transparency < 1 then
+					TweenService:Create(item, FADE, { Transparency = 1 }):Play()
+				end
+			elseif item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") or item:IsA("Highlight") or item:IsA("BillboardGui") then
+				(item :: any).Enabled = false
+			elseif item:IsA("Light") then
+				TweenService:Create(item, FADE, { Brightness = 0 }):Play()
+			end
+		end
+		task.wait(FADE.Time)
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
 end
 
 function RagdollService:Start()

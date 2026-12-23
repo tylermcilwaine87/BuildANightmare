@@ -181,7 +181,7 @@ local function buildKnee(motors, side: string, left: boolean, kneeAt: Vector3, r
 	local shin = rest - kneeAt
 	local a, b = kneeAt.Magnitude, shin.Magnitude
 	return {
-		motor = knee, ankle = motors["Ankle_" .. side], at = kneeAt, shin = shin, a = a, b = b, n = e1:Cross(e2), sole = sole,
+		motor = knee, ankle = motors["Ankle_" .. side], at = kneeAt, shin = shin, a = a, b = b, n = e1:Cross(e2), e2 = e2, sole = sole,
 		thighRest = math.atan2(kneeAt:Dot(e2), kneeAt:Dot(e1)), shinRest = math.atan2(shin:Dot(e2), shin:Dot(e1)),
 		-- (never locked straight: the last hundredth of reach would snap the knee through 15 degrees)
 		maxL = 0.985 * (a + b), minL = max(abs(a - b) * 1.15, 0.42 * (a + b)),
@@ -196,8 +196,9 @@ local function bendFor(k, r: number): (CFrame, CFrame)
 end
 
 -- The ankle's turn that lays the foot flat, for a shin turned `shin` in the root's frame: `turn`
--- about the upright, `pitch` toes up. (An ankle only turns so far.)
-local ANKLE = 0.9
+-- about the upright, `pitch` toes up. (An ankle only turns so far: 0.9 left the toes 0.35 in the floor in the
+-- deep fold of a ground slam.)
+local ANKLE = 1.2
 local function footFlat(leg, shin: CFrame, turn: number, pitch: number): CFrame
 	local flatFoot = shin:Inverse() * (CFrame.Angles(0, turn, 0) * CFrame.Angles(pitch, 0, 0) * leg.square)
 	local axis, angle = flatFoot:ToAxisAngle()
@@ -1068,6 +1069,46 @@ local function hangToward(d: Vector3, L: number): Vector3
 	local k = clamp((2 * L - d.Magnitude) / L, 0, 1)
 	local dir = Vector3.new(0, -1, 0):Lerp(d.Unit, k * k * (3 - 2 * k))
 	return (dir.Magnitude > 1e-4 and dir.Unit or d.Unit) * L
+end
+
+-- how far the body can still come down over its planted feet before its legs are folded right up, or a
+-- knee is on the floor. Below zero: it is already that much too low.
+function Gait.Room(state): number
+	local g, motors = state.gait, state.motors
+	local core, legsJoint = motors.Joint_Core, motors.Joint_Legs
+	if not g or not g.legs or g.floating or not core then
+		return 0
+	end
+	local room = math.huge
+	for _, leg in g.legs do
+		local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
+		local d = (g.clipD and g.clipD * leg.pos or leg.pos) - hip
+		-- (four legs hang thick from a low body: folded as far as two can, a hound's thighs were 0.5 through
+		-- the floor)
+		local short = max(leg.maxL - leg.give, g.archetype == "Quadruped" and 0.62 * leg.maxL or 0)
+		-- (a leg in the air, or that the clip has: as if it stood where it does at rest)
+		local out = flat(leg.planted and d or leg.neutral - hip)
+		local aside = out:Dot(out)
+		room = min(room, hip.Y - leg.pos.Y - sqrt(max(0, short * short - aside)))
+		local k = leg.knee
+		if k then
+			local points = leg.square * k.e2
+			while room > -1.2 do
+				local to = out + Vector3.new(0, d.Y + room, 0)
+				local r = max(to.Magnitude, 0.01)
+				local along = to / r
+				local side = points - along * points:Dot(along)
+				local turn = acos(clamp((k.a * k.a + r * r - k.b * k.b) / (2 * k.a * r), -1, 1))
+				local kneeY = along.Y * k.a * math.cos(turn) + (side.Magnitude > 0.01 and side.Unit.Y or 0) * k.a * math.sin(turn)
+				-- (a knee is about as thick as an ankle is high)
+				if kneeY >= to.Y then
+					break
+				end
+				room -= 0.06
+			end
+		end
+	end
+	return room < math.huge and max(-1.2, room) or 0
 end
 
 function Gait.Legs(state, skip, fade, now: number)

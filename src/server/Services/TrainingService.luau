@@ -321,11 +321,7 @@ function TrainingService:SpawnEnemy(placement)
 	humanoid.Died:Connect(function()
 		model:SetAttribute("Defeated", true)
 		enemies[model] = nil
-		task.delay(1.5, function()
-			if model.Parent then
-				model:Destroy()
-			end
-		end)
+		self.Services.RagdollService:TakeAway(model, 2.8)
 		task.delay(Config.Enemies[placement.Kind].RespawnDelay, function()
 			self:SpawnEnemy(placement)
 		end)

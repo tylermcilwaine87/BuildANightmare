@@ -351,7 +351,9 @@ end
 -- would go through folds up at the elbow by just as much as clears it, so a blow at the ground lands ON it.
 local SINK = 0.12 -- how far it may press in
 local FOLD_MAX = math.rad(110)
-local FOLD_RATE = 22 -- radians a second: never a snap
+-- radians a second: into the floor with the arm's own swing (at 22 a slammed hammer was 1.2 studs through
+-- it for a frame), out of it easily
+local FOLD_IN, FOLD_OUT = 60, 14
 -- the corners of everything a joint carries, in the frame of the part it hangs from
 local function tips(rig, joint)
 	local start = childPart(joint)
@@ -390,20 +392,40 @@ local function tips(rig, joint)
 	return out
 end
 
--- where a limb's elbow is now, and the corners of all it carries
-local function elbowOf(rig, limb): CFrame
+-- where a limb's elbow is now (or in `pose`: a joint's turn there), and the corners of all it carries
+local function elbowOf(rig, limb, pose): CFrame
 	limb.Tips = limb.Tips or tips(rig, limb.Bend)
 	local frame = rig.Root.CFrame
 	for _, joint in limb.Chain do
-		frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
+		frame = frame * upper(joint) * (pose and pose(joint) or joint.Transform) * lower(joint):Inverse()
 	end
-	return frame * upper(limb.Joint) * limb.Joint.Transform * lower(limb.Joint):Inverse() * upper(limb.Bend)
+	local joint = limb.Joint
+	return frame * upper(joint) * (pose and pose(joint) or joint.Transform) * lower(joint):Inverse() * upper(limb.Bend)
 end
 
--- A FLOATING BODY SLAMS THE GROUND (a clip's Ground list): it drops until the fist is on the floor, rides
--- the blow there, and floats back up. `floorY` is the floor under where it hovers; `most`, how far it can go.
+-- the lowest point of what the blow lands with, now or in `pose`, and the joint that carries the body
+local function lowOf(rig, blow, pose): (number, any)
+	local low, base = math.huge, nil
+	for _, name in { "Left", "Right" } do
+		local limb = blow[name] and limbOf(rig, name)
+		if limb and limb.Bend then
+			local at = elbowOf(rig, limb, pose) * (pose and pose(limb.Bend) or limb.Bend.Transform) * lower(limb.Bend):Inverse()
+			for _, tip in limb.Tips do
+				low = math.min(low, (at * tip).Y)
+			end
+			base = limb.Chain[1]
+		end
+	end
+	return low, base
+end
+
+-- A BODY SLAMS THE GROUND (a clip's Ground list): it drops until the fist is on the floor, rides the blow
+-- there, and comes back up: a floating one whole, one on legs by folding them (called before the gait aims
+-- them at their feet). `floorY` is the floor under it; `most`, how far it can go; `poseAt(joint, t)`, the clip.
+-- (How far is measured on the clip's own hit frame: measured on the arm as it swings down, a hound whose
+-- fist reaches the floor by itself went 1.2 studs through it.)
 local LAND_LEAD, LAND_HOLD, LAND_RISE = 0.2, 0.18, 0.45
-function FightAim.Land(def, t: number, rig, floorY: number, most: number)
+function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats: boolean, poseAt)
 	if not rig.Root then
 		return
 	end
@@ -415,30 +437,23 @@ function FightAim.Land(def, t: number, rig, floorY: number, most: number)
 		local k = after > 0 and 1 - after / LAND_RISE or math.min(from / LAND_LEAD, 1)
 		-- (falling: slow, then fast into it; rising: eased at both ends)
 		local weight = after > 0 and k * k * (3 - 2 * k) or k * k
-		local low, base = math.huge, nil
-		for _, name in { "Left", "Right" } do
-			local limb = blow[name] and limbOf(rig, name)
-			if limb and limb.Bend then
-				local at = elbowOf(rig, limb) * limb.Bend.Transform * lower(limb.Bend):Inverse()
-				for _, tip in limb.Tips do
-					low = math.min(low, (at * tip).Y)
-				end
-				base = limb.Chain[1]
-			end
+		local low, base = lowOf(rig, blow, nil)
+		local landing = rig.Landing
+		if not landing or landing.Def ~= def or landing.Index ~= index or t < landing.T then
+			local hit = lowOf(rig, blow, function(joint)
+				return poseAt(joint, blow.T)
+			end)
+			landing = { Def = def, Index = index, Far = hit - floorY + SINK }
+			rig.Landing = landing
 		end
-		if base and low > floorY then
-			-- (down no further once it has hit: the arms coming up again don't bury the body)
-			local far = math.min(low - floorY + SINK, most)
-			local landed = rig.Landed
-			if after <= -LAND_HOLD then
-				rig.Landed = { Def = def, Index = index, Far = far }
-			elseif landed and landed.Def == def and landed.Index == index then
-				far = math.min(far, landed.Far)
-				landed.Far = far
-			end
+		landing.T = t
+		-- (and never on through it: following through, or coming up again)
+		landing.Far = math.min(landing.Far, after > -LAND_HOLD and math.max(low - floorY + SINK, 0) or landing.Far)
+		local far = math.min(landing.Far, most)
+		if base and far > 0 then
 			base.Transform = CFrame.new((rig.Root.CFrame * upper(base)):VectorToObjectSpace(Vector3.new(0, -far * weight, 0))) * base.Transform
 			-- what it floats on (a flame) is squashed up under it, not pushed through the floor
-			local legs = rig.Motors.Joint_Legs
+			local legs = floats and rig.Motors.Joint_Legs
 			if legs and childPart(legs) then
 				rig.LegTips = rig.LegTips or tips(rig, legs)
 				local socket = rig.Root.CFrame * upper(base) * base.Transform * lower(base):Inverse() * upper(legs)
@@ -501,7 +516,7 @@ function FightAim.Clear(rig, floorY: number, dt: number)
 				want = best
 			end
 		end
-		fold += math.clamp(want - fold, -FOLD_RATE * dt, FOLD_RATE * dt)
+		fold += math.clamp(want - fold, -FOLD_OUT * dt, FOLD_IN * dt)
 		limb.Fold = fold
 		if fold > 1e-3 then
 			limb.Bend.Transform = CFrame.Angles(fold, 0, 0) * bend

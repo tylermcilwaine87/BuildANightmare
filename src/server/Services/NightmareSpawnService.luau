@@ -331,12 +331,8 @@ function NightmareSpawnService:OnDefeated(player: Player, model: Model)
 	-- (NIGHTMARE UNDERGROUND: a knocked-out fighter stays on the canvas until the next round)
 	local duel = self.Services.DuelService
 	local match = duel:GetMatch(player)
-	local linger = match and match.Mode == "Underground" and Config.Underground.BetweenRoundsTime - 0.2 or 1.5
-	task.delay(linger, function()
-		if model.Parent then
-			model:Destroy()
-		end
-	end)
+	local linger = match and match.Mode == "Underground" and Config.Underground.BetweenRoundsTime - 0.2 or 2.8 -- (time to go down and lie there)
+	self.Services.RagdollService:TakeAway(model, linger)
 
 	-- In a duel, a defeated Nightmare loses the round; DuelService handles respawning.
 	if duel:IsInMatch(player) then

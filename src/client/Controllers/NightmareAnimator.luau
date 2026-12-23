@@ -531,6 +531,27 @@ function NightmareAnimator:PlayKeyframed(state)
 end
 
 -- Applies a code-evaluated keyframed attack over the procedural pose (after it).
+-- a joint as a clip has it at `t`
+local function clipFrame(def, joint: string, t: number): CFrame
+	local x, y, z = angleAt(def, joint, t)
+	local cframe = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+	for _, key in def.Keys do
+		if key[joint .. "Pos"] then
+			local px, py, pz = angleAt(def, joint .. "Pos", t)
+			return CFrame.new(px, py, pz) * cframe
+		end
+	end
+	return cframe
+end
+
+-- the same, for FightAim.Land: any motor (one the clip leaves alone is where it is)
+local function clipPose(state)
+	local def = state.pose.Def
+	return function(motor, t: number): CFrame
+		return jointsOf(def)[motor.Name] and clipFrame(def, motor.Name, t) or motor.Transform
+	end
+end
+
 local function applyPose(state, now: number, dt: number)
 	local pose = state.pose
 	local def = pose.Def
@@ -580,20 +601,7 @@ local function applyPose(state, now: number, dt: number)
 	for joint in jointsOf(def) do
 		local motor = state.motors[joint]
 		if motor then
-			local x, y, z = angleAt(def, joint, t)
-			local cframe = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-			local hasPos = false
-			for _, key in def.Keys do
-				if key[joint .. "Pos"] then
-					hasPos = true
-					break
-				end
-			end
-			if hasPos then
-				local px, py, pz = angleAt(def, joint .. "Pos", t)
-				cframe = CFrame.new(px, py, pz) * cframe
-			end
-			motor.Transform = cframe
+			motor.Transform = clipFrame(def, joint, t)
 		end
 	end
 	-- GETTING UP (def.GetUp): the clip keys how the body is turned and how far up it is ("Rise",
@@ -833,6 +841,12 @@ end
 ------------------------------------------------------------------------------------------
 local function humanoidOf(state): Humanoid?
 	return state.model:FindFirstChildOfClass("Humanoid")
+end
+
+-- the floor it stands on (or hovers over). (Not the legs' own `floor`: with knees that is its ankles' height)
+local function floorUnder(state, root: BasePart): number?
+	local humanoid = humanoidOf(state)
+	return humanoid and root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 end
 
 local function animate(state, root: BasePart, dt: number, now: number)
@@ -1122,6 +1136,8 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		RingCraft.Settle(state)
 	end
 
+	-- (a blow this clip lands on the ground: the body comes down onto it)
+	local slam = state.pose and state.pose.Def.Ground
 	-- the legs, aimed at the planted feet now the body above them has gone wherever every
 	-- layer took it (a clip, a track or a reaction that keys a leg keeps it)
 	if gait then
@@ -1190,30 +1206,33 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			end
 			keep(upper)
 		end
+		-- (a clip made for a taller body can push a low one's knees through the floor: live, the hound's
+		-- hammer slam, 0.7. It holds its body up off them)
+		local core, room = motors.Joint_Core, 0
+		if core and state.pose and not state.pose.Def.GetUp and not state.pose.Def.Legs and state.gait and not state.gait.airborne then
+			room = Gait.Room(state)
+			if room < 0 then
+				core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -room, 0))) * core.Transform
+			end
+		end
+		if slam and room > 0 and floorUnder(state, root) then
+			state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+			FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, floorUnder(state, root), room, false, clipPose(state))
+		end
 		Gait.Legs(state, skip, state.fade, now)
 	end
-	-- a floating body comes down onto the blows it lands on the ground
-	local blow = floating and state.pose and state.pose.Def.Ground
-	if blow and humanoidOf(state) then
+	if slam and floating and humanoidOf(state) then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
-		local hover = humanoidOf(state).HipHeight
-		FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, root.Position.Y - root.Size.Y / 2 - hover, math.min(hover, 3.2))
+		FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, floorUnder(state, root), math.min(humanoidOf(state).HipHeight, 3.2), true, clipPose(state))
 	end
 	-- and no hand goes through the floor it stands on (a body in the air or lying down is on its own)
 	local g = state.gait
 	local lying = model:GetAttribute("Ragdolled") or (state.pose and state.pose.Def.GetUp)
 	if not (g and g.airborne) and not lying and not (state.gripWeight and state.gripWeight > 0) then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
-		local down
-		for _, leg in g and g.legs or {} do
-			down = math.min(down or 0, leg.floor or 0)
-		end
-		local humanoid = not down and humanoidOf(state)
-		if humanoid then
-			down = -(root.Size.Y / 2 + humanoid.HipHeight)
-		end
-		if down then
-			FightAim.Clear(state.aimRig, (root.CFrame * Vector3.new(0, down, 0)).Y, dt)
+		local floor = floorUnder(state, root)
+		if floor then
+			FightAim.Clear(state.aimRig, floor, dt)
 		end
 	end
 end
