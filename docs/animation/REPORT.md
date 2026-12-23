@@ -50,8 +50,10 @@ real throw and real knockouts. All four bosses were run through real encounters 
 - Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
   round rounded pieces, so an upper bound).
 - Tentacle slams thrown with the left arm stop 0.7 to 0.8 above the floor on two legs.
-- In the boss encounters Kaleidoscope landed no hit and ThunderMaul missed once; Storm Charge and Thunderstorm
-  misses were not traced.
+- Boss attacks that seemed to miss were traced (2026-12-23). Kaleidoscope and Thunder Maul had been aimed at the
+  Nightmare, which the test did not watch; Thunderstorm scatters its bolts on purpose. Storm Charge and Reactor Rush had
+  a real gap: their hit ended where the boss's middle stops, 3 studs inside the arena's radius, so anyone against the
+  wall was safe. It now reaches the boss's front: 4 of 4 (Titan) and 5 of 5 (Beast) landed on a body at the wall.
 
 ## Not tested
 - The Abyssal Maw's open phase was filmed once in a real fight (2026-12-23): Abyss Pools, Ink Tide and Devour landed.

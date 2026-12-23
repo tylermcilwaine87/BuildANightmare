@@ -132,6 +132,23 @@ function Context:FrontBox(length: number, width: number): (CFrame, Vector3)
 	return CFrame.lookAt(centre, centre + look), Vector3.new(width, 1, length)
 end
 
+-- A CHARGE from `from` through `aim` and `past` studs on: the floor it covers `width` wide (CFrame, Size) and where the
+-- boss ends up. It is stopped short of the walls, but its front is half a body ahead of its middle, so the lane runs on
+-- that far: ending where its middle stops, it left a safe strip along the wall. It lies along the run as really made
+-- (kept inside the walls, the end of it can move sideways).
+function Context:ChargeLane(from: Vector3, aim: Vector3, past: number, width: number): (CFrame, Vector3, Vector3)
+	local flat = Vector3.new(1, 0, 1)
+	local direction = Util.FlatUnit(aim - from) or Util.FlatUnit(self.Root.CFrame.LookVector) or Vector3.zAxis
+	local stop = self:ClampToArena(aim + direction * past)
+	local run = (stop - from) * flat
+	if run.Magnitude > 1 and run.Unit:Dot(direction) > 0 then
+		direction = run.Unit
+	end
+	local length = run.Magnitude + self.Root.Size.Z / 2
+	local mid = from + direction * (length / 2)
+	return CFrame.lookAt(mid, mid + direction), Vector3.new(width, 1, length), stop
+end
+
 function Context:Targets(): { Model }
 	return BossService:GetTargets(self.Encounter)
 end

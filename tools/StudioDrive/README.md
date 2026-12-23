@@ -53,6 +53,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_habitcut.luau` | an attack cutting off an idle habit: the biggest turn of a joint in one frame ([HCUT]) |
 | `getupjump.sh BossId` + `cli_getuplag.luau` | sixteen falls, and the frames round any jump over 2 studs as it gets up ([LAG]), about 75 s |
 | `cli_getup.luau` / `srv_yawdown.luau` | jumps and dips through a get-up / how far a body turns while it is down |
+| `fightlist.sh BossId seconds Attack ...` | a real fight with just those attacks, and when each hit landed on the player and on their Nightmare (N); `STILL=true`, `PIN=1.5` (against the wall) |
 | `srv_fight.luau` | server: a REAL encounter with `_G.BOSS`: every attack in turn on the player, when each hit lands against its clip, then kills it (`_G.KILL_IN` an attack, `_G.KILL_AIR` in mid-leap) |
 | `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |
 

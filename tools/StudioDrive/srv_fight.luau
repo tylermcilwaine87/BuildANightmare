@@ -11,14 +11,16 @@ local names = _G.ATTACKS
 if not names then names = {}; for n in require(module:Clone()).Attacks do table.insert(names, n) end table.sort(names) end
 workspace:SetAttribute("ForceBossAttack", names[1])
 bridge:Invoke("BossService", "Leave", P, false) -- (the victory screen of the last one)
+-- (and a boss still up from a fight that was cut short: this one must not watch that)
+for _, e in game:GetService("CollectionService"):GetTagged("Boss") do if e:IsDescendantOf(workspace) and not e:GetAttribute("Dormant") then e.Name = "OldBoss"; e:SetAttribute("BossId", nil) end end
 task.wait(1.5)
 local r = bridge:Invoke("BossService", "StartEncounter", P, id, "Normal")
 print("[FIGHT]", id, "start", r and r.Ok, r and r.Error)
 if not r or not r.Ok then return end
 task.spawn(function()
 	local m
-	repeat task.wait(0.1); for _, e in game:GetService("CollectionService"):GetTagged("Boss") do if e:GetAttribute("BossId") == id and e:IsDescendantOf(workspace) then m = e end end until m
-	_G.FIGHT_BOSS = m
+	repeat task.wait(0.1); for _, e in game:GetService("CollectionService"):GetTagged("Boss") do if e:GetAttribute("BossId") == id and e:IsDescendantOf(workspace) and not e:GetAttribute("Defeated") and e:FindFirstChildOfClass("Humanoid").Health > 0 then m = e end end until m
+	_G.FIGHT_BOSS = m; _G.FIGHT_PLATE = nil
 	local bh, root = m:FindFirstChildOfClass("Humanoid"), m.PrimaryPart
 	local hum = P.Character:FindFirstChildOfClass("Humanoid"); hum.MaxHealth = 1e5; hum.Health = 1e5
 	local began, clip, hits = 0, nil, {}
@@ -34,6 +36,20 @@ task.spawn(function()
 		if h < last - 0.5 then table.insert(hits, string.format("%.2f(-%d)", os.clock() - began, last - h)) end
 		last = h
 	end)
+	-- (and on their Nightmare, N: the boss goes for either, and a clip that "missed" the player was often aimed at it)
+	local mine = bridge:Invoke("NightmareSpawnService", "GetNightmare", P)
+	local nh = mine and mine:FindFirstChildOfClass("Humanoid")
+	if mine and _G.STILL then -- (held where it stands: a miss is then the attack's, not a step out of its way)
+		task.spawn(function() while m.Parent and task.wait(0.05) do mine.PrimaryPart.Anchored = true end end)
+	end
+	if nh then
+		nh.MaxHealth = 1e5; nh.Health = 1e5
+		local was = nh.Health
+		nh.HealthChanged:Connect(function(h)
+			if h < was - 0.5 then table.insert(hits, string.format("N%.2f(-%d)", os.clock() - began, was - h)) end
+			was = h
+		end)
+	end
 	local seen, i, t0 = 0, 1, os.clock()
 	local seq = m:GetAttribute("ActionSeq") or 0
 	while i <= #names and os.clock() - t0 < (_G.FIGHT_TIME or 75) and m.Parent do
@@ -41,6 +57,18 @@ task.spawn(function()
 		local c = P.Character and P.Character.PrimaryPart
 		if c and not m:GetAttribute("Busy") and (os.clock() - began > 3 or began == 0) then
 			local at = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * (root.Size.Z / 2 + (_G.AT or 8))
+			-- (never outside the walls: put in front of a boss that faced one, the player stood 10 studs past it)
+			local plate = _G.FIGHT_PLATE
+			if not plate then
+				for _, d in workspace:GetDescendants() do
+					if d.Name == "FloorCatcher" and (not plate or (d.Position - root.Position).Magnitude < (plate.Position - root.Position).Magnitude) then plate = d end
+				end
+				_G.FIGHT_PLATE = plate
+			end
+			local arena = plate.Position
+			local out = (at - arena) * Vector3.new(1, 0, 1)
+			local limit = math.max(plate.Size.X, plate.Size.Z) / 2 - 12 + (_G.PIN or -6) -- (the arena's Radius; the wall is 3 past it)
+			if out.Magnitude > limit or _G.PIN then at = arena + (out.Magnitude > 0.1 and out.Unit or Vector3.zAxis) * limit end
 			P.Character:PivotTo(CFrame.new(at.X, c.Position.Y, at.Z)); hum.Health = 1e5; last = 1e5
 		end
 		local s = m:GetAttribute("ActionSeq") or 0

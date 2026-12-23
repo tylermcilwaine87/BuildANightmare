@@ -495,14 +495,9 @@ Attacks.StormCharge = {
 				At = 0.8,
 				Telegraph = function(c, lead)
 					local aim = c:GroundPosition(target)
-					local direction = (aim - from) * Vector3.new(1, 0, 1)
-					direction = direction.Magnitude > 0.1 and direction.Unit or (c.Root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-					local stop = c:ClampToArena(aim + direction * 8)
-					local length = (stop - from).Magnitude
-					local mid = (from + stop) / 2
-					local cf = CFrame.lookAt(mid, mid + direction)
-					c:Box(cf, Vector3.new(10, 1, length), lead)
-					return { Stop = stop, CF = cf, Size = Vector3.new(10, 1, length) }
+					local cf, size, stop = c:ChargeLane(from, aim, 8, 10)
+					c:Box(cf, size, lead)
+					return { Stop = stop, CF = cf, Size = size }
 				end,
 				Strike = function(c, data)
 					c:Dash(data.Stop, 0.3)
