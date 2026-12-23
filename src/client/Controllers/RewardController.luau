@@ -349,8 +349,9 @@ function RewardController:Start()
 	self:BuildGui()
 	Net.Get("RewardNotification").OnClientEvent:Connect(function(summary)
 		if type(summary) == "table" then
-			-- Give the VICTORY banner a moment first.
-			task.delay(1.5, function()
+			-- The VICTORY banner first, and the boss gets to finish falling (its Death clip runs up to
+			-- 3.4 s): the screen would cover it.
+			task.delay(3.6, function()
 				self:Show(summary)
 			end)
 		end
