@@ -33,14 +33,15 @@ local HANG = Vector3.new(0, -1, 0) -- which way a limb lies at rest in its joint
 
 -- which joints a limb is, on each kind of body: { limb joint, bend joint }
 local CREATURE = {
-	Left = { "Joint_LeftArm", "Sub_LeftArm_Fore" },
-	Right = { "Joint_RightArm", "Sub_RightArm_Fore" },
+	Left = { "Joint_LeftArm", "Sub_LeftArm_Fore", "Sub_LeftArm_Hand" },
+	Right = { "Joint_RightArm", "Sub_RightArm_Fore", "Sub_RightArm_Hand" }, -- (a wrist: the Mirror Warden's)
 	LeftLeg = { "Sub_Legs_L", "Knee_L" },
 	RightLeg = { "Sub_Legs_R", "Knee_R" },
 	FrontLeft = { "Sub_Legs_FL" },
 	FrontRight = { "Sub_Legs_FR" },
 	Tail = { "Joint_Tail" },
 	Trunk = { "Sub_Tail_1" }, -- (what the Mirror Warden has for legs)
+	Face = { "Joint_Head" }, -- (the Abyssal Maw's: head and four jaws)
 }
 local HANDLER = {
 	Left = { "LeftShoulder", "LeftElbow", Sizes = { "LeftUpperArm", "LeftLowerArm", "LeftHand" } },
@@ -241,7 +242,7 @@ local function limbOf(rig, name: string)
 	else
 		length = measure(rig.Model, joint)
 	end
-	local limb = { Joint = joint, Bend = names[2] and rig.Motors[names[2]] or nil, Chain = chain, Length = length }
+	local limb = { Joint = joint, Bend = names[2] and rig.Motors[names[2]] or nil, Wrist = names[3] and rig.Motors[names[3]] or nil, Chain = chain, Length = length }
 	rig.Limbs[name] = limb
 	return limb
 end
@@ -472,13 +473,137 @@ function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats
 	end
 end
 
-function FightAim.Clear(rig, floorY: number, dt: number)
+-- everything that moves with `joint`: each joint from it outward (an elbow, a wrist with a blade on it), in
+-- order, with what it hangs from and the corners it carries
+local function outward(rig, joint)
+	local list, i = { { Joint = joint, Tips = tips(rig, joint) } }, 1
+	while i <= #list and #list < 8 do
+		local start = childPart(list[i].Joint)
+		for _, other in rig.Motors do
+			local from = other ~= joint and other.Name:sub(1, 6) ~= "Chain_" and parentPart(other)
+			if from and from == start then
+				table.insert(list, { Joint = other, On = i, Tips = tips(rig, other) })
+			end
+		end
+		i += 1
+	end
+	return list
+end
+
+-- What `joint` carries (`links`: outward) would be under the floor: it is swung up about `socket` till it lies along
+-- it, no further than that takes, and let go again at REST_RATE. `limb[slot]` keeps how far it is up.
+local REST_MOST, REST_RATE = math.rad(150), 14 -- (radians a second)
+local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame, links, floorY: number, dt: number, fresh: boolean, level: boolean?)
+	-- (nowhere near the floor: most of the time)
+	if not links.Reach then
+		links.Reach = 0
+		for _, link in ipairs(links) do
+			local far = 0
+			for _, tip in type(link) == "table" and link.Tips or {} do
+				far = math.max(far, (lower(link.Joint):Inverse() * tip).Magnitude, (upper(link.Joint).Position).Magnitude)
+			end
+			links.Reach += far
+		end
+	end
+	if socket.Position.Y - links.Reach > floorY and not (limb[slot] and limb[slot] > 0) then
+		return
+	end
+	-- where every corner of it is now, from the shoulder
+	local frames, points, sum = {}, {}, Vector3.zero
+	for i, link in ipairs(links) do
+		local j = link.Joint
+		frames[i] = (link.On and frames[link.On] * upper(j) or socket) * j.Transform * lower(j):Inverse()
+		for _, tip in link.Tips do
+			local v = frames[i] * tip - socket.Position
+			sum += v
+			-- (`level`: its free length is what counts. The thick root of it can be in the floor with the body, and to get that
+			-- clear the Abyssal Maw's tentacles stood straight up)
+			if not level or i > 2 then
+				table.insert(points, v)
+			end
+		end
+	end
+	if #points == 0 then
+		return
+	end
+	local flat = Vector3.new(sum.X, 0, sum.Z) / #points
+	if flat.Magnitude < 0.3 then
+		local out = socket.RightVector * (name == "Right" and 1 or -1)
+		flat = Vector3.new(out.X, 0, out.Z)
+	end
+	local axis = flat.Magnitude > 0.05 and flat.Unit:Cross(Vector3.yAxis) or rig.Root.CFrame.RightVector
+	local floor = floorY - SINK - socket.Position.Y
+	if level then
+		-- (hung from a shoulder that is down at the floor itself it lies level with it, no higher)
+		floor = math.min(floor, -0.05 * links.Reach)
+	end
+	local function lowest(angle: number): number
+		local turn, low = CFrame.fromAxisAngle(axis, angle), math.huge
+		for _, v in points do
+			low = math.min(low, (turn * v).Y)
+		end
+		return low
+	end
+	local want = 0
+	if lowest(0) < floor then
+		local bestLow, step = -math.huge, REST_MOST / 15
+		for i = 1, 15 do
+			local low = lowest(i * step)
+			if low > bestLow + 1e-3 then
+				want, bestLow = i * step, low
+			end
+			if low >= floor then
+				local under, over = (i - 1) * step, i * step
+				for _ = 1, 5 do
+					local mid = (under + over) / 2
+					if lowest(mid) >= floor then over = mid else under = mid end
+				end
+				want = over
+				break
+			end
+		end
+	end
+	local rest = fresh and want or limb[slot] or want
+	rest = want > rest and want or math.max(want, rest - REST_RATE * dt)
+	limb[slot] = rest
+	if rest > 1e-3 then
+		joint.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), rest) * joint.Transform
+	end
+end
+
+-- where a joint of a limb hangs from now
+local function socketOf(rig, limb, to): CFrame
+	local frame = rig.Root.CFrame
+	for _, joint in limb.Chain do
+		frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
+	end
+	for _, joint in { limb.Joint, limb.Bend, limb.Wrist } do
+		if joint == to then
+			break
+		end
+		frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
+	end
+	return frame * upper(to)
+end
+
+-- NO HAND GOES THROUGH THE FLOOR: the elbow folds for the arm, and then the wrist turns up what is held in it (a
+-- blade: until this counted it, an overhead cut left the Mirror Warden's a stud in the ground). An arm that is all
+-- joints, a tentacle of the Abyssal Maw's, lies along the floor instead. `planted` ("Left" | "Right"): this clip means that
+-- hand to be down there, a blade stuck in the floor holding its owner up.
+function FightAim.Clear(rig, floorY: number, dt: number, planted: string?)
 	if not rig.Root then
 		return
 	end
 	for _, name in { "Left", "Right" } do
 		local limb = limbOf(rig, name)
-		if not limb or not limb.Bend then
+		if not limb then
+			continue
+		end
+		if not limb.Bend then
+			limb.Outward = limb.Outward or outward(rig, limb.Joint)
+			if #limb.Outward > 2 then
+				lift(rig, limb, "Rest", name, limb.Joint, socketOf(rig, limb, limb.Joint), limb.Outward, floorY, dt, false, true)
+			end
 			continue
 		end
 		local frame = elbowOf(rig, limb)
@@ -524,24 +649,26 @@ function FightAim.Clear(rig, floorY: number, dt: number)
 		if fold > 1e-3 then
 			limb.Bend.Transform = CFrame.Angles(fold, 0, 0) * bend
 		end
+		if limb.Wrist and planted ~= name then
+			limb.Held = limb.Held or outward(rig, limb.Wrist)
+			lift(rig, limb, "Tipped", name, limb.Wrist, socketOf(rig, limb, limb.Wrist), limb.Held, floorY, dt, false)
+		end
 	end
 end
 
--- everything that moves with `joint`: each joint from it outward (an elbow, a wrist with a blade on it), in
--- order, with what it hangs from and the corners it carries
-local function outward(rig, joint)
-	local list, i = { { Joint = joint, Tips = tips(rig, joint) } }, 1
-	while i <= #list and #list < 8 do
-		local start = childPart(list[i].Joint)
-		for _, other in rig.Motors do
-			local from = other ~= joint and other.Name:sub(1, 6) ~= "Chain_" and parentPart(other)
-			if from and from == start then
-				table.insert(list, { Joint = other, On = i, Tips = tips(rig, other) })
-			end
-		end
-		i += 1
+-- What drags behind it lies along the floor too: a tail, the Mirror Warden's length of glass; and (`face`) the head of
+-- something lying on its chin, its open jaws.
+function FightAim.Trail(rig, floorY: number, dt: number, face: boolean?)
+	if not rig.Root then
+		return
 	end
-	return list
+	for _, name in { "Tail", "Trunk", face and "Face" or nil } do
+		local limb = limbOf(rig, name)
+		if limb then
+			limb.Outward = limb.Outward or outward(rig, limb.Joint)
+			lift(rig, limb, "Rest", name, limb.Joint, socketOf(rig, limb, limb.Joint), limb.Outward, floorY, dt, false)
+		end
+	end
 end
 
 -- GETTING UP: what it lies on is ON the floor, not in it, whichever side that is. The clips turn the body and
@@ -595,76 +722,16 @@ function FightAim.Prop(rig, floorY: number): number
 	return low < math.huge and math.max(floorY - SINK - low, 0) or 0
 end
 
--- and an arm (or a tail) that would be under the floor lies along it: swung up from the shoulder, no further than it takes
-local REST_MOST, REST_RATE = math.rad(150), 14 -- (radians a second, letting it go again)
+-- and an arm (or a tail) that would be under the floor lies along it: swung up from the shoulder
 function FightAim.Rest(rig, floorY: number, dt: number, fresh: boolean)
 	if not rig.Root then
 		return
 	end
 	for _, name in { "Left", "Right", "Tail", "Trunk" } do
 		local limb = limbOf(rig, name)
-		if not limb then
-			continue
-		end
-		limb.Outward = limb.Outward or outward(rig, limb.Joint)
-		local socket = rig.Root.CFrame
-		for _, joint in limb.Chain do
-			socket = socket * upper(joint) * joint.Transform * lower(joint):Inverse()
-		end
-		local joint = limb.Joint
-		socket = socket * upper(joint)
-		-- where every corner of it is now, from the shoulder
-		local frames, points, sum = {}, {}, Vector3.zero
-		for i, link in limb.Outward do
-			local j = link.Joint
-			frames[i] = (link.On and frames[link.On] * upper(j) or socket) * j.Transform * lower(j):Inverse()
-			for _, tip in link.Tips do
-				local v = frames[i] * tip - socket.Position
-				table.insert(points, v)
-				sum += v
-			end
-		end
-		if #points == 0 then
-			continue
-		end
-		local flat = Vector3.new(sum.X, 0, sum.Z) / #points
-		if flat.Magnitude < 0.3 then
-			local out = socket.RightVector * (name == "Right" and 1 or -1)
-			flat = Vector3.new(out.X, 0, out.Z)
-		end
-		local axis = flat.Magnitude > 0.05 and flat.Unit:Cross(Vector3.yAxis) or rig.Root.CFrame.RightVector
-		local floor = floorY - SINK - socket.Position.Y
-		local function lowest(angle: number): number
-			local turn, low = CFrame.fromAxisAngle(axis, angle), math.huge
-			for _, v in points do
-				low = math.min(low, (turn * v).Y)
-			end
-			return low
-		end
-		local want = 0
-		if lowest(0) < floor then
-			local bestLow, step = -math.huge, REST_MOST / 15
-			for i = 1, 15 do
-				local low = lowest(i * step)
-				if low > bestLow + 1e-3 then
-					want, bestLow = i * step, low
-				end
-				if low >= floor then
-					local under, over = (i - 1) * step, i * step
-					for _ = 1, 5 do
-						local mid = (under + over) / 2
-						if lowest(mid) >= floor then over = mid else under = mid end
-					end
-					want = over
-					break
-				end
-			end
-		end
-		local rest = fresh and want or limb.Rest or want
-		rest = want > rest and want or math.max(want, rest - REST_RATE * dt)
-		limb.Rest = rest
-		if rest > 1e-3 then
-			joint.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), rest) * joint.Transform
+		if limb then
+			limb.Outward = limb.Outward or outward(rig, limb.Joint)
+			lift(rig, limb, "Rest", name, limb.Joint, socketOf(rig, limb, limb.Joint), limb.Outward, floorY, dt, fresh)
 		end
 	end
 end

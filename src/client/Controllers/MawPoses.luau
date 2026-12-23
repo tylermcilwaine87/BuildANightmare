@@ -63,7 +63,7 @@ end
 -- (shared moments)
 local REARED = { rise = 2, lean = 20, look = 28, open = 60, both = { 172, 16, 80 } } -- tentacles thrown back over it
 local SLAMMED = { rise = -1, lean = -50, look = -8, open = 95, both = { 58, 6, 22 } } -- and laid out along the floor
-local BITE = { rise = -1.5, lean = -78, look = -48, open = 2, both = { 40, 44, 70 } }
+local BITE = { rise = -0.7, lean = -78, look = -48, open = 2, both = { 40, 44, 70 } }
 local function with(base, changes)
 	local o = table.clone(base)
 	for k, v in changes do
@@ -121,8 +121,8 @@ Maw.Inhale = clip(2.6, { { 1.2, "Hit" }, { 1.72, "Whoosh" }, { 1.9, "JawSnap" },
 	m(1.48, { rise = 2.2, lean = 20, look = 4, open = 118, both = { 84, 44, 40, -20 } }),
 	m(1.7, { rise = 2.6, lean = 24, look = 14, open = 118, both = { 76, 24, 70, -30 } }),
 	m(1.9, BITE),
-	m(1.98, with(BITE, { rise = -2, lean = -82, open = 0 })),
-	m(2.16, with(BITE, { rise = -1, lean = -66, open = 12 })),
+	m(1.98, with(BITE, { rise = -0.8, lean = -81, open = 0 })),
+	m(2.16, with(BITE, { rise = -0.6, lean = -66, open = 12 })),
 	rest(2.6),
 })
 -- INK SPIT: it swallows back, jaws shut over it, the bulge of it going up the neck; and coughs it out,
@@ -187,12 +187,12 @@ Maw.Devour = clip(2.6, { { 0.6, "Whoosh" }, { 0.8, "Hit" }, { 0.8, "JawSnap" }, 
 	m(0.3, { rise = -1, lean = -4, look = -10, open = 0, both = { 44, 36, 160 } }),
 	m(0.6, { rise = 2.4, lean = 24, look = 20, open = 112, both = { 96, 66, 40 } }),
 	m(0.8, BITE),
-	m(0.87, with(BITE, { rise = -2, lean = -82, open = 0 })),
+	m(0.87, with(BITE, { rise = -0.8, lean = -82, open = 0 })),
 	-- (it wrenches it about)
 	m(1.0, with(BITE, { rise = 0, lean = -40, look = -10, roll = 16, open = 0, both = { 50, 50, 90 } })),
 	m(1.2, { rise = 2.2, lean = 20, look = 24, roll = -8, open = 112, both = { 92, 60, 50 } }),
 	m(1.4, with(BITE, { back = -1.5 })),
-	m(1.47, with(BITE, { back = -1.5, rise = -2, lean = -82, open = 0 })),
+	m(1.47, with(BITE, { back = -1.5, rise = -0.4, lean = -81, open = 0 })),
 	m(1.76, { rise = 1.6, lean = 27, look = 30, open = 2, both = { 46, 46, 140 } }),
 	m(2.0, { rise = 0.4, lean = -30, look = 0, open = 100, both = { 30, 60, 60 } }),
 	m(2.2, { rise = 0.2, lean = -24, look = 2, open = 70, both = { 32, 52, 90 } }),
@@ -239,7 +239,7 @@ Maw.InkTide = clip(2.8, { { 0.85, "Whoosh" }, { 1.0, "Hit" }, { 1.45, "Whoosh" }
 ------------------------------------------------------------------------------------------
 local LIMP_R, LIMP_L = { 52, 62, 56, -40 }, { 30, 74, 66, 30 }
 local function slack(t: number, lean: number, open: number, changes)
-	return m(t, with({ rise = -0.6, lean = -lean, look = -72, roll = 7, open = open, gape = 0.7, R = LIMP_R, L = LIMP_L }, changes or {}))
+	return m(t, with({ rise = 0.3, lean = -lean, look = -30, roll = 7, open = open, gape = 0.15, R = LIMP_R, L = LIMP_L }, changes or {}))
 end
 Maw.Broken = clip(3.4, { { 0.52, "Land" } }, {
 	rest(0),
@@ -249,17 +249,18 @@ Maw.Broken = clip(3.4, { { 0.52, "Land" } }, {
 	slack(0.64, 98, 30),
 	-- (this repeats while it is open)
 	slack(1.4, 103, 58),
-	slack(1.75, 100, 26, { rise = -0.3 }),
+	slack(1.75, 100, 26, { rise = 0.6 }),
 	slack(2.1, 104, 62),
 	slack(2.4, 88, 40, { look = -46, roll = -4 }), -- (tries to get up; can't)
 	slack(2.62, 105, 74),
-	slack(3.0, 101, 30, { rise = -0.4 }),
+	slack(3.0, 101, 30, { rise = 0.5 }),
 	slack(3.4, 103, 58),
 })
 Maw.Broken.Loop = 1.4
+Maw.Broken.Chin = true -- (it lies ON the floor, on its chin and its lower jaw: FightAim.Trail)
 Maw.Recover = clip(1.3, { { 0.7, "Whoosh" } }, {
 	slack(0, 103, 58),
-	m(0.24, { rise = -1.4, lean = -70, look = -80, open = 10, both = { 44, 50, 90 } }),
+	m(0.24, { rise = 0.4, lean = -74, look = -56, open = 10, both = { 44, 50, 90 } }),
 	m(0.5, { rise = 1.6, lean = 10, look = -10, open = 60, both = { 70, 50, 90 } }),
 	m(0.66, { rise = 1.4, lean = 6, look = 6, roll = 14, twist = 16, open = 20, both = { 60, 44, 130 } }),
 	m(0.8, { rise = 1, lean = 2, look = 6, roll = -14, twist = -16, open = 40, both = { 56, 40, 140 } }),
@@ -281,13 +282,17 @@ Maw.Death = clip(3.4, { { 0.4, "Roar" }, { 2.0, "Land" }, { 2.2, "Land" } }, {
 	-- (the light goes out of it: it stands a moment)
 	m(1.5, { rise = 4, lean = 17, look = 58, roll = 3, open = 70, both = { 40, 40, 40 } }),
 	m(1.7, { rise = 2.6, lean = -6, look = 14, roll = -4, open = 60, both = { 30, 40, 40 } }),
-	m(2.0, { rise = -0.8, lean = -106, look = -80, roll = -10, open = 100, R = { 66, 50, 40, -20 }, L = { 60, 60, 40, 20 } }),
-	m(2.12, { rise = -0.2, lean = -98, look = -70, roll = -9, open = 60, R = { 62, 56, 50, -20 }, L = { 52, 66, 60, 20 } }),
-	m(2.28, { rise = -0.8, lean = -105, look = -78, roll = -10, open = 78, R = { 54, 64, 54, -40 }, L = { 34, 76, 64, 30 } }),
-	m(2.8, { rise = -1, lean = -106, look = -80, roll = -11, open = 92, R = { 52, 66, 54, -40 }, L = { 32, 76, 64, 30 } }),
-	m(3.4, { rise = -1, lean = -106, look = -80, roll = -11, open = 96, R = { 52, 66, 54, -40 }, L = { 32, 76, 64, 30 } }),
+	m(2.0, { rise = 0.5, lean = -106, look = -36, roll = -10, open = 100, gape = 0.2, R = { 66, 50, 40, -20 }, L = { 60, 60, 40, 20 } }),
+	m(2.12, { rise = 0.7, lean = -98, look = -26, roll = -9, open = 60, gape = 0.2, R = { 62, 56, 50, -20 }, L = { 52, 66, 60, 20 } }),
+	m(2.28, { rise = 0.5, lean = -105, look = -34, roll = -10, open = 78, gape = 0.2, R = { 54, 64, 54, -40 }, L = { 34, 76, 64, 30 } }),
+	m(2.8, { rise = 0.4, lean = -106, look = -36, roll = -11, open = 92, gape = 0.2, R = { 52, 66, 54, -40 }, L = { 32, 76, 64, 30 } }),
+	m(3.4, { rise = 0.4, lean = -106, look = -36, roll = -11, open = 96, gape = 0.2, R = { 52, 66, 54, -40 }, L = { 32, 76, 64, 30 } }),
 })
 Maw.Death.Hold = true
+Maw.Death.Chin = true
+for _, name in { "Devour", "Inhale", "Recover" } do
+	Maw[name].Chin = true
+end
 
 ------------------------------------------------------------------------------------------
 -- HOW IT TAKES A HIT (NightmareAnimator:React, laid on top of whatever it is doing): the blow goes DOWN it,

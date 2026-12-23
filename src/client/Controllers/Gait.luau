@@ -199,13 +199,37 @@ end
 -- about the upright, `pitch` toes up. (An ankle only turns so far: 0.9 left the toes 0.35 in the floor in the
 -- deep fold of a ground slam.)
 local ANKLE = 1.2
-local function footFlat(leg, shin: CFrame, turn: number, pitch: number): CFrame
+-- (`spin`: how far a clip has turned the whole body round. The foot faces the way that body does: without it, half
+-- way round, the ankle was asked for 180 degrees, stopped at its limit and stood the Storm Beast's paw on edge)
+local function footFlat(leg, shin: CFrame, turn: number, pitch: number, spin: CFrame?): CFrame
 	local flatFoot = shin:Inverse() * (CFrame.Angles(0, turn, 0) * CFrame.Angles(pitch, 0, 0) * leg.square)
+	if spin then
+		flatFoot = shin:Inverse() * spin.Rotation * CFrame.Angles(0, turn, 0) * CFrame.Angles(pitch, 0, 0) * leg.square
+	end
 	local axis, angle = flatFoot:ToAxisAngle()
 	if angle == angle and abs(angle) > ANKLE then
 		flatFoot = CFrame.fromAxisAngle(axis, angle > 0 and ANKLE or -ANKLE)
 	end
 	return flatFoot
+end
+
+-- How far below its ankle a foot's toes or heel come (and its side, rolled), for a shin turned `shin` and an ankle
+-- turned `held`.
+local function dips(leg, shin: CFrame, held: CFrame): number
+	local at = shin.Rotation * held.Rotation * leg.square:Inverse()
+	local tip = at.LookVector.Y
+	return (tip < 0 and -tip * leg.knee.toe or tip * leg.knee.heel) + abs(at.RightVector.Y) * leg.knee.side
+end
+-- `held`, turned toward flat as far as it takes to keep the toes and heel out of a floor `up` below the ankle.
+local function offFloor(leg, shin: CFrame, held: CFrame, flatFoot: CFrame, up: number): CFrame
+	for _ = 1, 3 do -- (a dip is a sine: one step stops short of clear)
+		local drop = dips(leg, shin, held)
+		if drop <= max(up, 0) + 0.02 then
+			break
+		end
+		held = held:Lerp(flatFoot, 1 - 0.95 * max(up, 0) / drop)
+	end
+	return held
 end
 
 local function buildLegs(state, g)
@@ -241,6 +265,7 @@ local function buildLegs(state, g)
 				if knee then
 					knee.toe = max(model:GetAttribute("ToeLength") or 1, 0.1)
 					knee.heel = max(model:GetAttribute("HeelLength") or 0.5, 0.1)
+					knee.side = model:GetAttribute("FootSide") or 0.35 * knee.toe -- (half its width)
 				end
 				rest = knee and ankle or rest
 			end
@@ -1232,7 +1257,8 @@ function Gait.Legs(state, skip, fade, now: number)
 				local fresh = not (prev and prevAt and now - prevAt < 0.1)
 				if fresh or now - prevAt > 1e-3 then
 					local speed = fresh and 0 or flat(footAt - prev).Magnitude / (now - prevAt)
-					local clear = min(speed * 0.04, 0.12 * leg.L)
+					-- (and a kneeling foot, its shin too flat for the ankle to lay it down, is up on its toes: knee.tuck)
+					local clear = max(min(speed * 0.04, 0.12 * leg.L), knee and knee.ankle and knee.tuck or 0)
 					local under = leg.pos.Y + clear - footAt.Y
 					if under > 1e-3 and knee then
 						raised = footAt + Vector3.new(0, under, 0) -- (the knee bends for it)
@@ -1248,11 +1274,11 @@ function Gait.Legs(state, skip, fade, now: number)
 					-- toes and heel never point through it)
 					local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 					local up = (hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(clipRest))).Y - leg.pos.Y
-					local flatFoot = footFlat(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, 0, 0)
+					local flatFoot = footFlat(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, 0, 0, spinD)
 					local held = skip[knee.ankle.Name] and knee.ankle.Transform.Rotation or flatFoot:Lerp(CFrame.identity, smooth(up / 0.6))
-					local tip = (hip.Rotation * sub.Transform.Rotation * clipKnee.Rotation * held * leg.square:Inverse()).LookVector.Y
-					local drop = tip < 0 and -tip * knee.toe or tip * knee.heel
-					knee.ankle.Transform = drop > max(up, 0) and held:Lerp(flatFoot, 1 - max(up, 0) / drop) or held
+					knee.ankle.Transform = offFloor(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, held, flatFoot, up)
+					local need = dips(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, flatFoot)
+					knee.tuck = need > 0.04 and (knee.tuck or 0) * 0.4 + 0.6 * need or 0
 				end
 				continue
 			end
@@ -1283,11 +1309,10 @@ function Gait.Legs(state, skip, fade, now: number)
 		end
 		-- (down on the floor an ankle can't lay the foot flat under a shin lying down: it rests on its toes, or
 		-- its heel, the ankle held up by that much. Live, getting up off its front the Titan's toes
-		-- were 1.9 studs through the floor)
-		if knee and g.inGetUp then
+		-- were 1.9 studs through the floor. And so in any fold too deep for the ankle: the Storm Beast's paws, 0.7,
+		-- spinning low at the end of its maul)
+		if knee and knee.ankle and not raised then
 			d += Vector3.new(0, knee.tuck or 0, 0)
-		elseif knee then
-			knee.tuck = 0
 		end
 		-- (a knee makes the leg whatever length this takes, within what the two bones can do)
 		if knee then
@@ -1373,7 +1398,9 @@ function Gait.Legs(state, skip, fade, now: number)
 		if knee then
 			knee.motor.Transform = bend
 			if knee.ankle and clipShare == true then
-				knee.ankle.Transform = footFlat(leg, hip.Rotation * transform.Rotation * bend, 0, 0)
+				knee.ankle.Transform = footFlat(leg, hip.Rotation * transform.Rotation * bend, 0, 0, spinD)
+				local need = dips(leg, hip.Rotation * transform.Rotation * bend, knee.ankle.Transform)
+				knee.tuck = need > 0.04 and (knee.tuck or 0) * 0.4 + 0.6 * need or 0
 			elseif knee.ankle then
 				-- THE FOOT: flat on the floor, facing the way it was set down; swinging, the toes trail
 				-- as it leaves the floor and come up to land on the heel
@@ -1402,11 +1429,22 @@ function Gait.Legs(state, skip, fade, now: number)
 						end
 					end
 				end
-				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch)
-				knee.ankle.Transform = clipTransform and flatFoot:Lerp(CFrame.identity, clipShare) or flatFoot
-				if g.inGetUp then
-					local tip = (hip.Rotation * transform.Rotation * bend.Rotation * flatFoot * leg.square:Inverse()).LookVector.Y
-					knee.tuck = (knee.tuck or 0) * 0.4 + 0.6 * (tip < 0 and -tip * knee.toe or tip * knee.heel)
+				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch, spinD)
+				local shin = hip.Rotation * transform.Rotation * bend
+				local up = hip.Position.Y + vec.Y + give - leg.floor
+				if clipTransform then
+					-- (going out to the clip or coming back it is square to the shin by its share, but its toes never
+					-- point through the floor: live, both of the Scrap Titan's stomps came down toes first, 1.3 under)
+					knee.ankle.Transform = offFloor(leg, shin, flatFoot:Lerp(CFrame.identity, clipShare), flatFoot, up)
+				else
+					knee.ankle.Transform = flatFoot
+				end
+				-- (what the ankle can't make up, the foot rides higher by; next frame, eased)
+				local over = dips(leg, shin, knee.ankle.Transform) - (g.inGetUp and 0 or max(up - (knee.tuck or 0), 0))
+				if g.inGetUp or (over > 0.04 and skip and not g.airborne and (leg.planted or clipTransform)) then
+					knee.tuck = (knee.tuck or 0) * 0.4 + 0.6 * over
+				else -- (a swinging foot's toes are the swing's business, and a run's: kept, it hovered 0.2 over every landing)
+					knee.tuck = leg.planted and not g.airborne and (knee.tuck or 0) > 0.02 and knee.tuck * 0.4 or 0
 				end
 			end
 		end

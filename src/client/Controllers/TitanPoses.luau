@@ -290,10 +290,10 @@ Titan.Death = {
 		toppled(1.32, 6, 0, { Joint_Head = { -22, 0, 3 }, Sub_Head_Jaw = { -12, 0, 0 }, Joint_RightArm = { 2, 0, 14 }, Sub_RightArm_Fore = { 10, 0, 0 }, Joint_LeftArm = { 2, 0, -14 }, Sub_LeftArm_Fore = { 10, 0, 0 } }),
 		toppled(1.62, 11, 0, { Joint_Head = { -34, 0, 5 }, Sub_Head_Jaw = { -20, 0, 0 }, Joint_RightArm = { 10, 0, 12 }, Joint_LeftArm = { 10, 0, -12 } }),
 		toppled(1.98, 40, 0.1, { Joint_Head = { -20, 0, 4 }, Sub_Head_Jaw = { -16, 0, 0 }, Joint_RightArm = { 26, 0, 34 }, Joint_LeftArm = { 26, 0, -34 } }),
-		toppled(2.2, 82, 1.4, { Ease = "In", Joint_Head = { 14, 0, 8 }, Sub_Head_Jaw = { -34, 0, 0 }, Joint_RightArm = { 78, 0, 74 }, Joint_LeftArm = { 78, 0, -74 } }),
-		toppled(2.36, 79, 1.65, { Joint_Head = { 6, 0, 10 }, Sub_Head_Jaw = { -18, 0, 0 }, Joint_RightArm = { 72, 0, 72 }, Joint_LeftArm = { 72, 0, -72 } }),
-		toppled(2.55, 81, 1.4, { Joint_Head = { 10, 0, 12 }, Sub_Head_Jaw = { -26, 0, 0 }, Joint_RightArm = { 76, 0, 76 }, Joint_LeftArm = { 76, 0, -76 } }),
-		toppled(2.75, 81, 1.4, { Joint_Head = { 10, 0, 12 }, Sub_Head_Jaw = { -28, 0, 0 }, Joint_RightArm = { 76, 0, 76 }, Joint_LeftArm = { 76, 0, -76 } }),
+		toppled(2.2, 82, 2.05, { Ease = "In", Joint_Head = { 14, 0, 8 }, Sub_Head_Jaw = { -34, 0, 0 }, Joint_RightArm = { 78, 0, 74 }, Joint_LeftArm = { 78, 0, -74 } }),
+		toppled(2.36, 79, 2.3, { Joint_Head = { 6, 0, 10 }, Sub_Head_Jaw = { -18, 0, 0 }, Joint_RightArm = { 72, 0, 72 }, Joint_LeftArm = { 72, 0, -72 } }),
+		toppled(2.55, 81, 2.05, { Joint_Head = { 10, 0, 12 }, Sub_Head_Jaw = { -26, 0, 0 }, Joint_RightArm = { 76, 0, 76 }, Joint_LeftArm = { 76, 0, -76 } }),
+		toppled(2.75, 81, 2.05, { Joint_Head = { 10, 0, 12 }, Sub_Head_Jaw = { -28, 0, 0 }, Joint_RightArm = { 76, 0, 76 }, Joint_LeftArm = { 76, 0, -76 } }),
 	},
 }
 

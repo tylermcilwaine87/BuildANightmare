@@ -140,6 +140,7 @@ function ScrapTitan.BuildModel(groundCF: CFrame, hitboxSize: Vector3)
 	model:SetAttribute("LegLength", 5.9)
 	model:SetAttribute("ToeLength", 2.7)
 	model:SetAttribute("HeelLength", 1.5)
+	model:SetAttribute("FootSide", 1.7)
 	model:SetAttribute("OwnDeath", true) -- (BossService stands the body for its Death clip)
 	model:SetAttribute("GetUpLow", 3) -- (how high its hips lie: it is that thick)
 

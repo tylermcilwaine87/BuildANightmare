@@ -85,6 +85,7 @@ Warden.Slam = clip(1.9, { { 1.08, "Whoosh" }, { 1.3, "Hit" }, { 1.3, "Land" } },
 	w(1.52, { Joint_CorePos = { 0, -2.3, -1.7 }, Joint_Core = { -32, -6, 0 }, Joint_Head = { 18, 0, 0 }, Joint_LeftArm = { 46, 0, 6 }, Sub_LeftArm_Fore = { 4, 0, 0 }, Face = -90, Joint_RightArm = { -26, 0, 46 }, Sub_RightArm_Fore = { 24, 0, 0 }, Sub_RightArm_Hand = { 34, 0, 0 }, Sub_Tail_1 = { -24, 0, 0 }, Sub_Tail_2 = { -30, 0, 0 }, Sub_Tail_3 = { -8, 0, 0 } }),
 	w(1.9, {}),
 })
+Warden.Slam.Planted = { 1.1, 1.7, "Left" } -- (the mirror flat on the floor)
 -- SHARD STORM: it rises, blade and mirror lifted, the crown turning over its head as it calls the
 -- glass down; then one slow sweep of the blade lets it all fall.
 Warden.Barrage = clip(1.9, { { 0.9, "Whoosh" }, { 1.1, "Hit" } }, {
@@ -253,6 +254,7 @@ Warden.Broken = clip(3.4, { { 0.55, "Land" } }, {
 	onBlade(3.4, -2.7, 20, 3, { Joint_Head = { -22, 6, -5 } }),
 })
 Warden.Broken.Loop = 1.4
+Warden.Broken.Planted = { 0.4, 3.4, "Right" } -- (the blade is IN the floor: FightAim.Clear leaves it there)
 Warden.Recover = clip(1.0, { { 0.42, "Whoosh" } }, {
 	onBlade(0, -2.7, 20, 3, { Joint_Head = { -22, 6, -5 } }),
 	onBlade(0.26, -3.1, 26, 0, { Joint_Head = { -6, 0, 0 } }),
@@ -260,6 +262,7 @@ Warden.Recover = clip(1.0, { { 0.42, "Whoosh" } }, {
 	w(0.76, { Joint_CorePos = { 0, 0.2, 0 }, Joint_Core = { -5, 4, 0 }, Joint_Head = { -4, -2, 0 }, Joint_RightArm = { 4, 0, 14 }, Sub_RightArm_Fore = { 54, 0, 0 }, Sub_RightArm_Hand = { 40, 0, 0 } }),
 	w(1.0, {}),
 })
+Warden.Recover.Planted = { 0, 0.34, "Right" }
 
 ------------------------------------------------------------------------------------------
 -- DEATH: struck, it flickers between poses, drops onto its blade; its head comes up to look at whoever did
@@ -289,11 +292,13 @@ Warden.Death = clip(2.9, { { 0.8, "Land" }, { 2.3, "Land" } }, {
 	onBlade(1.6, -2.7, 19, 2, { Joint_Head = { 18, 0, 10 }, Sub_Head_CrownPos = { 0, 0, 0 } }),
 	onBlade(1.85, -2.8, 22, 3, { Joint_Head = { 16, 0, 12 }, Sub_Head_CrownPos = { 0, 0, 0 } }),
 	fallen(2.08, -4.7, 52, { Joint_CorePos = { 0, -4.6, -2.0 }, Joint_Head = { 4, 0, 16 }, Sub_Head_CrownPos = { 0, 0.8, -0.4 }, Joint_RightArm = { 110, 0, 20 }, Sub_RightArm_Fore = { 10, 0, 0 }, Sub_RightArm_Hand = { -40, 20, 0 }, Joint_LeftArm = { 90, 0, -24 } }),
-	fallen(2.3, -6.8, 87, {}),
-	fallen(2.44, -6.4, 84, { Joint_Head = { 12, 0, 22 } }),
-	fallen(2.6, -6.8, 87, {}),
-	fallen(2.9, -6.8, 87, {}),
+	fallen(2.3, -6.3, 87, {}),
+	fallen(2.44, -5.9, 84, { Joint_Head = { 12, 0, 22 } }),
+	fallen(2.6, -6.3, 87, {}),
+	fallen(2.9, -6.3, 87, {}),
 })
+Warden.Death.Planted = { 0.6, 1.9, "Right" }
+Warden.Death.Lies = 1.9
 Warden.Death.Hold = true
 
 ------------------------------------------------------------------------------------------

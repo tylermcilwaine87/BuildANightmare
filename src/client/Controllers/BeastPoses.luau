@@ -303,13 +303,14 @@ Beast.Death = clip(3.0, { { 0.35, "StepR" }, { 0.8, "Roar" }, { 1.5, "Land" }, {
 	-- (the front goes)
 	b(1.45, 2.8, 0.4, { Joint_Core = { -15, 0, -8 }, Joint_Head = { -6, 0, -14 }, Sub_Head_Jaw = { -20, 0, 0 }, Sub_Mane = { 8, 0, 0 }, Joint_Tail = { 26, 0, 0 } }),
 	b(1.62, 3.1, 0.3, { Joint_Core = { -11, 0, -22 }, Joint_Head = { -2, 0, -18 }, Sub_Head_Jaw = { -16, 0, 0 }, Sub_Mane = { 10, 0, 0 }, Joint_Tail = { 20, 0, 0 } }),
-	side(1.95, 88, -4.4, 0.2),
-	side(2.06, 82, -4.2, 0.5, { Joint_Head = { 14, 0, -4 } }),
-	side(2.2, 86, -4.4, 1.05),
-	side(2.4, 86, -4.4, 0.8, { Joint_Head = { 10, 0, -16 }, Sub_Head_Jaw = { -22, 0, 0 } }),
-	side(3.0, 86, -4.4, 0.7, { Joint_Head = { 6, 0, -18 }, Sub_Head_Jaw = { -24, 0, 0 } }),
+	side(1.95, 88, -3.9, 0.2),
+	side(2.06, 82, -3.7, 0.5, { Joint_Head = { 14, 0, -4 } }),
+	side(2.2, 86, -3.9, 1.05),
+	side(2.4, 86, -3.9, 0.8, { Joint_Head = { 10, 0, -16 }, Sub_Head_Jaw = { -22, 0, 0 } }),
+	side(3.0, 86, -3.9, 0.7, { Joint_Head = { 6, 0, -18 }, Sub_Head_Jaw = { -24, 0, 0 } }),
 }, { Sub_Legs_FL = DOWN, Sub_Legs_FR = DOWN, Sub_Legs_BL = DOWN, Sub_Legs_BR = DOWN })
 Beast.Death.Hold = true
+Beast.Death.Lies = 1.4
 
 ------------------------------------------------------------------------------------------
 -- GETTING UP after it has been floored: rolled up over its feet all in one go, snarling, and a shake to

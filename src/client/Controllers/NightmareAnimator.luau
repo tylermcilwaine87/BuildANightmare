@@ -21,6 +21,7 @@
 ]]
 
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -211,6 +212,8 @@ local function track(model: Model)
 		if def then
 			state.action = "GetUp"
 			state.pose = { Def = def, Start = os.clock(), Speed = 1, LastT = -1 }
+			-- (not a body this player is driving: that one is simulated here)
+			state.stood = model:GetAttribute("PossessedBy") ~= Players.LocalPlayer.UserId and { At = os.clock() } or nil
 		end
 	end))
 	table.insert(state.connections, model:GetAttributeChangedSignal("ActionSeq"):Connect(function()
@@ -766,7 +769,8 @@ local function applyPose(state, now: number, dt: number)
 		end
 	end
 	-- (however it is turned, it lies on the floor, not in it, and so do its arms)
-	local rising = state.action and state.action:sub(1, 5) == "GetUp"
+	-- (getting up, or down for good: def.Lies, from when)
+	local rising = state.action and state.action:sub(1, 5) == "GetUp" or (def.Lies and t >= def.Lies)
 	local floorY = rising and state.model.PrimaryPart and floorUnder(state, state.model.PrimaryPart)
 	if floorY and state.motors.Joint_Core then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
@@ -934,7 +938,27 @@ end
 ------------------------------------------------------------------------------------------
 -- Per-frame animation
 ------------------------------------------------------------------------------------------
+-- STOOD UP, IT STAYS UP. The server stands a floored body up in one step, and it is upright here at once; but some 0.2 s
+-- later its old places, still lying, can come in after that and be played through for five frames, and the
+-- get-up, laid on a root lying flat, threw the Mirror Warden 7 studs and into the ground (one fall in five). For the
+-- first half second of a get-up a root that tips over again is put back where it was stood.
+local STOOD_FOR = 0.5
+local function holdStood(state, root: BasePart, now: number)
+	local stood = state.stood
+	if not stood then
+		return
+	end
+	if now - stood.At > STOOD_FOR or not state.pose or not state.pose.Def.GetUp and state.action ~= "GetUp" or state.model:GetAttribute("Ragdolled") then
+		state.stood = nil
+	elseif root.CFrame.UpVector.Y > 0.98 then
+		stood.CFrame = root.CFrame
+	elseif stood.CFrame then
+		root.CFrame = stood.CFrame
+	end
+end
+
 local function animate(state, root: BasePart, dt: number, now: number)
+	holdStood(state, root, now)
 	local model = state.model
 	local motors = state.motors
 	if state.track and not state.track.IsPlaying then
@@ -1331,7 +1355,10 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
 		local floor = floorUnder(state, root)
 		if floor then
-			FightAim.Clear(state.aimRig, floor, dt)
+			-- (a clip's Planted { from, to, hand }: that hand is down there on purpose then)
+			local stuck = state.pose and state.pose.Def.Planted
+			FightAim.Trail(state.aimRig, floor, dt, state.pose and state.pose.Def.Chin)
+			FightAim.Clear(state.aimRig, floor, dt, stuck and state.pose.LastT >= stuck[1] and state.pose.LastT <= stuck[2] and stuck[3] or nil)
 		end
 	end
 	-- and what it trails follows all of that: tail, tentacle, wingtips (a limp body's are the physics')
@@ -1460,6 +1487,14 @@ function NightmareAnimator:Start()
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
 	end
 
+	-- (and what the network laid on it since, before it is drawn)
+	RunService.PreRender:Connect(function()
+		for model, state in tracked do
+			if state.stood and model.PrimaryPart then
+				holdStood(state, model.PrimaryPart, os.clock())
+			end
+		end
+	end)
 	RunService.PreSimulation:Connect(function(dt)
 		local camera = Workspace.CurrentCamera
 		if not camera then

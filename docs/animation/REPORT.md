@@ -42,9 +42,11 @@ real throw and real knockouts. All four bosses were run through real encounters 
 - The spinning back kick and the knee clinch slide the standing foot 0.3 to 0.4.
 - The round jelly shin dips 0.2 under the floor in six abilities. The hound's paws and hammer dip 0.3 to 0.7 in
   some clips, and its tail up to 0.8 in the roll (the spider's 0.5).
-- Boss attacks go into the floor: mostly 0.2 to 0.7 studs, but the Titan's foot 1.1 to 1.4 in Magnet Uppercut,
-  Scrap Quake and Recover, the Beast's claws up to 1.0 at slams, and the Warden's blade 0.8 to 1.3 in four attacks
-  and 2.2 in Recover. During get-ups the Beast's back legs dip 1.2 to 1.8 for a moment (Titan's feet 1.2).
+- Boss clips against the floor, all 53 of the four bosses, breaks and deaths included (fixed 2026-12-23: feet were up to
+  1.4 under, the Warden's blade 1.3, the Maw's tentacles 2.3 and its jaws 8 while it lay broken or dead). Left: the
+  corners of the Titan's shins 0.4 to 0.65 in a crouch, its feet up to 0.7 and the Beast's claws 0.5 for a few frames.
+  On purpose: the Maw's face driven into the ground (Abyss Pools, Ink Tide) and its Burrow, and the Warden hanging
+  off its planted blade when broken.
 - Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
   round rounded pieces, so an upper bound).
 - Tentacle slams thrown with the left arm stop 0.7 to 0.8 above the floor on two legs.
@@ -52,7 +54,10 @@ real throw and real knockouts. All four bosses were run through real encounters 
   misses were not traced.
 
 ## Not tested
-- The Abyssal Maw's attacks were not measured against the floor, and its open phase was not filmed.
+- The Abyssal Maw's open phase was filmed once in a real fight (2026-12-23): Abyss Pools, Ink Tide and Devour landed.
+- Getting up, a floored Mirror Warden was sometimes thrown 4 to 7 studs for five frames (8 of 36 falls): its old, lying
+  places arrived after it had been stood up. Held upright on each client now: 0 of 32 as drawn. The Titan, the Beast and
+  the player's body never showed it in the falls measured, and it was not tested over a live network.
 - The ultimates were filmed on the hound only; on the other legs they were only measured.
 - An idle habit being dropped was measured for an attack, not for a hit or for walking off. The spider's and the
   wisp's self-started habits were not counted.
