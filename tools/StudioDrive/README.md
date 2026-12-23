@@ -26,10 +26,8 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `kicksheet.sh dir "Clip dur windup" ...` | plays clips client-side and tiles 20 frames of each |
 | cli_reach.luau | how near the floor each arm, the legs and the body come in every clip of `_G.CLIPS`: a slam should land ON it |
 | kofilm.sh + srv_ko.luau | films the test body being finished off (straight, heavy, upper, burn) |
-| kostill.sh + srv_kostill.luau | how still a beaten body lies: its speed and its fastest piece every 0.4 s ([KOS]) |
 | `ugkofilm.sh out bot\|mine [burn] [corner]` + `srv_ugko.luau` | finishes a fighter off in a real champion fight (KEEP_AI=true), filmed: how it lies ([UGKO]) and what the winner does ([UGWIN]) |
 | `srv_ugapart.luau` | how far the other fighter stands from a downed one, and once it is up ([APART]) |
-| chainfilm.sh | one clip on the test body, close, from any side |
 | cli_chains.luau | how tails, tentacles and wingtips trail in each clip: furthest bend, biggest turn in a frame, lowest point ([CHAIN]) |
 | `kostill.sh` + `srv_kostill.luau` | how still a beaten body lies: its speed and its fastest piece every 0.4 s ([KOS]) |
 | `chainfilm.sh` | one clip on the test body, close, from any side |
@@ -40,7 +38,12 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `srv_titan.luau` | server: a boss with no brain on the test floor (`_G.BOSS`, any of the four), named `LabBoss`; `_G.WALK` / `_G.WALK_SPEED` walk it round a square |
 | `labfilm.sh prefix ms "client Luau"` | films it doing something set off on the client (24 frames; `m` = the boss) |
 | `labdown.sh prefix back\|front\|left\|right` | floors it as a real fight would, films the fall and the get-up |
-| `cli_deep.luau` | plays `_G.CLIPS` on `_G.BODY`: what goes under the floor in each, and when; the biggest jump in a frame |
+| `cli_deep.luau` | plays `_G.CLIPS` on `_G.BODY`: what goes under the floor in each, and when; the biggest jump in a frame (`_G.HULLS`: rounded pieces by their own outline) |
+| `bossdeep.sh BossId` | every clip that boss has, against the floor (cli_deep; `ONLY=GetUp`: just those) |
+| `getupdeep.sh` | the five get-ups on the test body, against the floor |
+| `lie.sh BossId ... mine` + `srv_lie.luau` | floors a body all four ways: how far over it is every 0.2 s and which get-up it is given ([LIE]) |
+| `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
+| `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
 | `cli_getup.luau` / `srv_yawdown.luau` | jumps and dips through a get-up / how far a body turns while it is down |
 | `srv_fight.luau` | server: a REAL encounter with `_G.BOSS`: every attack in turn on the player, when each hit lands against its clip, then kills it (`_G.KILL_IN` an attack, `_G.KILL_AIR` in mid-leap) |
 | `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |

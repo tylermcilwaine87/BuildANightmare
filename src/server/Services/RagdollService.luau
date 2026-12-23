@@ -257,6 +257,8 @@ end
 local REST_AFTER, REST_TURN, REST_SLIDE = 0.45, 9, 3 -- seconds after the fall starts; share of its turn / slide lost per second
 local DEAD_STILL, DEAD_HELD = 0.7, 0.3
 local ROLL_TIME, ROLLED = 0.8, math.cos(math.rad(80))
+local ROLL_LIFT = 12 -- (studs a second up, to get its feet out from under it)
+local TIP_GIANT = 2.4 -- (a boss topples slowly: at the usual rate the Titan went on over onto its head)
 local TIP_AFTER, TIP_TILL, TIP_RATE, TIPPED = 0.3, 1.2, 4.5, math.cos(math.rad(65))
 local LIE_AFTER, LIE_STILL = 0.9, 7 -- (and then all its swinging: a heavy hammer hand bobbed at its shoulder's limit till the body was gone)
 local function bringToRest(model: Model, record, root: BasePart)
@@ -278,14 +280,14 @@ local function bringToRest(model: Model, record, root: BasePart)
 			end
 		end
 		-- (and two legs with a post or the ropes behind them folded straight down, and sat there bolt upright:
-		-- a beaten body goes on over, the way it was going, or onto its face if there is no room that way)
+		-- a body put down goes on over, the way it was going, or onto its face if there is no room that way)
 		local age = os.clock() - started
 		if record.Tip and age > TIP_AFTER then
 			if age > TIP_TILL or root.CFrame.UpVector.Y < TIPPED then
 				record.Tip = nil
 			else
 				local w = root.AssemblyAngularVelocity
-				root.AssemblyAngularVelocity = record.Tip * TIP_RATE + Vector3.new(0, w.Y, 0)
+				root.AssemblyAngularVelocity = record.Tip * (model:GetAttribute("KnockbackImmune") and TIP_GIANT or TIP_RATE) + Vector3.new(0, w.Y, 0)
 			end
 		end
 		if os.clock() - started < REST_AFTER or root.AssemblyLinearVelocity.Magnitude > 8 or root:GetNetworkOwner() ~= nil then
@@ -475,7 +477,15 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	end
 	lastDown[model] = now
 
-	local record = { Joints = {}, Parts = {}, Created = {}, Solid = {}, Dead = options and options.Dead, Roll = options and options.Roll }
+	-- FOUR LEGS prop a body up: pushed straight back it only sat down where it stood (live: the Storm Beast,
+	-- floored from any side, never leaned more than 6 degrees). Put down, it rolls onto its side, the way
+	-- the blow was going (options.Flip, a throw heels over head, has it over already)
+	local roll = options and options.Roll
+	if not roll and not (options and options.Flip) and direction and model:GetAttribute("Archetype") == "Quadruped" then
+		roll = direction:Dot(root.CFrame.RightVector) >= 0 and 5 or -5
+		throw = throw and Vector3.new(throw.X, math.max(throw.Y, ROLL_LIFT), throw.Z)
+	end
+	local record = { Joints = {}, Parts = {}, Created = {}, Solid = {}, Dead = options and options.Dead, Roll = roll }
 	for _, joint in model:GetDescendants() do
 		if joint:IsA("AnimationConstraint") and joint.Enabled and joint.Attachment0 and joint.Attachment1 then
 			-- avatars with Roblox's joint upgrade: reuse the joint's own attachments
@@ -538,8 +548,8 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	-- (options.Flip: a swept body rotates much faster, heels over head)
 	local spin = dir and Vector3.yAxis:Cross(dir) * (options and options.Flip or 7) * (options and options.SpinScale or 1) or nil
 
-	if options and options.Roll then
-		spin = root.CFrame.LookVector * options.Roll
+	if roll then
+		spin = root.CFrame.LookVector * roll
 	end
 
 	local length = duration or CFG.Duration
@@ -560,7 +570,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 		self.PlayerFX:FireClient(player, "Ragdoll", { Velocity = throw or Vector3.zero, Spin = spin, Duration = length })
 	elseif root:GetNetworkOwner() == nil then
 		RagdollService.Throw(model, throw or root.AssemblyLinearVelocity, spin or Vector3.zero)
-		if record.Dead and dir and not record.Roll and not (options and options.Flip) then
+		if dir and not record.Roll and not (options and options.Flip) then
 			local room = RaycastParams.new()
 			room.FilterType = Enum.RaycastFilterType.Exclude
 			room.FilterDescendantsInstances = { model }

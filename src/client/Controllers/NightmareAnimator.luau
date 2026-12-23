@@ -637,7 +637,6 @@ local function applyPose(state, now: number, dt: number)
 	if firstLeg and firstLeg.rest then
 		local core, legsJoint = state.motors.Joint_Core, state.motors.Joint_Legs
 		local hipSub = firstLeg.sub
-		local getUpRoot = state.model.PrimaryPart
 		if core and (legsJoint or hipSub) then
 			-- (the leg as it stands: L long, its hip H0 over the floor, its foot out0 from under the hip.
 			-- Live, the floor taken as a fixed hip depth less the leg had a 3.3-stud leg lying 1.6 deep)
@@ -703,23 +702,21 @@ local function applyPose(state, now: number, dt: number)
 				want += lay / n
 			end
 			local at = want - hips
-			-- (however it is turned, its middle lies on the floor, not in it)
-			if not state.coreDeep then
-				state.coreDeep = 0
-				local block = core.Part1
-				for _, part in block and state.model:GetDescendants() or {} do
-					if part:IsA("BasePart") and part.Transparency < 1 and part.Name:find("^Core") then
-						local s = part.Size
-						state.coreDeep = math.max(state.coreDeep, math.min(s.X, s.Y, s.Z) / 2)
-					end
-				end
-			end
-			local up = getUpRoot and getUpRoot.Position.Y + core.C0.Position.Y - floorUnder(state, getUpRoot)
-			if up then
-				at = Vector3.new(at.X, math.max(at.Y, state.coreDeep * 0.95 - up), at.Z)
-			end
 			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(at)) * core.Transform.Rotation
 		end
+	end
+	-- (however it is turned, it lies on the floor, not in it, and so do its arms)
+	local rising = state.action and state.action:sub(1, 5) == "GetUp"
+	local floorY = rising and state.model.PrimaryPart and floorUnder(state, state.model.PrimaryPart)
+	if floorY and state.motors.Joint_Core then
+		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+		local core = state.motors.Joint_Core
+		local up = FightAim.Prop(state.aimRig, floorY)
+		if up > 0 then
+			core.Transform = CFrame.new((state.model.PrimaryPart.CFrame * core.C0):VectorToObjectSpace(Vector3.new(0, up, 0))) * core.Transform
+		end
+		FightAim.Rest(state.aimRig, floorY, dt, not pose.Rested)
+		pose.Rested = true
 	end
 	-- a spin turns on the foot it stands on (def.Pivot = "L" | "R"), not round the body's middle:
 	-- the body is moved so that leg's hip stays put however far the clip turns it (live: the

@@ -39,6 +39,8 @@ local CREATURE = {
 	RightLeg = { "Sub_Legs_R", "Knee_R" },
 	FrontLeft = { "Sub_Legs_FL" },
 	FrontRight = { "Sub_Legs_FR" },
+	Tail = { "Joint_Tail" },
+	Trunk = { "Sub_Tail_1" }, -- (what the Mirror Warden has for legs)
 }
 local HANDLER = {
 	Left = { "LeftShoulder", "LeftElbow", Sizes = { "LeftUpperArm", "LeftLowerArm", "LeftHand" } },
@@ -521,6 +523,148 @@ function FightAim.Clear(rig, floorY: number, dt: number)
 		limb.Fold = fold
 		if fold > 1e-3 then
 			limb.Bend.Transform = CFrame.Angles(fold, 0, 0) * bend
+		end
+	end
+end
+
+-- everything that moves with `joint`: each joint from it outward (an elbow, a wrist with a blade on it), in
+-- order, with what it hangs from and the corners it carries
+local function outward(rig, joint)
+	local list, i = { { Joint = joint, Tips = tips(rig, joint) } }, 1
+	while i <= #list and #list < 8 do
+		local start = childPart(list[i].Joint)
+		for _, other in rig.Motors do
+			local from = other ~= joint and other.Name:sub(1, 6) ~= "Chain_" and parentPart(other)
+			if from and from == start then
+				table.insert(list, { Joint = other, On = i, Tips = tips(rig, other) })
+			end
+		end
+		i += 1
+	end
+	return list
+end
+
+-- GETTING UP: what it lies on is ON the floor, not in it, whichever side that is. The clips turn the body and
+-- are made for one build: live, the Scrap Titan came up off its side with a whole arm (8 studs) under the
+-- floor, the Storm Beast off its back with its chest 2.5 under. Returns how far the body must come up.
+function FightAim.Prop(rig, floorY: number): number
+	local core = rig.Motors.Joint_Core
+	local block = core and childPart(core)
+	if not block or not rig.Root then
+		return 0
+	end
+	if not rig.Trunk then
+		-- (the pieces that make its bulk: not every spike and bolt on it)
+		local most, pieces = 0, {}
+		local moved = {}
+		for _, joint in rig.Motors do
+			if joint ~= core and childPart(joint) then
+				moved[childPart(joint)] = true
+			end
+		end
+		for _, d in rig.Model:GetDescendants() do
+			if (d:IsA("Weld") or d:IsA("WeldConstraint")) and d.Part0 and d.Part1 then
+				local piece = d.Part0 == block and d.Part1 or d.Part1 == block and d.Part0
+				if piece and not moved[piece] and piece.Transparency < 1 then
+					local volume = piece.Size.X * piece.Size.Y * piece.Size.Z
+					most = math.max(most, volume)
+					table.insert(pieces, { At = block.CFrame:ToObjectSpace(piece.CFrame), Half = piece.Size / 2, Volume = volume, Square = piece:IsA("Part") and piece.Shape == Enum.PartType.Block })
+				end
+			end
+		end
+		if block.Transparency < 1 then
+			most = math.max(most, block.Size.X * block.Size.Y * block.Size.Z)
+			table.insert(pieces, { At = CFrame.identity, Half = block.Size / 2, Volume = block.Size.X * block.Size.Y * block.Size.Z, Square = block:IsA("Part") and block.Shape == Enum.PartType.Block })
+		end
+		rig.Trunk = {}
+		for _, piece in pieces do
+			if piece.Volume >= most * 0.04 then
+				table.insert(rig.Trunk, piece)
+			end
+		end
+	end
+	local at = rig.Root.CFrame * upper(core) * core.Transform * lower(core):Inverse()
+	local low = math.huge
+	for _, piece in rig.Trunk do
+		-- (a moulded piece as a rounded shape of that size: the corners of its box would hold it up off the
+		-- floor. A boss is built of real blocks, with real corners)
+		local c, h = at * piece.At, piece.Half
+		local x, y, z = c.RightVector.Y * h.X, c.UpVector.Y * h.Y, c.LookVector.Y * h.Z
+		low = math.min(low, c.Position.Y - (piece.Square and math.abs(x) + math.abs(y) + math.abs(z) or math.sqrt(x * x + y * y + z * z)))
+	end
+	return low < math.huge and math.max(floorY - SINK - low, 0) or 0
+end
+
+-- and an arm (or a tail) that would be under the floor lies along it: swung up from the shoulder, no further than it takes
+local REST_MOST, REST_RATE = math.rad(150), 14 -- (radians a second, letting it go again)
+function FightAim.Rest(rig, floorY: number, dt: number, fresh: boolean)
+	if not rig.Root then
+		return
+	end
+	for _, name in { "Left", "Right", "Tail", "Trunk" } do
+		local limb = limbOf(rig, name)
+		if not limb then
+			continue
+		end
+		limb.Outward = limb.Outward or outward(rig, limb.Joint)
+		local socket = rig.Root.CFrame
+		for _, joint in limb.Chain do
+			socket = socket * upper(joint) * joint.Transform * lower(joint):Inverse()
+		end
+		local joint = limb.Joint
+		socket = socket * upper(joint)
+		-- where every corner of it is now, from the shoulder
+		local frames, points, sum = {}, {}, Vector3.zero
+		for i, link in limb.Outward do
+			local j = link.Joint
+			frames[i] = (link.On and frames[link.On] * upper(j) or socket) * j.Transform * lower(j):Inverse()
+			for _, tip in link.Tips do
+				local v = frames[i] * tip - socket.Position
+				table.insert(points, v)
+				sum += v
+			end
+		end
+		if #points == 0 then
+			continue
+		end
+		local flat = Vector3.new(sum.X, 0, sum.Z) / #points
+		if flat.Magnitude < 0.3 then
+			local out = socket.RightVector * (name == "Right" and 1 or -1)
+			flat = Vector3.new(out.X, 0, out.Z)
+		end
+		local axis = flat.Magnitude > 0.05 and flat.Unit:Cross(Vector3.yAxis) or rig.Root.CFrame.RightVector
+		local floor = floorY - SINK - socket.Position.Y
+		local function lowest(angle: number): number
+			local turn, low = CFrame.fromAxisAngle(axis, angle), math.huge
+			for _, v in points do
+				low = math.min(low, (turn * v).Y)
+			end
+			return low
+		end
+		local want = 0
+		if lowest(0) < floor then
+			local bestLow, step = -math.huge, REST_MOST / 15
+			for i = 1, 15 do
+				local low = lowest(i * step)
+				if low > bestLow + 1e-3 then
+					want, bestLow = i * step, low
+				end
+				if low >= floor then
+					local under, over = (i - 1) * step, i * step
+					for _ = 1, 5 do
+						local mid = (under + over) / 2
+						if lowest(mid) >= floor then over = mid else under = mid end
+					end
+					want = over
+					break
+				end
+			end
+		end
+		local rest = fresh and want or limb.Rest or want
+		rest = want > rest and want or math.max(want, rest - REST_RATE * dt)
+		limb.Rest = rest
+		if rest > 1e-3 then
+			joint.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), rest) * joint.Transform
 		end
 	end
 end
