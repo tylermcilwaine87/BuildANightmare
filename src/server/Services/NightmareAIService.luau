@@ -570,6 +570,8 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 	local castToken = brain.castToken
 	local services = self.Services
 	local reach = brain.stats.Reach + (def.ExtraReach or 0)
+	local can = bodyCan(brain)
+	local hasGrip = can.BothArms or (can.Quad and can.Head) -- (two hands, or a beast's jaws)
 	local grabbed = nil
 	local groups = {} -- (the held body's parts and the collision groups they go back to)
 	local function release()
@@ -583,6 +585,15 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			local root = grabbed:FindFirstChild("HumanoidRootPart")
 			if root and root.Parent then
 				root.Anchored = false
+				-- (anchoring dropped who simulates it: the player driving it, or else the server. Left to
+				-- Roblox it went to the nearest player, and the server's knockback no longer moved it.)
+				local driver = grabbed:GetAttribute("PossessedBy")
+				pcall(root.SetNetworkOwner, root, driver and Players:GetPlayerByUserId(driver) or nil)
+			end
+			-- (it can act again now, not when the whole throw would have ended)
+			local heldBrain = brains[grabbed]
+			if heldBrain and heldBrain.heldUntil and heldBrain.busyUntil == heldBrain.heldUntil then
+				heldBrain.busyUntil = os.clock() + 0.1
 			end
 			grabbed:SetAttribute("Gripped", nil)
 			local grip = brain.model:FindFirstChild("Grip")
@@ -677,12 +688,32 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			-- the clinch: grab them on the first beat (only if they're really within reach) and
 			-- hold them for the rest
-			if def.Clinch and index == 1 and targetRoot and canClinch(target) then
+			-- (an Underground fighter only by a throw made for it, GrabFighters, and not mid-slip)
+			local ring = services.UndergroundFightService
+			local fighting = def.GrabFighters and ring:IsFighter(brain.model)
+			local grabbable = false
+			if def.Clinch and index == 1 and targetRoot then
+				if ring:IsFighter(target) then
+					grabbable = fighting and hasGrip and ring:CanBeGrabbed(target)
+				else
+					grabbable = canClinch(target)
+				end
+			end
+			if grabbable then
 				local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
 				if Util.FlatDistance(targetRoot.Position, brain.root.Position) - radius - brain.hitboxSize.Z / 2 <= reach + 0.5 then
 					grabbed = target
 					target:SetAttribute("Gripped", true)
 					targetRoot.Anchored = true
+					-- (whatever a held fighter was throwing stops, and it can't act till it's let go)
+					local heldBrain = brains[target]
+					if heldBrain then
+						self:DropGuard(heldBrain)
+						heldBrain.castToken += 1
+						heldBrain.heldUntil = os.clock() + (hits[#hits][1] - hit[1]) * speedScale + 0.1
+						heldBrain.busyUntil = heldBrain.heldUntil
+						services.PossessionService:AllowBurst(target, (hits[#hits][1] - hit[1]) * speedScale + 0.5)
+					end
 					for _, part in target:GetDescendants() do
 						if part:IsA("BasePart") then
 							groups[part] = part.CollisionGroup
@@ -695,6 +726,17 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					grip.Value = target
 					grip.Parent = brain.model
 				end
+			end
+			-- a throw that catches nobody: the arms close on air and it's wide open (or it was rocked
+			-- as it reached, and the grab never happened: there's nobody to slam)
+			if fighting and hasGrip and not grabbed then
+				brain.castToken += 1
+				if index > 1 then
+					return
+				end
+				brain.busyUntil = os.clock() + (def.Whiff or 0.5)
+				self:PlayAction(brain, "Gym_Bounce", 0.3, 0.6)
+				return
 			end
 			-- a HOLD (Savage Execution): held up in its hands, facing it, on every beat: the
 			-- face of the victim at Hold.Reach (where the headbutt lands), its upper body at
@@ -709,24 +751,32 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					brain.holdStandY = targetRoot.Position.Y
 				end
 				local standing = brain.holdStandY or targetRoot.Position.Y
-				local function holdAt(offset: Vector3, lifted: number?)
+				local function holdAt(offset: Vector3, lifted: number?, tilt: number?)
 					local at = (brain.root.CFrame * CFrame.new(offset.X, 0, offset.Z)).Position
 					local y = lifted or math.clamp(brain.root.Position.Y + hold.Height - targetRoot.Size.Y * 0.25, standing, standing + hold.Lift)
 					at = Vector3.new(at.X, y, at.Z)
-					return CFrame.lookAt(at, Vector3.new(brain.root.Position.X, at.Y, brain.root.Position.Z)) * targetRoot.CFrame:ToObjectSpace(target:GetPivot())
+					return CFrame.lookAt(at, Vector3.new(brain.root.Position.X, at.Y, brain.root.Position.Z)) * CFrame.Angles(math.rad(tilt or 0), 0, 0) * targetRoot.CFrame:ToObjectSpace(target:GetPivot())
 				end
 				-- CARRIED there, never put there (it used to jump between beats): from wherever it
 				-- is in front of the body to the next place, eased, turning with the body, arriving on
 				-- the next beat (a plain hold: hauled in over PULL_IN, then slung to Throw as the
 				-- throw is loaded, the last THROW_LOAD of the beat before it)
-				local function carry(offset: Vector3, lifted: number?, duration: number)
+				local function carry(offset: Vector3, lifted: number?, duration: number, tilt: number?)
 					local heldNow = grabbed
 					task.spawn(function()
 						local from = brain.root.CFrame:ToObjectSpace(target:GetPivot())
 						local started = os.clock()
 						while grabbed == heldNow and brain.carry == index and target.Parent and brain.root.Parent do
+							-- (the holder floored, stopped or gone, or the held one beaten: it drops there and then)
+							local heldHumanoid = target:FindFirstChildOfClass("Humanoid")
+							if brains[brain.model] ~= brain or brain.castToken ~= castToken or brain.humanoid.Health <= 0
+								or brain.model:GetAttribute("Ragdolled") or services.StatusService:IsStaggered(brain.model)
+								or not heldHumanoid or heldHumanoid.Health <= 0 then
+								release()
+								return
+							end
 							local k = math.min(1, (os.clock() - started) / math.max(duration, 0.01))
-							target:PivotTo((brain.root.CFrame * from):Lerp(holdAt(offset, lifted), k * k * (3 - 2 * k)))
+							target:PivotTo((brain.root.CFrame * from):Lerp(holdAt(offset, lifted, tilt), k * k * (3 - 2 * k)))
 							RunService.Heartbeat:Wait()
 						end
 					end)
@@ -736,7 +786,11 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					brain.carry = index
 					local nextPoint = hold.Path[index + 1]
 					if nextPoint and toNext then
-						carry(nextPoint, standing + nextPoint.Y, toNext)
+						if index + 1 == #hits then
+							-- (set down clear of the holder: two solid fighters let go inside each other burst apart)
+							nextPoint = Vector3.new(nextPoint.X, nextPoint.Y, math.min(nextPoint.Z, -(brain.hitboxSize.Z / 2 + radius + 0.3)))
+						end
+						carry(nextPoint, standing + nextPoint.Y, toNext, hold.Tilt and hold.Tilt[index + 1])
 					end
 				elseif index == 1 then
 					brain.carry = index
@@ -851,6 +905,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					HitDirection = throwDirection,
 					Crumple = options.Crumple,
 					Thrown = finalBlow or nil,
+					HoldBeat = grabbed == victim or nil, -- (Underground: a grab counts as one strike)
 					NoKnockdown = grabbed == victim, -- held in the clinch: rocked, not dropped
 					Stagger = 4 + 6 * hit[2],
 					Status = (index == #hits and elementOf(brain, def)) or rollOnHitStatus(brain, index == #hits and 3 or 1),

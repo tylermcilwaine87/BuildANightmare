@@ -138,7 +138,8 @@ function UndergroundFightService:KnockdownRule(attacker: Model?, target: Model, 
 	local why = (params.Launch and params.Thrown and "Launcher") or (params.UGCounter and "Counter") or (state.Gassed and "Gassed")
 		or (health <= KD.HurtHealth and "Hurt") or nil
 	if not why then
-		return false
+		-- (a slam puts them on the floor all the same, for a moment: no count, no points, no TKO)
+		return move and move.Floors and { Duration = move.Floors, Uncounted = true } or false
 	end
 	local downs = state.Downs + 1
 	local stop = (downs >= TKO.Knockdowns and "ThreeKnockdowns") or (health <= TKO.StopHealth and "Count") or nil
@@ -157,12 +158,15 @@ function UndergroundFightService:OnKnockdown(attacker: Model, target: Model, rul
 	if not state then
 		return
 	end
-	state.Downs += 1
 	state.Chain = ""
 	state.Current = nil
 	state.Buffered = nil
 	state.GuardWanted = false
 	self.Services.BlockService:Release(target)
+	if rule.Uncounted then
+		return
+	end
+	state.Downs += 1
 	local attackerState = fighters[attacker]
 	if rule.TKO then
 		target:SetAttribute("UGKO", true) -- (it stays down: the fight's been stopped)
@@ -243,6 +247,18 @@ function UndergroundFightService:DevState(model: Model, stamina: number?)
 	return { Stamina = state.Stamina, Gassed = state.Gassed, Chain = state.Chain, GuardLow = state.GuardLow, Counter = os.clock() < state.CounterUntil }
 end
 
+-- Studio (DevBridge): a fighter (a player, or a champion's model) throws the strike that `seq` ends in,
+-- as if the presses before it had landed. "SLLH" is the HEAVY THROW.
+function UndergroundFightService:DevThrow(who, seq: string)
+	local brain, state = self:Fighter(who)
+	if not brain or not RunService:IsStudio() then
+		return false
+	end
+	local now = os.clock()
+	state.Chain, state.ChainResetAt, state.PowerReadyAt, state.Stamina = seq:sub(1, -2), now + 1, 0, S.Max
+	return self:Throw(who, brain, state, seq:sub(-1), now)
+end
+
 -- Shown over the body it's about, to everyone watching (UndergroundController).
 function UndergroundFightService:Callout(model: Model, text: string, kind: string?)
 	local position = model:GetPivot().Position
@@ -317,6 +333,7 @@ function UndergroundFightService:CanAct(player: Player, brain): boolean
 	return not services.DuelService:IsFrozen(player)
 		and not services.UGChallengeService:IsFrozen(player)
 		and not brain.model:GetAttribute("Ragdolled")
+		and not brain.model:GetAttribute("Gripped") -- (held in a HEAVY THROW)
 		and not services.StatusService:IsStaggered(brain.model)
 		and not services.BlockService:IsBroken(brain.model)
 end
@@ -568,6 +585,34 @@ end
 -- Returns what's left of it (0: slipped or parried). May set params.Unblockable (it went round
 -- the guard) and params.UGCounter.
 ------------------------------------------------------------------------------------------
+-- It went past the head: the slip pays off once, a counter window.
+local function creditSlip(self, target: Model, targetState, now: number)
+	if not targetState.SlipCredited then
+		targetState.SlipCredited = true
+		targetState.CounterUntil = now + F.CounterWindow
+		self:Callout(target, "SLIPPED", "Good")
+		stat(self, targetState.Player, "Slips")
+	end
+end
+
+-- Can a HEAVY THROW catch this fighter right now? Not on the floor or only just up, not already
+-- held, and never one that's slipping it (that's the answer to it: guards and parries aren't).
+function UndergroundFightService:CanBeGrabbed(target: Model): boolean
+	local state = fighters[target]
+	local root = target:FindFirstChild("HumanoidRootPart")
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	local now = os.clock()
+	if not state or not root or root.Anchored or not humanoid or humanoid.Health <= 0
+		or target:GetAttribute("Ragdolled") or target:GetAttribute("Gripped") or now < state.GraceUntil then
+		return false
+	end
+	if now < state.SlipUntil then
+		creditSlip(self, target, state, now)
+		return false
+	end
+	return true
+end
+
 function UndergroundFightService:Incoming(attacker: Model?, target: Model, amount: number, params): number
 	local targetState = fighters[target]
 	if not targetState or not attacker then
@@ -582,12 +627,7 @@ function UndergroundFightService:Incoming(attacker: Model?, target: Model, amoun
 	end
 	-- SLIPPED: it went past the head
 	if now < targetState.SlipUntil then
-		if not targetState.SlipCredited then
-			targetState.SlipCredited = true
-			targetState.CounterUntil = now + F.CounterWindow
-			self:Callout(target, "SLIPPED", "Good")
-			stat(self, targetState.Player, "Slips")
-		end
+		creditSlip(self, target, targetState, now)
 		return 0
 	end
 	-- PARRIED: the guard came up right on it
@@ -632,7 +672,8 @@ function UndergroundFightService:Start()
 			publish(target, targetState)
 		end
 		local attackerState = attacker and fighters[attacker]
-		if attackerState and not params.WasGuarded then
+		-- (the early beats of a hold: the throw is called and counted once, when it lands)
+		if attackerState and not params.WasGuarded and not params.HoldBeat then
 			if params.UGCounter then
 				self:Callout(attacker, "COUNTER!", "Good")
 				stat(self, attackerState.Player, "Counters")

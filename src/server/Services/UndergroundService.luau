@@ -1564,14 +1564,15 @@ function UndergroundService:Start()
 		end
 		if match and duel:GetMatch(self.Services.CombatService:GetOwnerPlayer(target)) == match and attacker ~= target then
 			local side = match.Side[owner]
-			local power = params.Move and params.Move.Power and 1 or 0
+			local landed = params.HoldBeat and 0 or 1 -- (a grab is one strike, not one a beat)
+			local power = params.Move and params.Move.Power and landed or 0
 			for _, stats in { match.UG.Stats[side], late and match.UGMatch and match.UGMatch.Stats[side] or nil } do
 				stats.Damage += amount
-				stats.Landed += 1
+				stats.Landed += landed
 				stats.Power += power
 			end
 			if late and match.UGMatch then
-				match.UGMatch.Points[side] += amount + UG.Score.Landed
+				match.UGMatch.Points[side] += amount + UG.Score.Landed * landed
 			end
 		end
 	end)
