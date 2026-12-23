@@ -66,6 +66,7 @@ local BACK_KNEE = { Type = "Hinge", Lower = -130, Upper = 8, Friction = 8 }
 local ELBOW_KNEE = { Type = "Hinge", Lower = -8, Upper = 130, Friction = 8 }
 local SPLAYED_KNEE = { Type = "Ball", Cone = 40, Twist = 15, Friction = 8 }
 local CREATURE_ANKLE = { Type = "Ball", Cone = 35, Twist = 20, Friction = 4 }
+local CHAIN_LINK = { Type = "Ball", Cone = 80, Twist = 20, Friction = 0.4 } -- (a tail's, tentacle's, wing's lengths go limp: they fold under a body, and never prop it up)
 local DEFAULT_JOINT = { Type = "Ball", Cone = 55, Twist = 40, Friction = 10 }
 
 local LIMB_PHYSICS = PhysicalProperties.new(0.9, 0.9, 0.02, 1, 1) -- density, friction, elasticity
@@ -105,6 +106,8 @@ local function makeJoint(record, name: string, a0: Attachment, a1: Attachment)
 		else
 			spec = name:match("^Knee_F") and ELBOW_KNEE or BACK_KNEE
 		end
+	elseif name:match("^Chain_") then
+		spec = CHAIN_LINK
 	elseif name:match("^Ankle_") then
 		spec = CREATURE_ANKLE
 	end
@@ -190,21 +193,73 @@ local function letOverlap(model: Model, record)
 	end
 end
 
+-- A creature's pieces weigh nothing while it is animated (all its weight is the root's). Limp, that left a
+-- body of 42 jointed to limbs of nearly none, and nothing the solver did with them came to rest: hands and
+-- feet thrashed at 40 studs/s for as long as it lay there. So a limb has the weight of its size while it
+-- is limp: `LIMB_DENSITY`, and never so little beside the body that it flails, or so much that it drags it.
+local LIMB_DENSITY, LIMB_LEAST, LIMB_MOST = 0.35, 1.5, 12
+local function weigh(model: Model, record)
+	local holder, volume = {}, {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Weld") and d.Part0 and d.Part1 then
+			holder[d.Part1] = d.Part0
+		end
+	end
+	for part, saved in record.Parts do
+		if saved.Massless then
+			local on = holder[part] or part
+			volume[on] = (volume[on] or 0) + part.Size.X * part.Size.Y * part.Size.Z
+		end
+	end
+	for part, saved in record.Parts do
+		if saved.Massless then
+			local v = math.max(volume[holder[part] or part], 0.001)
+			local density = math.clamp(math.clamp(v * LIMB_DENSITY, LIMB_LEAST, LIMB_MOST) / v, 0.01, 50)
+			part.CustomPhysicalProperties = PhysicalProperties.new(density, LIMB_PHYSICS.Friction, LIMB_PHYSICS.Elasticity, 1, 1)
+			part.Massless = false
+		end
+	end
+end
+
 -- Once it is down it comes to REST: whatever turn about the upright it still has dies away, the way
 -- a heavy body's does against the floor. (Limbs jostling at their limits kept a downed body turning.
 -- Each piece only ever loses motion of its own: turning them all by the torso's spin, a noisy
 -- number, fed the jostling instead, and a downed hound took 3.5 s to lie still.)
 local REST_AFTER, REST_TURN, REST_SLIDE = 0.45, 9, 3 -- seconds after the fall starts; share of its turn / slide lost per second
+local DEAD_STILL, DEAD_HELD = 0.7, 0.3
+local ROLL_TIME, ROLLED = 0.8, math.cos(math.rad(80))
 local LIE_AFTER, LIE_STILL = 0.9, 7 -- (and then all its swinging: a heavy hammer hand bobbed at its shoulder's limit till the body was gone)
 local function bringToRest(model: Model, record, root: BasePart)
-	local started = os.clock()
+	local started, slow = os.clock(), 0
+	local rolling = record.Roll and root.CFrame.LookVector * record.Roll
 	local loop
 	loop = RunService.Heartbeat:Connect(function(dt)
 		if active[model] ~= record or not root.Parent then
 			loop:Disconnect()
 			return
 		end
+		-- (four legs and a barrel of a body land the right way up, and sat there: its middle keeps going over
+		-- till it is on its side, or has had its time)
+		if rolling then
+			if os.clock() - started > ROLL_TIME or root.CFrame.UpVector.Y < ROLLED then
+				rolling = nil
+			else
+				root.AssemblyAngularVelocity = rolling
+			end
+		end
 		if os.clock() - started < REST_AFTER or root.AssemblyLinearVelocity.Magnitude > 8 or root:GetNetworkOwner() ~= nil then
+			return
+		end
+		-- (a dead one, once down, is still for good: a hand trapped under it worked loose after two seconds
+		-- and it hopped)
+		-- (slow for a while, not just at the top of a bounce: held at the first slow moment, a hound froze
+		-- propped on a tentacle with its body off the ground)
+		slow = record.Dead and os.clock() - started > DEAD_STILL and root.AssemblyLinearVelocity.Magnitude < 1.2 and slow + dt or 0
+		if slow > DEAD_HELD then
+			for _, part in record.Loose do
+				part.Anchored = true
+			end
+			loop:Disconnect()
 			return
 		end
 		local turn, slide = math.exp(-REST_TURN * dt), math.exp(-REST_SLIDE * dt)
@@ -242,6 +297,7 @@ local function restore(model: Model, record)
 		if part.Parent then
 			part.CanCollide = saved.CanCollide
 			part.CustomPhysicalProperties = saved.Physics
+			part.Massless = saved.Massless
 		end
 	end
 	if not model.Parent then
@@ -329,7 +385,7 @@ end
 -- options: AllowImmune (a boss, floored by CombatService's odd-time roll), SpinScale (how
 -- fast it tips over: a huge body topples slowly), Flip (rad/s: a leg sweep's heels-over-
 -- head rotation instead of the usual tip-over), Dead (the blow that finished it: even a
--- hovering body drops), Roll (rad/s: over onto its right side, or its left below zero).
+-- hovering body drops), Roll (rad/s, kept up till it lies there: over onto its right side, or its left below zero).
 function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector3?, duration: number?, options): boolean
 	if active[model] or (model:GetAttribute("KnockbackImmune") and not (options and options.AllowImmune)) then
 		return false
@@ -351,7 +407,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	end
 	lastDown[model] = now
 
-	local record = { Joints = {}, Parts = {}, Created = {} }
+	local record = { Joints = {}, Parts = {}, Created = {}, Dead = options and options.Dead, Roll = options and options.Roll }
 	for _, joint in model:GetDescendants() do
 		if joint:IsA("AnimationConstraint") and joint.Enabled and joint.Attachment0 and joint.Attachment1 then
 			-- avatars with Roblox's joint upgrade: reuse the joint's own attachments
@@ -381,11 +437,12 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	for _, part in model:GetDescendants() do
 		local accessory = part:FindFirstAncestor("HeldWeapon") or part:FindFirstAncestor("FistRightHand") or part:FindFirstAncestor("FistLeftHand")
 		if part:IsA("BasePart") and part ~= root and (part.Transparency < 1 or part:GetAttribute("Gloved")) and not accessory then
-			record.Parts[part] = { CanCollide = part.CanCollide, Physics = part.CustomPhysicalProperties }
+			record.Parts[part] = { CanCollide = part.CanCollide, Physics = part.CustomPhysicalProperties, Massless = part.Massless }
 			part.CanCollide = true
 			part.CustomPhysicalProperties = LIMB_PHYSICS
 		end
 	end
+	weigh(model, record)
 	-- (nothing may hold it upright while it falls: a companion fighting has its facing align on, a
 	-- 1e7 torque, and live it dropped into the splits with its body bolt upright instead of going over)
 	for _, item in root:GetChildren() do

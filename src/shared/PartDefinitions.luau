@@ -104,6 +104,11 @@ local function symmetric(pivot: Vector3, rot: Vector3, rightPieces, sharedPieces
 	return groups, visual
 end
 
+-- a pair of wings fold at the wrist: the hand of each (`at` in the right wing's frame)
+local function hands(at: Vector3)
+	return { { Name = "R_Hand", Parent = "R", Base = "R", At = at }, { Name = "L_Hand", Parent = "L", Base = "L", At = at } }
+end
+
 -- Four legs (Quadruped): authored as the FRONT-RIGHT leg relative to its hip pivot;
 -- the same piece list is reused for back-right and mirrored for the left legs.
 local function quad(front: Vector3, back: Vector3, rightPieces)
@@ -409,6 +414,7 @@ define({
 	AnimationSet = "Tentacle",
 	-- a second bend halfway down (Sub_<Slot>_Fore): the tentacle can curl, wrap and whip
 	Groups = { Fore = { Pivot = V(0.8, -1.55, -0.2) } },
+	Chain = { { Name = "Fore2", Parent = "Fore", At = V(0.94, -2.2, -0.37) }, { Name = "Fore3", Parent = "Fore2", At = V(1.01, -2.85, -0.62) } },
 	Visual = {
 		ball(0.9, V(0.4, -0.5, 0), RGB(45, 25, 70)),
 		ball(0.8, V(0.7, -1.2, -0.1), RGB(50, 28, 78)),
@@ -530,6 +536,7 @@ do
 		PowerCost = 4,
 		AbilityId = "BatDive",
 		Groups = groups,
+		Chain = hands(V(0.97, 0.62, 0)),
 		Visual = visual,
 	})
 end
@@ -554,6 +561,7 @@ do
 		UltimateId = "VoidCollapse", -- signature: overrides the Core's ultimate
 		Source = "Crafting Forge / The Abyssal Maw",
 		Groups = groups,
+		Chain = hands(V(1.86, 1.17, 0)),
 		Visual = visual,
 	})
 end
@@ -570,6 +578,7 @@ define({
 	Stats = { Defence = 2, AttackPower = 2 },
 	PowerCost = 5,
 	AbilityId = "TailSweep",
+	Chain = { { Name = "2", At = V(0.11255, -0.22207, 1.41172) }, { Name = "3", Parent = "2", At = V(0.39336, -0.4193, 2.24492) } },
 	Visual = {
 		block(V(0.6, 0.6, 1.4), V(0, -0.1, 0.7), RGB(110, 115, 125), Mat.Metal),
 		block(V(0.5, 0.5, 1.4), V(0.25, -0.35, 1.95), RGB(100, 104, 112), Mat.Metal, { Rot = V(10, 25, 0) }),
@@ -872,6 +881,7 @@ do
 		UltimateId = "Supernova", -- signature: overrides the Core's ultimate
 		Source = "SHOP exclusive",
 		Groups = groups,
+		Chain = hands(V(1.56, 0.6, 0.08)),
 		Visual = visual,
 	})
 end
@@ -920,6 +930,7 @@ define({
 	Stats = { AttackPower = 6, AttackSpeed = 4, Defence = 2 },
 	PowerCost = 12,
 	AbilityId = "VenomSting",
+	Chain = { { Name = "2", At = V(0, 0.6, 1.6) }, { Name = "3", Parent = "2", At = V(0, 2.225, 2.075) }, { Name = "4", Parent = "3", At = V(0, 3.55, 1.175) } },
 	OnHit = { Status = "Poison", Chance = 0.4, ComboHit = 3 },
 	Source = "SHOP exclusive",
 	Visual = {

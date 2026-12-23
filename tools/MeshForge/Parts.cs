@@ -605,12 +605,25 @@ public static class Parts
 		var upperPts = new[] { V(0.1, 0.0, 0.0), V(0.4, -0.5, 0.0), V(0.7, -1.2, -0.1), V(0.82, -1.62, -0.22) };
 		var forePts = new[] { V(0.8, -1.5, -0.2), V(0.9, -1.9, -0.3), V(1.0, -2.6, -0.5), V(1.0, -3.2, -0.8), V(1.0, -3.55, -1.0) };
 		p.Add("Upper", Rgh(Tube(0.48, 0.37, upperPts), 0.02, 4, 131), RGB(45, 25, 70), "SmoothPlastic", null, 0.035, 1800);
-		p.Add("Fore", Rgh(Tube(0.36, 0.08, forePts), 0.015, 4, 132), RGB(58, 32, 90), "SmoothPlastic", "Fore", 0.03, 2200);
+		// (three lengths past the elbow, each on its own joint, their round ends overlapping: it coils)
+		V3 bend2 = V(0.94, -2.2, -0.37), bend3 = V(1.01, -2.85, -0.62);
+		p.Link("Fore2", bend2);
+		p.Link("Fore3", bend3);
+		V3 along2 = V(0.12, -0.7, -0.22), along3 = V(0.03, -0.62, -0.28);
+		var coil = Rgh(Tube(0.36, 0.08, forePts), 0.015, 4, 132);
+		double thick2 = 0.268, thick3 = 0.178;
+		var lengths = new Sdf[] {
+			U(0.02, Both(coil, new Half(bend2, along2), 0), Ball(bend2, thick2)),
+			U(0.02, Both(Both(coil, new Half(bend2, along2 * -1.0), 0), new Half(bend3, along3), 0), Ball(bend2, thick2 * 0.985), Ball(bend3, thick3)),
+			U(0.02, Both(coil, new Half(bend3, along3 * -1.0), 0), Ball(bend3, thick3 * 0.985)) };
+		var links = new[] { "Fore", "Fore2", "Fore3" };
+		for (int i = 0; i < 3; i++) p.Add(i == 0 ? "ForeA" : "Fore" + (i + 1), lengths[i], RGB(58, 32, 90), "SmoothPlastic", links[i], 0.025, i == 0 ? 1200 : 900);
 		// suckers on the front, glowing spots on the back
-		Func<V3[], double, double, Union[]> dress = (pts, r0, r1) =>
+		// (each on the length it sits on: `cuts` past the elbow)
+		Func<V3[], double, double, Half[], Union[]> dress = (pts, r0, r1, cuts) =>
 		{
-			var suckers = new Union(0);
-			var spots = new Union(0);
+			var o = new Union[2 * (cuts.Length + 1)];
+			for (int i = 0; i < o.Length; i++) o[i] = new Union(0);
 			var s = Shapes.Spline(pts, 4);
 			for (int i = 1; i < s.Count - 1; i++)
 			{
@@ -620,17 +633,23 @@ public static class Parts
 				front = (front - tan * front.Dot(tan)).Unit();
 				double sr = r * 0.32;
 				V3 c = s[i] + front * (r * 0.88);
+				int on = 0;
+				while (on < cuts.Length && cuts[on].D(s[i]) > 0) on++;
+				var suckers = o[on * 2];
+				var spots = o[on * 2 + 1];
 				suckers.Add(Cut(Ball(c, sr), Ball(c + front * sr * 0.7, sr * 0.62), 0.01));
 				if (i % 2 == 0) spots.Add(Ball(s[i] - front * (r * 0.92), r * 0.12));
 			}
-			return new[] { suckers, spots };
+			return o;
 		};
-		var up = dress(upperPts, 0.48, 0.37);
-		var fo = dress(forePts, 0.36, 0.08);
+		var up = dress(upperPts, 0.48, 0.37, new Half[0]);
+		var fo = dress(forePts, 0.36, 0.08, new[] { new Half(bend2, along2), new Half(bend3, along3) });
 		p.Add("Suckers", up[0], RGB(112, 72, 142), "SmoothPlastic", null, 0.02, 1200);
-		p.Add("ForeSuckers", fo[0], RGB(112, 72, 142), "SmoothPlastic", "Fore", 0.018, 1400);
+		for (int i = 0; i < 3; i++) p.Add(i == 0 ? "ForeSuckersA" : "ForeSuckers" + (i + 1), fo[i * 2], RGB(112, 72, 142), "SmoothPlastic", links[i], 0.016, 600);
 		p.Add("Spots", up[1], RGB(180, 90, 255), "Neon", null, 0.02, 300);
-		p.Add("Lure", U(0, fo[1], Ball(V(1.0, -3.62, -1.04), 0.15)), RGB(180, 90, 255), "Neon", "Fore", 0.018, 500);
+		p.Add("ForeSpotsA", fo[1], RGB(180, 90, 255), "Neon", "Fore", 0.018, 200);
+		p.Add("ForeSpots2", fo[3], RGB(180, 90, 255), "Neon", "Fore2", 0.016, 200);
+		p.Add("Lure3", U(0, fo[5], Ball(V(1.0, -3.62, -1.04), 0.15)), RGB(180, 90, 255), "Neon", "Fore3", 0.016, 400);
 		return p;
 	}
 
@@ -1026,15 +1045,20 @@ public static class Parts
 			Flat.Scallop(1.8, 0.35, 1.65, -0.3, 0.1, 0.8, 0),
 			Flat.Scallop(1.65, -0.3, 1.15, -0.6, 0.13, 0.8, 0),
 			Flat.Scallop(1.15, -0.6, 0.05, -0.35, 0.14, 0.8, 0));
-		p.AddPair("Membrane", Rgh(new Sheet(membrane, 0.06, 0.1, 0, 0, -0.7, 1.9, 0.7), 0.008, 8, 241), RGB(62, 40, 78), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 1800);
+		// (it folds at the wrist: the arm's skin to there, the hand's fingers and skin beyond)
+		V3 fold = V(0.97, 0.62, 0), outward = V(1, 0, 0);
+		p.Hands(fold);
+		Sdf skin = Rgh(new Sheet(membrane, 0.06, 0.1, 0, 0, -0.7, 1.9, 0.7), 0.008, 8, 241);
+		p.AddPair("MembraneArm", Both(skin, new Half(fold + outward * 0.02, outward), 0), RGB(62, 40, 78), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 1000);
+		p.AddPair("MembraneHand", Both(skin, new Half(fold, outward * -1.0), 0), RGB(62, 40, 78), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.018, 1200);
+		p.AddPair("BonesArm", U(0.04, Tube(0.09, 0.06, V(0, 0.5, 0), V(0.5, 0.6, 0), V(0.97, 0.62, 0))), RGB(35, 25, 40), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.016, 500);
 		var bones = U(0.04,
-			Tube(0.09, 0.06, V(0, 0.5, 0), V(0.5, 0.6, 0), V(1.0, 0.62, 0)),
 			Ball(V(1.0, 0.62, 0), 0.08),
 			Horn(V(1.0, 0.66, 0), V(1.06, 0.82, -0.02), V(0.95, 0.92, -0.06), 0.045, 0.006),
 			Tube(0.045, 0.018, V(1.0, 0.62, 0), V(1.42, 0.55, 0), V(1.8, 0.35, 0)),
 			Tube(0.045, 0.018, V(1.0, 0.62, 0), V(1.38, 0.15, 0), V(1.65, -0.3, 0)),
 			Tube(0.04, 0.018, V(1.0, 0.62, 0), V(1.12, 0.0, 0), V(1.15, -0.6, 0)));
-		p.AddPair("Bones", bones, RGB(35, 25, 40), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.016, 1200);
+		p.AddPair("BonesHand", bones, RGB(35, 25, 40), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.016, 900);
 		return p;
 	}
 
@@ -1053,16 +1077,21 @@ public static class Parts
 			Flat.Scallop(2.85, -1.05, 1.9, -1.15, 0.22, 1.5, 0),
 			Flat.Scallop(1.9, -1.15, 0.1, -0.6, 0.25, 1.5, 0),
 			Flat.Circle(0.65, -0.12, 0.08), Flat.Circle(2.35, 0.12, 0.12), Flat.Circle(1.55, -0.72, 0.07), Flat.Circle(3.0, -0.48, 0.09)), 0.03, 6, 251);
-		p.AddPair("Membrane", new Sheet(membrane, 0.07, 0.12, 0, 0, -1.3, 3.6, 1.3), RGB(26, 12, 46), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.02, 3000);
+		V3 fold = V(1.86, 1.17, 0), outward = V(1, 0, 0);
+		p.Hands(fold);
+		Sdf skin = new Sheet(membrane, 0.07, 0.12, 0, 0, -1.3, 3.6, 1.3);
+		p.AddPair("MembraneArm", Both(skin, new Half(fold + outward * 0.02, outward), 0), RGB(26, 12, 46), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.02, 1700);
+		p.AddPair("MembraneHand", Both(skin, new Half(fold, outward * -1.0), 0), RGB(26, 12, 46), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.02, 1900);
 		var bones = U(0.05,
-			Tube(0.13, 0.08, V(0, 0.85, 0), V(1.0, 1.15, 0), wrist),
+			Ball(fold, 0.1), Tube(0.09, 0.08, fold, wrist),
 			Ball(wrist, 0.12),
 			Tube(0.07, 0.03, wrist, V(2.75, 1.15, 0), V(3.45, 0.95, 0)),
 			Tube(0.07, 0.03, wrist, V(2.8, 0.45, 0), V(3.35, -0.15, 0)),
 			Tube(0.065, 0.03, wrist, V(2.5, 0.05, 0), V(2.85, -1.05, 0)),
 			Tube(0.06, 0.03, wrist, V(2.0, 0.0, 0), V(1.9, -1.15, 0)),
 			Horn(V(2.05, 1.28, 0), V(2.2, 1.55, -0.05), V(2.05, 1.72, -0.12), 0.07, 0.01));
-		p.AddPair("Bones", Rgh(bones, 0.008, 8, 252), RGB(36, 26, 52), "Slate", new[] { "R" }, new[] { "L" }, true, 0.02, 2000);
+		p.AddPair("BonesArm", Rgh(Tube(0.13, 0.088, V(0, 0.85, 0), V(1.0, 1.15, 0), fold), 0.008, 8, 252), RGB(36, 26, 52), "Slate", new[] { "R" }, new[] { "L" }, true, 0.02, 800);
+		p.AddPair("BonesHand", Rgh(bones, 0.008, 8, 252), RGB(36, 26, 52), "Slate", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.02, 1600);
 		var veins = U(0.02,
 			Tube(0.05, 0.03, V(0.3, 0.6, 0), V(1.2, 0.3, 0), V(2.2, -0.2, 0), V(2.75, -0.85, 0)),
 			Tube(0.045, 0.03, V(0.4, 0.2, 0), V(1.2, -0.3, 0), V(1.85, -0.95, 0)),
@@ -1073,7 +1102,8 @@ public static class Parts
 			Horn(V(3.35, -0.15, 0), V(3.5, -0.25, 0), V(3.55, -0.4, -0.03), 0.045, 0.006),
 			Horn(V(2.85, -1.05, 0), V(2.92, -1.2, 0), V(2.85, -1.32, -0.03), 0.045, 0.006),
 			Horn(V(1.9, -1.15, 0), V(1.92, -1.3, 0), V(1.82, -1.4, -0.03), 0.04, 0.006));
-		p.AddPair("Veins", veins, RGB(170, 90, 255), "Neon", new[] { "R" }, new[] { "L" }, true, 0.016, 1600);
+		p.AddPair("VeinsArm", Both(veins, new Half(fold + outward * 0.02, outward), 0), RGB(170, 90, 255), "Neon", new[] { "R" }, new[] { "L" }, true, 0.016, 900);
+		p.AddPair("VeinsHand", Both(veins, new Half(fold, outward * -1.0), 0), RGB(170, 90, 255), "Neon", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.016, 1100);
 		var mount = U(0.06,
 			Ell(V(0, 0.2, 0.15), V(0.45, 0.42, 0.25)),
 			Horn(V(0, 0.45, 0.25), V(0, 0.8, 0.42), V(0, 0.95, 0.7), 0.1, 0.012),
@@ -1112,12 +1142,18 @@ public static class Parts
 			double t = i / 7.0;
 			coverts.Add(Flat.Leaf(0.2 + t * 2.3, 0.33 + t * 0.38, -45 + t * 25, 0.75, 0.13));
 		}
-		p.AddPair("Primaries", Rgh(new Sheet(Flat.Union(prims.ToArray()), 0.06, 0.1, 0, 1.3, -1.0, 4.0, 1.2), 0.006, 9, 261), RGB(255, 186, 48), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 2600);
+		p.AddPair("Primaries", Rgh(new Sheet(Flat.Union(prims.ToArray()), 0.06, 0.1, 0, 1.3, -1.0, 4.0, 1.2), 0.006, 9, 261), RGB(255, 186, 48), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.018, 2600);
 		p.AddPair("Secondaries", Rgh(new Sheet(Flat.Union(secs.ToArray()), 0.06, 0.1, 0.05, 0.0, -1.25, 2.4, 0.8), 0.006, 9, 262), RGB(240, 112, 30), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 2200);
-		p.AddPair("Coverts", Rgh(new Sheet(Flat.Union(coverts.ToArray()), 0.06, 0.1, 0.1, 0.0, -0.5, 3.1, 1.0), 0.006, 9, 263), RGB(200, 48, 20), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 1800);
-		p.AddPair("Flames", new Sheet(Flat.Union(tips.ToArray()), 0.085, 0.1, 0, 2.6, -0.5, 4.0, 1.2), RGB(255, 222, 92), "Neon", new[] { "R" }, new[] { "L" }, true, 0.016, 600);
+		// (the primaries are its hand: they fold back and spread at the wrist)
+		V3 fold = V(1.56, 0.6, 0.08), outward = V(1, 0, 0);
+		p.Hands(fold);
+		Sdf covert = Rgh(new Sheet(Flat.Union(coverts.ToArray()), 0.06, 0.1, 0.1, 0.0, -0.5, 3.1, 1.0), 0.006, 9, 263);
+		p.AddPair("CovertsArm", Both(covert, new Half(fold + outward * 0.02, outward), 0), RGB(200, 48, 20), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 1100);
+		p.AddPair("CovertsHand", Both(covert, new Half(fold, outward * -1.0), 0), RGB(200, 48, 20), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.018, 1100);
+		p.AddPair("Flames", new Sheet(Flat.Union(tips.ToArray()), 0.085, 0.1, 0, 2.6, -0.5, 4.0, 1.2), RGB(255, 222, 92), "Neon", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.016, 600);
 		var arm = Ribbed(0.11, 0.05, 9, 0.08, V(0, 0.25, 0.06), V(0.8, 0.45, 0.08), V(1.6, 0.6, 0.08), V(2.65, 0.73, 0.06));
-		p.AddPair("Arm", Rgh(arm, 0.008, 8, 264), RGB(150, 30, 20), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.02, 1000);
+		p.AddPair("ArmA", U(0.02, Both(Rgh(arm, 0.008, 8, 264), new Half(fold, outward), 0), Ball(fold, 0.07)), RGB(150, 30, 20), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.018, 700);
+		p.AddPair("ArmHand", U(0.02, Both(Rgh(arm, 0.008, 8, 264), new Half(fold, outward * -1.0), 0), Ball(fold, 0.068)), RGB(150, 30, 20), "SmoothPlastic", new[] { "R_Hand" }, new[] { "L_Hand" }, true, 0.018, 500);
 		var mount = U(0.08,
 			Ell(V(0, 0.2, 0.15), V(0.45, 0.45, 0.32)),
 			Horn(V(0, 0.5, 0.2), V(0, 0.82, 0.32), V(0, 0.95, 0.55), 0.12, 0.012),
@@ -1139,23 +1175,34 @@ public static class Parts
 		Sdf pipe = Shapes.Path(pts, 0.32, 0.22, 8, 5, 0.06);
 		pipe = Cut(pipe, Ball(V(0.35, 0.1, 1.2), 0.22), 0.08);
 		pipe = Cut(pipe, Cone(V(0.6, -0.52, 2.8), V(0.68, -0.55, 3.1), 0.14, 0.14), 0.02);   // the open end
-		p.Add("Pipe", Rgh(pipe, 0.006, 4, 271), RGB(110, 115, 125), "Metal", null, 0.03, 2200);
 		var s = Shapes.Spline(pts, 8);
-		var clamps = new Union(0);
+		// (three lengths of pipe, sleeved into each other under the clamps)
+		V3 join2 = s[13], join3 = s[22];
+		V3 way2 = (s[14] - s[12]).Unit(), way3 = (s[23] - s[21]).Unit();
+		p.Link("2", join2);
+		p.Link("3", join3);
+		Sdf worn = Rgh(pipe, 0.006, 4, 271);
+		p.Add("PipeA", U(0.02, Both(worn, new Half(join2, way2), 0), Ball(join2, 0.27)), RGB(110, 115, 125), "Metal", null, 0.026, 1000);
+		p.Add("Pipe2", U(0.02, Both(Both(worn, new Half(join2, way2 * -1.0), 0), new Half(join3, way3), 0), Ball(join3, 0.235)), RGB(110, 115, 125), "Metal", "2", 0.026, 1000);
+		p.Add("Pipe3", Both(worn, new Half(join3, way3 * -1.0), 0), RGB(110, 115, 125), "Metal", "3", 0.026, 900);
+		var rings = new[] { new Union(0), new Union(0), new Union(0) };
 		foreach (int i in new[] { 4, 13, 22, 29 })
 		{
+			var clamps = rings[i < 13 ? 0 : i < 22 ? 1 : 2];
 			V3 tan = (s[i + 1] - s[i - 1]).Unit();
 			// tilt a ring (axis Y) onto the pipe's direction
 			double pitch = Math.Atan2(tan.Z, tan.Y) * 180 / Math.PI, yaw = Math.Atan2(tan.X, Math.Sqrt(tan.Y * tan.Y + tan.Z * tan.Z)) * 180 / Math.PI;
 			double t = (double)i / (s.Count - 1);
 			clamps.Add(Ring(s[i], 0.32 + (0.22 - 0.32) * Math.Pow(t, 0.9) - 0.005, 0.065, R(pitch, 0, -yaw)));
 		}
-		p.Add("Clamps", clamps, RGB(70, 72, 82), "Metal", null, 0.02, 1400);
+		p.Add("ClampsA", rings[0], RGB(70, 72, 82), "Metal", null, 0.018, 400);
+		p.Add("Clamps2", rings[1], RGB(70, 72, 82), "Metal", "2", 0.018, 400);
+		p.Add("Clamps3", rings[2], RGB(70, 72, 82), "Metal", "3", 0.018, 700);
 		// two cones flattened into a blade standing upright along the tail's line
 		var blade = Both(U(0.05,
 			Cone(V(0.5, -0.5, 2.55), V(1.0, -0.68, 3.55), 0.3, 0.02),
 			Cone(V(0.55, -0.4, 2.65), V(0.82, -0.12, 3.25), 0.18, 0.01)), Box(V(0.72, -0.45, 3.05), V(0.05, 1.0, 1.0), 0.02, R(0, 26.6, 0)), 0);
-		p.Add("Blade", Rgh(blade, 0.01, 7, 273), RGB(172, 176, 186), "Metal", null, 0.018, 900);
+		p.Add("Blade", Rgh(blade, 0.01, 7, 273), RGB(172, 176, 186), "Metal", "3", 0.018, 900);
 		return p;
 	}
 
@@ -1166,10 +1213,15 @@ public static class Parts
 		var p = new PartSpec("ScorpionTail");
 		var centres = new[] { V(0, -0.1, 0.55), V(0, 0.25, 1.3), V(0, 0.95, 1.9), V(0, 1.8, 2.15), V(0, 2.65, 2.0), V(0, 3.35, 1.5), V(0, 3.75, 0.85) };
 		var mid = V(0, 1.9, 0.9);
-		var plates = new Union(0.03);
-		var joints = new Union(0.05);
+		// (four lengths: two plates, two, two, then the last with the sac and the sting. Each turns on the
+		// dark ball between two plates, under their overlap)
+		var links = new[] { null, "2", "3", "4" };
+		for (int j = 1; j < 4; j++) p.Link(links[j], (centres[j * 2 - 1] + centres[j * 2]) * 0.5);
+		var plate = new[] { new Union(0.03), new Union(0.03), new Union(0.03), new Union(0.03) };
+		var ball = new[] { new Union(0.05), new Union(0.05), new Union(0.05) };
 		for (int i = 0; i < centres.Length; i++)
 		{
+			var plates = plate[i / 2];
 			V3 c = centres[i];
 			V3 tan = (centres[Math.Min(i + 1, centres.Length - 1)] - centres[Math.Max(i - 1, 0)]).Unit();
 			double ang = Math.Atan2(-tan.Y, tan.Z) * 180 / Math.PI;
@@ -1181,13 +1233,16 @@ public static class Parts
 			plates.Add(Ell(c - tan * (r * 0.45), V(r * 1.02, r * 0.86, r * 0.35), R(ang, 0, 0)));
 			plates.Add(Ell(c + outv * (r * 0.38), V(r * 0.62, r * 0.5, r * 1.05), R(ang, 0, 0)));
 			plates.Add(Cone(c + outv * (r * 0.7), c + outv * (r + 0.22) - tan * 0.12, 0.08, 0.01));  // ridge spike
-			if (i < centres.Length - 1) joints.Add(Ball((c + centres[i + 1]) * 0.5, r * 0.62));
+			if (i < centres.Length - 1) ball[i / 2].Add(Ball((c + centres[i + 1]) * 0.5, r * 0.62));
 		}
-		p.Add("Plates", Rgh(plates, 0.008, 5, 281), RGB(104, 74, 42), "Slate", null, 0.03, 3600);
-		p.Add("Joints", Rgh(joints, 0.01, 6, 283), RGB(52, 36, 22), "Slate", null, 0.03, 1000);
+		for (int j = 0; j < 4; j++)
+		{
+			p.Add(j == 0 ? "PlatesA" : "Plates" + (j + 1), Rgh(plate[j], 0.008, 5, 281), RGB(104, 74, 42), "Slate", links[j], 0.028, j == 3 ? 700 : 1100);
+			if (j < 3) p.Add(j == 0 ? "JointsA" : "Joints" + (j + 1), Rgh(ball[j], 0.01, 6, 283), RGB(52, 36, 22), "Slate", links[j], 0.025, 400);
+		}
 		var sac = Rgh(U(0.12, Ell(V(0, 3.85, 0.22), V(0.3, 0.34, 0.4), R(20, 0, 0)), Ball(V(0, 3.82, 0.55), 0.22)), 0.015, 5, 284);
-		p.Add("Venom", sac, RGB(120, 220, 70), "Neon", null, 0.025, 800);
-		p.Add("Stinger", Horn(V(0, 3.75, -0.05), V(0, 3.75, -0.5), V(0, 3.3, -0.62), 0.16, 0.012), RGB(26, 24, 26), "Slate", null, 0.02, 600);
+		p.Add("Venom", sac, RGB(120, 220, 70), "Neon", "4", 0.025, 800);
+		p.Add("Stinger", Horn(V(0, 3.75, -0.05), V(0, 3.75, -0.5), V(0, 3.3, -0.62), 0.16, 0.012), RGB(26, 24, 26), "Slate", "4", 0.02, 600);
 		return p;
 	}
 }

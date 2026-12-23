@@ -13,6 +13,7 @@
 	  Core_Root          helper part, Motor6D "Joint_Core" from the root
 	  <Slot>_Root        helper part at each socket, Motor6D "Joint_<Slot>" from Core_Root
 	  <Slot>_<Group>     sub-joint helpers (legs, wings), Motor6D "Sub_<Slot>_<Group>"
+	  <Slot>_<Link>      a tail's, tentacle's or wing's next length, Motor6D "Chain_<Slot>_<Link>"
 	  Legs_<Leg>_Shin / _Foot   a sculpted leg's knee and ankle, Motor6D "Knee_<Leg>" / "Ankle_<Leg>"
 	  <Slot>_<n>         visual pieces, welded to their joint helper. Massless, no
 	                     collision, no queries, no touch.
@@ -253,6 +254,15 @@ local function buildSlotGeometry(model: Model, slot: string, def, slotRoot: Base
 					end
 				end
 			end
+		end
+		-- WHAT TRAILS (def.Chain): a tail's next length, a tentacle's, the hand of a wing, each on
+		-- "Chain_<Slot>_<Name>" from the one before. The client moves them (Chains): they follow.
+		for _, link in def.Chain or {} do
+			local at = (mirror or link.Base == "L") and mirrorPos(link.At) or link.At
+			local jointCF = (link.Base and groupFrames[link.Base] or frameCF) * CFrame.new(at * scale)
+			local linkRoot = newHelper(slot .. "_" .. link.Name, jointCF, model)
+			motor("Chain_" .. slot .. "_" .. link.Name, groupRoots[link.Parent] or slotRoot, linkRoot, jointCF)
+			groupRoots[link.Name], groupFrames[link.Name] = linkRoot, jointCF
 		end
 		for index, item in sculpted do
 			local entry = item.Entry

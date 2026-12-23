@@ -1126,15 +1126,15 @@ local ABILITY = {
 		},
 		Keys = {
 			{ T = 0 },
-			{ T = 0.28, Joint_CorePos = { 0, 0, 0.3 }, Joint_Core = { 10, 0, 0 }, Joint_Head = { 6, 0, 0 }, Joint_Tail = { 28, 0, 0 }, Sub_Legs_L = { -10, 0, 0 }, Sub_Legs_R = { 14, 0, 0 } },
-			{ T = 0.45, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.2, -0.5 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -60, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
-			{ T = 0.6, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
-			{ T = 0.67, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -63, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
-			{ T = 0.84, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
-			{ T = 0.91, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -63, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
-			{ T = 1.08, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
-			{ T = 1.15, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -64, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
-			{ T = 1.28, Joint_CorePos = { 0, -0.25, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -10, 0, 0 }, Joint_Tail = { -66, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
+			{ T = 0.28, Joint_CorePos = { 0, 0, 0.3 }, Joint_Core = { 10, 0, 0 }, Joint_Head = { 6, 0, 0 }, Joint_Tail = { 28, 0, -10 }, Chain_Tail = { -12, 0, 0 }, Sub_Legs_L = { -10, 0, 0 }, Sub_Legs_R = { 14, 0, 0 } },
+			{ T = 0.45, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.2, -0.5 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -60, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
+			{ T = 0.6, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
+			{ T = 0.67, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -63, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
+			{ T = 0.84, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
+			{ T = 0.91, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -63, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
+			{ T = 1.08, Joint_CorePos = { 0, -0.18, -0.48 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { -8, 0, 0 }, Joint_Tail = { -53, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 28, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } },
+			{ T = 1.15, Ease = "Snap", Stop = true, Joint_CorePos = { 0, -0.24, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -9, 0, 0 }, Joint_Tail = { -64, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
+			{ T = 1.28, Joint_CorePos = { 0, -0.25, -0.55 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -10, 0, 0 }, Joint_Tail = { -66, 0, -26 }, Chain_Tail = { 14, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -22, 0, 0 } },
 			{ T = 1.35, Ease = "Snap", Stop = true, Joint_CorePos = { 0, 0, -0.1 }, Joint_Core = { 8, 0, 0 }, Joint_Head = { 6, 0, 0 }, Joint_Tail = { -10, 0, 0 }, Sub_Legs_L = { 10, 0, 0 }, Sub_Legs_R = { -4, 0, 0 } },
 			{ T = 1.55, Joint_CorePos = { 0, 0, 0 }, Joint_Core = { 2, 0, 0 }, Joint_Tail = { 10, 0, 0 } },
 			{ T = 1.8 },
@@ -2964,8 +2964,8 @@ end
 POSES.Biped.GetUp_Front = getUp(-1, nil, 1.5, { { 1.05, "StepL" }, { 1.3, "StepR" } }, FRONT_KEYS)
 -- off its BACK: sit up on the hands, lean forward over the feet and rise
 POSES.Biped.GetUp_Back = getUp(1, nil, 1.55, { { 1.1, "StepL" }, { 1.35, "StepR" } }, {
-	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 86, 0, 0 }, Joint_Head = { -20, 0, 0 }, Joint_RightArm = { 10, 0, 35 }, Joint_LeftArm = { 10, 0, -35 } },
-	{ T = 0.32, Rise = { 0.06, 0, 0 }, Joint_Core = { 30, 0, 0 }, Joint_Head = { -12, 0, 0 }, Joint_RightArm = { -55, 0, 20 }, Joint_LeftArm = { -55, 0, -20 } },
+	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 86, 0, 0 }, Joint_Tail = { 0, 80, 0 }, Joint_Head = { -20, 0, 0 }, Joint_RightArm = { 10, 0, 35 }, Joint_LeftArm = { 10, 0, -35 } },
+	{ T = 0.32, Rise = { 0.06, 0, 0 }, Joint_Core = { 30, 0, 0 }, Joint_Tail = { 0, 60, 0 }, Joint_Head = { -12, 0, 0 }, Joint_RightArm = { -55, 0, 20 }, Joint_LeftArm = { -55, 0, -20 } },
 	{ T = 0.7, Rise = { 0.4, 0, 0 }, Joint_Core = { -22, 0, 0 }, Joint_Head = { 4, 0, 0 }, Joint_RightArm = { 45, 0, 18 }, Joint_LeftArm = { 45, 0, -18 } },
 	{ T = 1.05, Rise = { 0.85, 0, 0 }, Joint_Core = { -8, 0, 0 }, Joint_RightArm = { 20, 0, 10 }, Joint_LeftArm = { 20, 0, -10 } },
 	{ T = 1.35, Rise = { 1, 0, 0 } },
@@ -2996,11 +2996,14 @@ local function quadSide(sign: number)
 end
 POSES.Quadruped.GetUp_SideL = quadSide(1)
 POSES.Quadruped.GetUp_SideR = quadSide(-1)
-POSES.Quadruped.GetUp_Back = getUp(nil, nil, 1.35, { { 0.35, "Land" }, { 0.8, "StepL" }, { 0.95, "StepR" } }, {
-	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 0, 0, 165 }, Joint_Head = { 0, 0, -20 } },
-	{ T = 0.35, Rise = { 0.12, 0, 0 }, Joint_Core = { 0, 0, 60 }, Joint_Head = { -10, 0, -14 } },
-	{ T = 0.75, Rise = { 0.7, 0, 0 }, Joint_Core = { 0, 0, 10 } },
-	{ T = 1.05, Rise = { 1, 0, 0 }, Joint_Core = { 0, 0, -4 }, Joint_Head = { 0, 10, 0 } },
+-- (off its back it lies tipped right back, legs in the air: a heave with the head, and it rocks forward
+-- onto its front feet and up)
+POSES.Quadruped.GetUp_Back = getUp(nil, nil, 1.35, { { 0.5, "Land" }, { 0.8, "StepL" }, { 0.95, "StepR" } }, {
+	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 80, 0, 0 }, Joint_Head = { -14, 0, 0 }, Joint_Tail = { 0, 80, 0 } },
+	{ T = 0.22, Rise = { 0, 0, 0 }, Joint_Core = { 88, 0, 0 }, Joint_Head = { 22, 0, 0 }, Joint_Tail = { 0, 80, 0 } },
+	{ T = 0.5, Rise = { 0.2, 0, 0 }, Joint_Core = { 30, 0, 0 }, Joint_Head = { -26, 0, 0 }, Joint_Tail = { 0, 45, 0 } },
+	{ T = 0.78, Rise = { 0.65, 0, 0 }, Joint_Core = { -10, 0, 0 }, Joint_Head = { 6, 0, 0 }, Joint_Tail = { 0, -12, 0 } },
+	{ T = 1.05, Rise = { 1, 0, 0 }, Joint_Core = { 3, 0, 0 }, Joint_Head = { 0, 10, 0 } },
 	{ T = 1.35, Rise = { 1, 0, 0 } },
 })
 POSES.Quadruped.GetUp_Front = getUp(nil, nil, 1.0, { { 0.6, "StepL" }, { 0.75, "StepR" } }, {

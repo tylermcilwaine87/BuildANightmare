@@ -69,6 +69,16 @@ public class PartSpec
 			GroupPivots[leg + "_Foot"] = GroupPivots[leg]; GroupRots[leg + "_Foot"] = GroupRots[leg];
 		}
 	}
+	// a link of a chain that bends (a tail's next length, a tentacle's, the hand of a wing): it turns
+	// at `at`, in the part's frame, or in the frame of the group `inside`
+	public void Link(string name, V3 at, string inside = null)
+	{
+		LimbOffset[name] = at;
+		GroupPivots[name] = inside != null ? GroupPivots[inside] : new V3(0, 0, 0);
+		GroupRots[name] = inside != null ? GroupRots[inside] : new V3(0, 0, 0);
+	}
+	// the hand of each of a pair of wings, folding at `at` (the right one's frame)
+	public void Hands(V3 at) { Link("R_Hand", at, "R"); Link("L_Hand", new V3(-at.X, at.Y, at.Z), "L"); }
 	public void Group(string name, V3 pivot, V3 rot) { GroupPivots[name] = pivot; GroupRots[name] = rot; }
 	public void Group(string name, V3 pivot) { Group(name, pivot, new V3(0, 0, 0)); }
 	// authored in the PART frame
@@ -202,6 +212,7 @@ public static class Program
 			}
 			lua.AppendLine("\t},");
 			totalTris += partTris;
+			foreach (var link in part.LimbOffset) Console.WriteLine("   joint " + link.Key + " at " + F(link.Value.X) + ", " + F(link.Value.Y) + ", " + F(link.Value.Z));
 			Console.WriteLine(string.Format("== {0}: {1} triangles on the body", part.Id, partTris));
 			File.WriteAllText(Path.Combine(outDir, part.Id + ".obj"), obj.ToString());
 			foreach (var it in renderItems)

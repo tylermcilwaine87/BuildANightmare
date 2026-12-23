@@ -362,7 +362,8 @@ local function tips(rig, joint)
 	end
 	local others = {}
 	for _, joint in rig.Motors do
-		others[joint] = true
+		-- (what trails from it, a tentacle's coils, is part of it: Chains)
+		others[joint] = joint.Name:sub(1, 6) ~= "Chain_" or nil
 	end
 	local links = {}
 	for _, d in rig.Model:GetDescendants() do

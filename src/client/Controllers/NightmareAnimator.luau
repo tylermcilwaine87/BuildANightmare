@@ -39,6 +39,7 @@ local BOSS_POSES = require(script.Parent:WaitForChild("BossPoses"))
 local SHARED_SUBS = { Sub_RightArm_Fore = true, Sub_LeftArm_Fore = true, Sub_Head_Jaw = true }
 local BossMotion = require(script.Parent:WaitForChild("BossMotion"))
 local FightAim = require(script.Parent:WaitForChild("FightAim"))
+local Chains = require(script.Parent:WaitForChild("Chains"))
 local RingCraft = require(script.Parent:WaitForChild("RingCraft"))
 local Gait = require(script.Parent:WaitForChild("Gait"))
 
@@ -552,6 +553,16 @@ local function clipPose(state)
 	end
 end
 
+local function humanoidOf(state): Humanoid?
+	return state.model:FindFirstChildOfClass("Humanoid")
+end
+
+-- the floor it stands on (or hovers over). (Not the legs' own `floor`: with knees that is its ankles' height)
+local function floorUnder(state, root: BasePart): number?
+	local humanoid = humanoidOf(state)
+	return humanoid and root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
+end
+
 local function applyPose(state, now: number, dt: number)
 	local pose = state.pose
 	local def = pose.Def
@@ -598,6 +609,10 @@ local function applyPose(state, now: number, dt: number)
 		end
 		return
 	end
+	if jointsOf(def).Chain_Tail then -- (not a joint: how its tail is curled, Chains)
+		local x, y, z = angleAt(def, "Chain_Tail", t)
+		state.trail = Vector3.new(math.rad(x), math.rad(y), math.rad(z))
+	end
 	for joint in jointsOf(def) do
 		local motor = state.motors[joint]
 		if motor then
@@ -615,6 +630,7 @@ local function applyPose(state, now: number, dt: number)
 	if firstLeg and firstLeg.rest then
 		local core, legsJoint = state.motors.Joint_Core, state.motors.Joint_Legs
 		local hipSub = firstLeg.sub
+		local getUpRoot = state.model.PrimaryPart
 		if core and (legsJoint or hipSub) then
 			-- (the leg as it stands: L long, its hip H0 over the floor, its foot out0 from under the hip.
 			-- Live, the floor taken as a fixed hip depth less the leg had a 3.3-stud leg lying 1.6 deep)
@@ -680,6 +696,21 @@ local function applyPose(state, now: number, dt: number)
 				want += lay / n
 			end
 			local at = want - hips
+			-- (however it is turned, its middle lies on the floor, not in it)
+			if not state.coreDeep then
+				state.coreDeep = 0
+				local block = core.Part1
+				for _, part in block and state.model:GetDescendants() or {} do
+					if part:IsA("BasePart") and part.Transparency < 1 and part.Name:find("^Core") then
+						local s = part.Size
+						state.coreDeep = math.max(state.coreDeep, math.min(s.X, s.Y, s.Z) / 2)
+					end
+				end
+			end
+			local up = getUpRoot and getUpRoot.Position.Y + core.C0.Position.Y - floorUnder(state, getUpRoot)
+			if up then
+				at = Vector3.new(at.X, math.max(at.Y, state.coreDeep * 0.95 - up), at.Z)
+			end
 			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(at)) * core.Transform.Rotation
 		end
 	end
@@ -839,16 +870,6 @@ end
 ------------------------------------------------------------------------------------------
 -- Per-frame animation
 ------------------------------------------------------------------------------------------
-local function humanoidOf(state): Humanoid?
-	return state.model:FindFirstChildOfClass("Humanoid")
-end
-
--- the floor it stands on (or hovers over). (Not the legs' own `floor`: with knees that is its ankles' height)
-local function floorUnder(state, root: BasePart): number?
-	local humanoid = humanoidOf(state)
-	return humanoid and root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
-end
-
 local function animate(state, root: BasePart, dt: number, now: number)
 	local model = state.model
 	local motors = state.motors
@@ -1234,6 +1255,11 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		if floor then
 			FightAim.Clear(state.aimRig, floor, dt)
 		end
+	end
+	-- and what it trails follows all of that: tail, tentacle, wingtips (a limp body's are the physics')
+	if not model:GetAttribute("Ragdolled") then
+		Chains.Step(state, root.CFrame, dt, now)
+		state.trail = nil
 	end
 end
 
