@@ -334,12 +334,14 @@ local function bodyCan(brain)
 		Head = model:FindFirstChild("Joint_Head", true) ~= nil,
 		Tail = model:FindFirstChild("Joint_Tail", true) ~= nil,
 		Tentacle = model:GetAttribute("RightArmSet") == "Tentacle", -- (a Shadow Tentacle right arm)
+		LeftTentacle = model:GetAttribute("LeftArmSet") == "Tentacle",
 	}
 end
 
 local function canThrow(def, can): boolean
 	for _, need in { "Arms", "BothArms", "Legs", "Quad", "Head", "Tail", "Tentacle" } do
-		if def[need] and not can[need] then
+		-- (a move that takes hold with the tentacle does it with whichever arm that is)
+		if def[need] and not can[need] and not (need == "Tentacle" and def.TentacleHold and can.LeftTentacle) then
 			return false
 		end
 	end

@@ -39,7 +39,8 @@ real throw and real knockouts. All four bosses were run through real encounters 
   sprinting 3 to 53%, turning 15 to 59%, depending on the legs; standing up to 24% on one spider run. The offline
   simulation (`GAIT_RESULTS.txt`) shows none at 60 fps; at 30 fps, walking in a circle, up to 11%.
 - The Scrap Titan slips on corners (78% of steps over 0.1, worst 0.3).
-- The spinning back kick and the knee clinch slide the standing foot 0.3 to 0.4.
+- The spinning back kick slides the standing foot 0.11 to 0.14 and the knee clinch 0.04 to 0.12 (six runs each,
+  2026-12-23; they were 0.3 to 0.4 before the feet were reworked for the bosses).
 - The round jelly shin dips 0.2 under the floor in six abilities. The hound's paws and hammer dip 0.3 to 0.7 in
   some clips, and its tail up to 0.8 in the roll (the spider's 0.5).
 - Boss clips against the floor, all 53 of the four bosses, breaks and deaths included (fixed 2026-12-23: feet were up to
@@ -49,7 +50,9 @@ real throw and real knockouts. All four bosses were run through real encounters 
   off its planted blade when broken.
 - Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
   round rounded pieces, so an upper bound).
-- Tentacle slams thrown with the left arm stop 0.7 to 0.8 above the floor on two legs.
+- The tentacle slam's arm stops 0.7 to 0.8 above the floor because an enemy is in it: thrown for real, the enemy is
+  carried up to 7 studs and let go 0.7 above the floor, thrown down (both sides; jelly and hound on the left). The
+  companion never threw it with a tentacle on the left arm only; it does now.
 - Boss attacks that seemed to miss were traced (2026-12-23). Kaleidoscope and Thunder Maul had been aimed at the
   Nightmare, which the test did not watch; Thunderstorm scatters its bolts on purpose. Storm Charge and Reactor Rush had
   a real gap: their hit ended where the boss's middle stops, 3 studs inside the arena's radius, so anyone against the
