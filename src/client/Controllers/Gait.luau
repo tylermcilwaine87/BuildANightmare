@@ -986,7 +986,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local headTarget = clamp(yawRate * 0.16, -0.6, 0.6) + g.glance - yaw
 	local glanceK = MotionProfiles.Lerp(idle.GlanceSpeed, bulk) ^ 2
 	g.headYaw, g.headYawV = spring(g.headYaw, g.headYawV, headTarget, glanceK, 2 * sqrt(glanceK) * 0.9, dt)
-	out.headPitch = -pitch * (quad and -0.6 or 0.6)
+	out.headPitch = -pitch * 0.6 -- (it stays level as the body leans, on four legs as on two)
 	out.headYaw = g.headYaw
 	out.headRoll = -roll * 0.6
 

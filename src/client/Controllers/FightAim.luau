@@ -346,4 +346,108 @@ function FightAim.Grip(rig, held: Model, weight: number, only: string?)
 	end
 end
 
+-- KEEPING OUT OF THE FLOOR. Bodies are built from any parts: a long hammer arm on short legs, or a
+-- clip that stoops low, puts the hand through the ground (measured: up to 1.7 studs). A forearm that
+-- would go through folds up at the elbow by just as much as clears it, so a blow at the ground lands ON it.
+local SINK = 0.12 -- how far it may press in
+local FOLD_MAX = math.rad(110)
+local FOLD_RATE = 22 -- radians a second: never a snap
+-- the corners of everything the elbow carries, in the frame of the part it hangs from
+local function tips(rig, limb)
+	local start = childPart(limb.Bend)
+	if not start then
+		return {}
+	end
+	local others = {}
+	for _, joint in rig.Motors do
+		others[joint] = true
+	end
+	local links = {}
+	for _, d in rig.Model:GetDescendants() do
+		if (d:IsA("JointInstance") or d:IsA("WeldConstraint")) and not others[d] and d.Part0 and d.Part1 then
+			links[d.Part0] = links[d.Part0] or {}
+			links[d.Part1] = links[d.Part1] or {}
+			table.insert(links[d.Part0], d.Part1)
+			table.insert(links[d.Part1], d.Part0)
+		end
+	end
+	local out, seen, stack = {}, { [start] = true }, { start }
+	while #stack > 0 do
+		local part = table.remove(stack)
+		if part.Transparency < 1 then
+			local at, half = start.CFrame:ToObjectSpace(part.CFrame), part.Size / 2
+			for i = 0, 7 do
+				table.insert(out, at * Vector3.new(i % 2 == 0 and -half.X or half.X, i % 4 < 2 and -half.Y or half.Y, i < 4 and -half.Z or half.Z))
+			end
+		end
+		for _, other in links[part] or {} do
+			if not seen[other] then
+				seen[other] = true
+				table.insert(stack, other)
+			end
+		end
+	end
+	return out
+end
+
+function FightAim.Clear(rig, floorY: number, dt: number)
+	if not rig.Root then
+		return
+	end
+	for _, name in { "Left", "Right" } do
+		local limb = limbOf(rig, name)
+		if not limb or not limb.Bend then
+			continue
+		end
+		limb.Tips = limb.Tips or tips(rig, limb)
+		local frame = rig.Root.CFrame
+		for _, joint in limb.Chain do
+			frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
+		end
+		frame = frame * upper(limb.Joint) * limb.Joint.Transform * lower(limb.Joint):Inverse() * upper(limb.Bend)
+		local bend, inner = limb.Bend.Transform, lower(limb.Bend):Inverse()
+		local fold = limb.Fold or 0
+		local want = 0
+		if frame.Position.Y - limb.Length < floorY or fold > 0 then
+			local function lowest(angle: number): number
+				local at, low = frame * CFrame.Angles(angle, 0, 0) * bend * inner, math.huge
+				for _, tip in limb.Tips do
+					low = math.min(low, (at * tip).Y)
+				end
+				return low
+			end
+			local floor = floorY - SINK
+			if lowest(0) < floor then
+				-- the first fold that clears it, else the one that comes nearest to
+				local best, bestLow, step = 0, -math.huge, FOLD_MAX / 10
+				for i = 1, 10 do
+					local low = lowest(i * step)
+					if low > bestLow then
+						best, bestLow = i * step, low
+					end
+					if low >= floor then
+						local under, over = (i - 1) * step, i * step
+						for _ = 1, 5 do
+							local mid = (under + over) / 2
+							if lowest(mid) >= floor then
+								over = mid
+							else
+								under = mid
+							end
+						end
+						best = over
+						break
+					end
+				end
+				want = best
+			end
+		end
+		fold += math.clamp(want - fold, -FOLD_RATE * dt, FOLD_RATE * dt)
+		limb.Fold = fold
+		if fold > 1e-3 then
+			limb.Bend.Transform = CFrame.Angles(fold, 0, 0) * bend
+		end
+	end
+end
+
 return FightAim

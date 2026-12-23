@@ -53,9 +53,10 @@ local function mirrored(def)
 	end
 	return out
 end
--- A move for a FOUR-LEGGED body (a Common clip is authored on a biped): on a quadruped the
--- head hangs off the front of the body, so its pitch runs the other way (+X tips the snout
--- down); the front legs do what a biped's legs do, the hind legs brace against them.
+-- A move for a FOUR-LEGGED body (a Common clip is authored on a biped): the front legs do what a
+-- biped's legs do, the hind legs brace against them. The head turns as it does on two legs: +X lifts
+-- the snout (measured on the live hound: +30 points it 30 degrees up. This used to flip it, so every
+-- head snapped back by a blow nodded into it, and a dive looked at the floor).
 local function forQuadruped(def)
 	local out = { Duration = def.Duration, Curve = def.Curve, Keys = {}, Markers = def.Markers }
 	for _, key in def.Keys do
@@ -63,8 +64,6 @@ local function forQuadruped(def)
 		for name, v in key do
 			if type(v) ~= "table" then
 				continue
-			elseif name == "Joint_Head" then
-				k[name] = { -v[1], v[2], v[3] }
 			elseif name == "Sub_Legs_L" or name == "Sub_Legs_R" then
 				local side = name:sub(-1)
 				k["Sub_Legs_F" .. side] = v
@@ -1933,8 +1932,8 @@ do
 end
 -- PREDATOR RUSH II: after the slam, nose down onto them where they fell, bite, and rip away.
 POSES.Quadruped.Combo_PredatorRushII = extend(POSES.Quadruped.Combo_PredatorRush, 1.45, 2.6, {
-	{ T = 1.65, Joint_CorePos = { 0, 0.23, -1.2 }, Joint_Core = { -40, 0, 0 }, Joint_Head = { 85, 0, 0 }, Sub_Head_Jaw = { -50, 0, 0 }, Sub_Legs_FL = { 50, 0, 0 }, Sub_Legs_FR = { 50, 0, 0 }, Sub_Legs_BL = { 12, 0, 0 }, Sub_Legs_BR = { 12, 0, 0 } },
-	{ T = 1.82, Joint_CorePos = { 0, 0.23, -1.2 }, Joint_Core = { -42, 0, 0 }, Joint_Head = { 90, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 50, 0, 0 }, Sub_Legs_FR = { 50, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 } },
+	{ T = 1.65, Joint_CorePos = { 0, 0.23, -1.2 }, Joint_Core = { -40, 0, 0 }, Joint_Head = { -4, 0, 0 }, Sub_Head_Jaw = { -50, 0, 0 }, Sub_Legs_FL = { 50, 0, 0 }, Sub_Legs_FR = { 50, 0, 0 }, Sub_Legs_BL = { 12, 0, 0 }, Sub_Legs_BR = { 12, 0, 0 } },
+	{ T = 1.82, Joint_CorePos = { 0, 0.23, -1.2 }, Joint_Core = { -42, 0, 0 }, Joint_Head = { -18, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 50, 0, 0 }, Sub_Legs_FR = { 50, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 } },
 	{ T = 2.05, Joint_CorePos = { 0, 0.25, -0.5 }, Joint_Core = { -10, 25, 0 }, Joint_Head = { 20, 40, 10 }, Sub_Head_Jaw = { -30, 0, 0 }, Sub_Legs_FL = { 20, 0, 0 }, Sub_Legs_FR = { 20, 0, 0 }, Sub_Legs_BL = { -4, 0, 0 }, Sub_Legs_BR = { -4, 0, 0 } },
 	{ T = 2.35, Joint_CorePos = { 0, 0.19, -0.3 }, Joint_Core = { -4, 0, 0 }, Joint_Head = { 0, 0, 0 }, Sub_Head_Jaw = { -6, 0, 0 } },
 	{ T = 2.6 },
@@ -2491,7 +2490,7 @@ POSES.Stance = {
 	Biped = BOXER,
 	Floating = { Joint_CorePos = { 0, 0, 0 }, Joint_Core = { -6, -10, 0 }, Joint_Head = { -8, 10, 0 }, Joint_RightArm = { 50, 0, -50 }, Sub_RightArm_Fore = { 95, 0, 0 }, Joint_LeftArm = { 55, 0, 45 }, Sub_LeftArm_Fore = { 95, 0, 0 } },
 	-- stalking: shoulders down, head level and pointed at them, tail up, ready to spring
-	Quadruped = { Joint_CorePos = { 0, -0.12, 0 }, Joint_Core = { -5, 0, 0 }, Joint_Head = { -6, 0, 0 }, Sub_Legs_FL = { 10, 0, 0 }, Sub_Legs_FR = { -4, 0, 0 }, Sub_Legs_BL = { -6, 0, 0 }, Sub_Legs_BR = { 8, 0, 0 }, Joint_Tail = { -16, 0, 0 },
+	Quadruped = { Joint_CorePos = { 0, -0.12, 0 }, Joint_Core = { -5, 0, 0 }, Joint_Head = { 3, 0, 0 }, Sub_Legs_FL = { 10, 0, 0 }, Sub_Legs_FR = { -4, 0, 0 }, Sub_Legs_BL = { -6, 0, 0 }, Sub_Legs_BR = { 8, 0, 0 }, Joint_Tail = { -16, 0, 0 },
 		Joint_RightArm = { 50, 0, -40 }, Sub_RightArm_Fore = { 95, 0, 0 }, Joint_LeftArm = { 55, 0, 40 }, Sub_LeftArm_Fore = { 90, 0, 0 } },
 }
 -- a clip that starts or ends on "rest" starts and ends in the stance instead (or the blend
@@ -2619,7 +2618,7 @@ local RAGE = {
 		},
 	},
 }
--- the same moves on FOUR LEGS (the head pitch runs the other way: +X tips the snout down)
+-- the same moves on FOUR LEGS (+X lifts the snout, as on two)
 local QS = POSES.Stance.Quadruped
 local function qpose(t: number, change)
 	return at(t, QS, change)
@@ -2662,9 +2661,9 @@ local RAGE_QUAD = {
 		Markers = { { 0.26, "Whoosh" }, { 0.34, "JawSnap" } },
 		Keys = {
 			qpose(0),
-			qpose(0.18, { Joint_CorePos = { 0, -0.35, 0.15 }, Joint_Core = { -8, 0, 0 }, Joint_Head = { 30, 0, 0 }, Sub_Head_Jaw = { -38, 0, 0 }, Sub_Legs_FL = { -10, 0, 0 }, Sub_Legs_FR = { -10, 0, 0 }, Sub_Legs_BL = { 22, 0, 0 }, Sub_Legs_BR = { 22, 0, 0 } }),
-			qblow(0.34, { Joint_CorePos = { 0, 0.45, -0.85 }, Joint_Core = { 20, 0, 0 }, Joint_Head = { -42, 0, 0 }, Sub_Head_Jaw = { 4, 0, 0 }, Sub_Legs_FL = { 46, 0, 0 }, Sub_Legs_FR = { 46, 0, 0 }, Sub_Legs_BL = { -26, 0, 0 }, Sub_Legs_BR = { -26, 0, 0 } }),
-			qpose(0.55, { Joint_CorePos = { 0, 0.4, -0.7 }, Joint_Core = { 24, 0, 0 }, Joint_Head = { -30, 0, 0 }, Sub_Head_Jaw = { -14, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 } }),
+			qpose(0.18, { Joint_CorePos = { 0, -0.35, 0.15 }, Joint_Core = { -8, 0, 0 }, Joint_Head = { -28, 0, 0 }, Sub_Head_Jaw = { -38, 0, 0 }, Sub_Legs_FL = { -10, 0, 0 }, Sub_Legs_FR = { -10, 0, 0 }, Sub_Legs_BL = { 22, 0, 0 }, Sub_Legs_BR = { 22, 0, 0 } }),
+			qblow(0.34, { Joint_CorePos = { 0, 0.45, -0.85 }, Joint_Core = { 20, 0, 0 }, Joint_Head = { 42, 0, 0 }, Sub_Head_Jaw = { 4, 0, 0 }, Sub_Legs_FL = { 46, 0, 0 }, Sub_Legs_FR = { 46, 0, 0 }, Sub_Legs_BL = { -26, 0, 0 }, Sub_Legs_BR = { -26, 0, 0 } }),
+			qpose(0.55, { Joint_CorePos = { 0, 0.4, -0.7 }, Joint_Core = { 24, 0, 0 }, Joint_Head = { 30, 0, 0 }, Sub_Head_Jaw = { -14, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 } }),
 			qpose(0.85, { Joint_CorePos = { 0, 0, -0.3 } }),
 			qpose(1.1),
 		},
@@ -2677,8 +2676,8 @@ local RAGE_QUAD = {
 			qpose(0),
 			qpose(0.2, { Joint_CorePos = { 0, 0.2, 0.3 }, Joint_Core = { 12, 0, 0 }, Joint_Head = { -10, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 } }),
 			qpose(0.38, { Joint_CorePos = { 0, 1.1, 0.45 }, Joint_Core = { 38, 0, 0 }, Joint_Head = { -26, 0, 0 }, Sub_Head_Jaw = { -30, 0, 0 }, Sub_Legs_FL = { 105, 0, 0 }, Sub_Legs_FR = { 95, 0, 0 }, Sub_Legs_BL = { -30, 0, 0 }, Sub_Legs_BR = { -30, 0, 0 }, Joint_Tail = { -30, 0, 0 } }),
-			qblow(0.52, { Joint_CorePos = { 0, -0.55, -0.8 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { 20, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 28, 0, 0 }, Sub_Legs_FR = { 28, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 }, Joint_Tail = { 10, 0, 0 } }),
-			qpose(0.85, { Joint_CorePos = { 0, -0.45, -0.75 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { 14, 0, 0 }, Sub_Legs_FL = { 24, 0, 0 }, Sub_Legs_FR = { 24, 0, 0 }, Sub_Legs_BL = { 12, 0, 0 }, Sub_Legs_BR = { 12, 0, 0 } }),
+			qblow(0.52, { Joint_CorePos = { 0, -0.55, -0.8 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { -14, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 28, 0, 0 }, Sub_Legs_FR = { 28, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 }, Joint_Tail = { 10, 0, 0 } }),
+			qpose(0.85, { Joint_CorePos = { 0, -0.45, -0.75 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { -8, 0, 0 }, Sub_Legs_FL = { 24, 0, 0 }, Sub_Legs_FR = { 24, 0, 0 }, Sub_Legs_BL = { 12, 0, 0 }, Sub_Legs_BR = { 12, 0, 0 } }),
 			qpose(1.1, { Joint_CorePos = { 0, -0.05, -0.3 } }),
 			qpose(1.4),
 		},
@@ -2691,10 +2690,10 @@ local RAGE_QUAD = {
 			qpose(0),
 			qpose(0.16, { Joint_CorePos = { 0, -0.2, -0.6 }, Joint_Core = { -10, 0, 0 }, Joint_Head = { -6, 0, 0 }, Sub_Head_Jaw = { -55, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { -20, 0, 0 }, Sub_Legs_BR = { -20, 0, 0 } }),
 			qblow(0.3, { Joint_CorePos = { 0, -0.25, -0.9 }, Joint_Core = { -14, 0, 0 }, Joint_Head = { 8, 0, 0 }, Sub_Head_Jaw = { 2, 0, 0 }, Sub_Legs_FL = { 36, 0, 0 }, Sub_Legs_FR = { 36, 0, 0 }, Sub_Legs_BL = { -26, 0, 0 }, Sub_Legs_BR = { -26, 0, 0 } }),
-			qpose(0.6, { Joint_CorePos = { 0, 0.3, -0.2 }, Joint_Core = { 16, 0, 0 }, Joint_Head = { -30, 0, 0 }, Sub_Head_Jaw = { 2, 0, 0 }, Sub_Legs_FL = { 60, 0, 0 }, Sub_Legs_FR = { 60, 0, 0 }, Sub_Legs_BL = { -20, 0, 0 }, Sub_Legs_BR = { -20, 0, 0 } }),
-			qpose(0.96, { Joint_CorePos = { 0, 0.9, 0.3 }, Joint_Core = { 34, 0, 0 }, Joint_Head = { -44, 0, 0 }, Sub_Head_Jaw = { 2, 0, 0 }, Sub_Legs_FL = { 95, 0, 0 }, Sub_Legs_FR = { 95, 0, 0 }, Sub_Legs_BL = { -30, 0, 0 }, Sub_Legs_BR = { -30, 0, 0 }, Joint_Tail = { -30, 0, 0 } }),
-			qblow(1.12, { Joint_CorePos = { 0, -0.6, -0.9 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { 34, 0, 0 }, Sub_Head_Jaw = { -20, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 }, Joint_Tail = { 10, 0, 0 } }),
-			qpose(1.45, { Joint_CorePos = { 0, -0.4, -0.7 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { 22, 0, 0 }, Sub_Head_Jaw = { -10, 0, 0 } }),
+			qpose(0.6, { Joint_CorePos = { 0, 0.3, -0.2 }, Joint_Core = { 16, 0, 0 }, Joint_Head = { 22, 0, 0 }, Sub_Head_Jaw = { 2, 0, 0 }, Sub_Legs_FL = { 60, 0, 0 }, Sub_Legs_FR = { 60, 0, 0 }, Sub_Legs_BL = { -20, 0, 0 }, Sub_Legs_BR = { -20, 0, 0 } }),
+			qpose(0.96, { Joint_CorePos = { 0, 0.9, 0.3 }, Joint_Core = { 34, 0, 0 }, Joint_Head = { 30, 0, 0 }, Sub_Head_Jaw = { 2, 0, 0 }, Sub_Legs_FL = { 95, 0, 0 }, Sub_Legs_FR = { 95, 0, 0 }, Sub_Legs_BL = { -30, 0, 0 }, Sub_Legs_BR = { -30, 0, 0 }, Joint_Tail = { -30, 0, 0 } }),
+			qblow(1.12, { Joint_CorePos = { 0, -0.6, -0.9 }, Joint_Core = { -18, 0, 0 }, Joint_Head = { -34, 0, 0 }, Sub_Head_Jaw = { -20, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { 14, 0, 0 }, Sub_Legs_BR = { 14, 0, 0 }, Joint_Tail = { 10, 0, 0 } }),
+			qpose(1.45, { Joint_CorePos = { 0, -0.4, -0.7 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { -20, 0, 0 }, Sub_Head_Jaw = { -10, 0, 0 } }),
 			qpose(1.9),
 		},
 	},
@@ -2707,8 +2706,8 @@ local RAGE_QUAD = {
 			qpose(0.16, { Joint_CorePos = { 0, -0.5, 0.3 }, Joint_Core = { -6, 0, 0 }, Joint_Head = { 10, 0, 0 }, Sub_Legs_FL = { -20, 0, 0 }, Sub_Legs_FR = { -20, 0, 0 }, Sub_Legs_BL = { 40, 0, 0 }, Sub_Legs_BR = { 40, 0, 0 } }),
 			qpose(0.26, { Joint_CorePos = { 0, 0.8, -0.4 }, Joint_Core = { 14, 0, 0 }, Joint_Head = { -20, 0, 0 }, Sub_Legs_FL = { 80, 0, 0 }, Sub_Legs_FR = { 80, 0, 0 }, Sub_Legs_BL = { -50, 0, 0 }, Sub_Legs_BR = { -50, 0, 0 } }),
 			qpose(0.42, { Joint_CorePos = { 0, 2.2, -0.5 }, Joint_Core = { 6, 0, 0 }, Joint_Head = { -10, 0, 0 }, Sub_Head_Jaw = { -40, 0, 0 }, Sub_Legs_FL = { 100, 0, 0 }, Sub_Legs_FR = { 100, 0, 0 }, Sub_Legs_BL = { -60, 0, 0 }, Sub_Legs_BR = { -60, 0, 0 }, Joint_Tail = { -30, 0, 0 } }),
-			qblow(0.6, { Joint_CorePos = { 0, -0.6, -0.8 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { 26, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { 20, 0, 0 }, Sub_Legs_BR = { 20, 0, 0 } }),
-			qpose(0.9, { Joint_CorePos = { 0, -0.45, -0.7 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { 18, 0, 0 } }),
+			qblow(0.6, { Joint_CorePos = { 0, -0.6, -0.8 }, Joint_Core = { -16, 0, 0 }, Joint_Head = { -14, 0, 0 }, Sub_Head_Jaw = { 0, 0, 0 }, Sub_Legs_FL = { 30, 0, 0 }, Sub_Legs_FR = { 30, 0, 0 }, Sub_Legs_BL = { 20, 0, 0 }, Sub_Legs_BR = { 20, 0, 0 } }),
+			qpose(0.9, { Joint_CorePos = { 0, -0.45, -0.7 }, Joint_Core = { -12, 0, 0 }, Joint_Head = { -8, 0, 0 } }),
 			qpose(1.2, { Joint_CorePos = { 0, -0.05, -0.3 } }),
 			qpose(1.5),
 		},

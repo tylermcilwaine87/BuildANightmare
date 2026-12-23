@@ -1,7 +1,9 @@
 local P = game.Players:GetPlayers()[1]
 local B = game.ServerStorage.DevBridge
 local LEGS = _G.TEST_LEGS or "ScrapLegs"
-local m = B:Invoke("NightmareSpawnService", "DevSpawn", P, { Name = "GaitTest", Parts = { Core = "WoodenBody", Head = "CrackedSkull", RightArm = _G.TEST_ARM or "RustyClaw", LeftArm = "RustyClaw", Legs = LEGS, Tail = "BentMetalTail" } })
+local parts = { Core = "WoodenBody", Head = "CrackedSkull", RightArm = _G.TEST_ARM or "RustyClaw", LeftArm = "RustyClaw", Legs = LEGS, Tail = "BentMetalTail" }
+for slot, id in _G.TEST_PARTS or {} do parts[slot] = id or nil end -- (false: nothing in that slot)
+local m = B:Invoke("NightmareSpawnService", "DevSpawn", P, { Name = "GaitTest", Parts = parts })
 task.wait(1)
 m = B:Invoke("NightmareSpawnService", "GetNightmare", P)
 if not _G.KEEP_AI then B:Invoke("NightmareAIService", "Unregister", m) end

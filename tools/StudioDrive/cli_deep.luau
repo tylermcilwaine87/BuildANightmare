@@ -1,8 +1,14 @@
 -- client: plays _G.CLIPS { { name, windup, duration }, ... } on _G.BODY one after another and prints, for each,
 -- what went furthest under the gait floor (601), how far the body's middle moved in its worst frame, and
 -- the lowest the hands' ends came at each Hit / Strike. Prints [DEEP]
-local m = workspace:FindFirstChild(_G.BODY or "LabBoss", true)
-local all, core = {}, m:FindFirstChild("Core_Root", true)
+local P = game.Players.LocalPlayer
+local m = _G.BODY and workspace:FindFirstChild(_G.BODY, true)
+if not m then -- (no name given: the player's own test body)
+	for _, x in workspace:GetDescendants() do if x:IsA("Model") and x:GetAttribute("OwnerUserId") == P.UserId and x:GetAttribute("BodyParts") then local r = x.PrimaryPart; if not m or (r and r.Position.Y > 500) then m = x end end end
+end
+m = m or workspace:FindFirstChild("LabBoss", true)
+local joint = m:FindFirstChild("Joint_Core", true)
+local all, core = {}, m:FindFirstChild("Core_Root", true) or joint and joint.Part1
 for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then table.insert(all, p) end end
 local function low(p)
 	if p:IsA("Part") and p.Shape == Enum.PartType.Ball then return p.Position.Y - p.Size.X / 2 - 601 end

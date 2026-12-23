@@ -1188,6 +1188,23 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		end
 		Gait.Legs(state, skip, state.fade, now)
 	end
+	-- and no hand goes through the floor it stands on (a body in the air or lying down is on its own)
+	local g = state.gait
+	local lying = model:GetAttribute("Ragdolled") or (state.pose and state.pose.Def.GetUp)
+	if not (g and g.airborne) and not lying and not (state.gripWeight and state.gripWeight > 0) then
+		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+		local down
+		for _, leg in g and g.legs or {} do
+			down = math.min(down or 0, leg.floor or 0)
+		end
+		local humanoid = not down and model:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			down = -(root.Size.Y / 2 + humanoid.HipHeight)
+		end
+		if down then
+			FightAim.Clear(state.aimRig, (root.CFrame * Vector3.new(0, down, 0)).Y, dt)
+		end
+	end
 end
 
 ------------------------------------------------------------------------------------------

@@ -24,6 +24,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `body.sh LEGS` | a fresh test body with those legs in the Play session already running (~8 s) |
 | `gaitrun.sh [prefix]` | drives the body through its gaits, measures its feet (~45 s), films the walk |
 | `kicksheet.sh dir "Clip dur windup" ...` | plays clips client-side and tiles 20 frames of each |
+| `reel.sh out-prefix "Clip dur windup" ...` | films a list of clips in ONE take and tiles it (much quicker than kicksheet) |
 | `downsheet.sh prefix back\|front\|left\|right` | knocks it down, films the fall and the get-up |
 | `cli_anktrace.luau` | one ankle frame by frame: height, toe height, foot pitch, knee bend |
 | `srv_titan.luau` | server: a boss with no brain on the test floor (`_G.BOSS`, any of the four), named `LabBoss`; `_G.WALK` / `_G.WALK_SPEED` walk it round a square |
