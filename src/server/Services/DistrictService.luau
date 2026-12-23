@@ -214,4 +214,30 @@ function DistrictService:Start()
 	end)
 end
 
+-- Where a player comes back to in the lobby (after a champion fight, or watching a match): clear floor round
+-- the middle of it, looking in. (They were dropped within a few studs of the centre, where the desk
+-- stands: they landed on it, tripped, and lay there.)
+function DistrictService:Arrival(): CFrame
+	local center = WorldDefinitions.District.Center
+	local solid = OverlapParams.new()
+	solid.RespectCanCollide = true
+	local ray = RaycastParams.new()
+	ray.RespectCanCollide = true
+	local first = math.random() * math.pi * 2
+	for _, out in { 16, 20, 24, 12, 28 } do
+		for i = 0, 7 do
+			local a = first + i * math.pi / 4
+			local spot = center + Vector3.new(math.cos(a) * out, 0, math.sin(a) * out)
+			local floor = workspace:Raycast(spot + Vector3.new(0, 8, 0), Vector3.new(0, -14, 0), ray)
+			if floor and math.abs(floor.Position.Y - center.Y) < 1.5 then
+				local at = Vector3.new(spot.X, floor.Position.Y + 3.2, spot.Z)
+				if #workspace:GetPartBoundsInBox(CFrame.new(at + Vector3.new(0, 0.3, 0)), Vector3.new(5, 5.2, 5), solid) == 0 then
+					return CFrame.lookAt(at, Vector3.new(center.X, at.Y, center.Z))
+				end
+			end
+		end
+	end
+	return CFrame.new(center + Vector3.new(16, 4, 0))
+end
+
 return DistrictService

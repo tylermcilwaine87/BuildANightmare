@@ -9,6 +9,12 @@ local hidden = {}
 for _, g in P.PlayerGui:GetChildren() do if g:IsA("ScreenGui") and g.Enabled then g.Enabled = false; table.insert(hidden, g) end end
 local t0 = os.clock()
 local smoothDir = nil
+local floorY = nil -- (_G.CAM_FLOOR: anywhere but the gait floor, e.g. a ring: the eye stays over the floor under it now)
+if _G.CAM_FLOOR then
+	local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; rp.FilterDescendantsInstances = { m }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -30, 0), rp)
+	floorY = hit and hit.Position.Y
+end
 _G.CAM_ID = (_G.CAM_ID or 0) + 1; local myId = _G.CAM_ID
 local c; c = game:GetService("RunService").RenderStepped:Connect(function()
 	if _G.CAM_ID ~= myId then c:Disconnect(); return end
@@ -23,6 +29,10 @@ local c; c = game:GetService("RunService").RenderStepped:Connect(function()
 	cam.FieldOfView = _G.CAM_FOV or 40
 	local eye = p + smoothDir * (_G.CAM_DIST or 14) + Vector3.new(0, -1.5, 0)
 	if p.Y > 595 then eye = Vector3.new(eye.X, math.max(eye.Y, 602.6) + (_G.CAM_UP or 0), eye.Z) end -- (over the gait floor: not under it when the body is down)
+	if floorY then
+		cam.CFrame = CFrame.lookAt(Vector3.new(eye.X, floorY + 2 + (_G.CAM_UP or 0), eye.Z), Vector3.new(p.X, math.max(p.Y - (_G.CAM_LOOK or 2.2), floorY + 1.2), p.Z))
+		return
+	end
 	cam.CFrame = CFrame.lookAt(eye, Vector3.new(p.X, math.max(p.Y - (_G.CAM_LOOK or 2.2), p.Y > 595 and 602.2 or -math.huge), p.Z))
 end)
 print("[GAITV] camera on")

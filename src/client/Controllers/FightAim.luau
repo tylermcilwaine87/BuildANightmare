@@ -92,7 +92,7 @@ end
 -- What it's hitting: the nearest fighter in front of it that isn't on its own side.
 local function targetFor(model: Model, root: BasePart): (Model?, BasePart?)
 	local owner = ownerOf(model)
-	local monster = owner == nil and CollectionService:HasTag(model, "Enemy")
+	local monster = owner == nil and CollectionService:HasTag(model, "Enemy") and not model:GetAttribute("BodyParts") -- (a champion reaches as far as its body does)
 	local reachBonus = math.max(root.Size.X, root.Size.Z) / 2 + (monster and 10 or 0)
 	local best, bestRoot, bestScore = nil, nil, math.huge
 	local seen = {}

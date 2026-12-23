@@ -1771,6 +1771,11 @@ function AbilityEffects:Start()
 		watchShield(model)
 	end
 	CollectionService:GetInstanceAddedSignal("Nightmare"):Connect(watchShield)
+	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(function(model)
+		if model:GetAttribute("BodyParts") then
+			watchShield(model) -- (an Underground champion)
+		end
+	end)
 end
 
 -- For UltimateEffects: the same building blocks, and the same three ways in.

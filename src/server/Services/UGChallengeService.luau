@@ -241,6 +241,25 @@ function UGChallengeService:Fight(player: Player, index)
 	return { Ok = true }
 end
 
+-- Where the one still standing goes while the other is on the floor: back out of it, `far` studs off, and
+-- never into the ropes (round to one side when they are right behind).
+local function standOff(fight, from: Vector3, downed: Vector3, far: number): Vector3
+	local away = (from - downed) * Vector3.new(1, 0, 1)
+	away = away.Magnitude > 0.1 and away.Unit or Vector3.zAxis
+	local center = fight.Arena.Center
+	local best, least = from, math.huge
+	for _, turn in { 0, 40, -40, 80, -80, 120, -120, 180 } do
+		local at = downed + CFrame.Angles(0, math.rad(turn), 0) * away * far
+		local out = math.max(math.abs(at.X - center.X), math.abs(at.Z - center.Z))
+		if out <= 18 then
+			return Vector3.new(at.X, from.Y, at.Z)
+		elseif out < least then
+			best, least = Vector3.new(at.X, from.Y, at.Z), out
+		end
+	end
+	return best
+end
+
 -- The champion's turn: footwork, defence, offence (10 times a second while it's live).
 function UGChallengeService:Think(fight, now: number)
 	local bot, brain, mine = fight.Bot, fight.Brain, fight.Mine
@@ -260,6 +279,20 @@ function UGChallengeService:Think(fight, now: number)
 	local dir = distance > 0.01 and offset.Unit or Vector3.zAxis
 	local reach = (bot:GetAttribute("Reach") or 5) * 0.6 + 4.5
 	ai:Face(brain, myRoot.Position)
+
+	-- (you're on the floor: it stops, backs off and lets you up. It used to walk onto you and swing, and
+	-- you got up inside it.)
+	if mine:GetAttribute("Ragdolled") then
+		fight.Queue = {}
+		fight.NextAttackAt = now + 0.9
+		if services.BlockService:IsHolding(bot) then
+			fightService:Guard(bot :: any, false)
+		end
+		if not ai:IsBusy(brain) then
+			humanoid:MoveTo(distance < 8 and standOff(fight, botRoot.Position, myRoot.Position, 9) or botRoot.Position)
+		end
+		return
+	end
 
 	-- DEFENCE: it sees what you throw (your Nightmare's ActionSeq), and after its reaction time
 	-- guards it at the right height, or slips it and comes back with a counter
@@ -368,8 +401,33 @@ function UGChallengeService:Finish(fight, won: boolean?, why: string)
 			end
 		elseif won == false then
 			banner(self, player, ("%s WINS"):format(def.Name), why == "Decision" and "on the bell: try again" or ("by " .. why .. ": try again"))
-			if fight.Brain and fight.Bot.Parent and not fight.Bot:GetAttribute("Ragdolled") then
-				services.NightmareAIService:PlayAction(fight.Brain, "UG_Victory", 0, 2.6)
+			-- (it steps back from you first, then has its moment)
+			local bot, mine = fight.Bot, fight.Mine
+			local botRoot, myRoot = bot and bot.PrimaryPart, mine and mine.PrimaryPart
+			local botHumanoid = bot and bot:FindFirstChildOfClass("Humanoid")
+			if botRoot and myRoot and botHumanoid then
+				local ai, brain = services.NightmareAIService, fight.Brain
+				task.spawn(function()
+					-- (the punch it was throwing comes to its end, then it walks, and once it is there it celebrates)
+					local ends, walked = os.clock() + 1.6, 0
+					while bot.Parent and brain and walked < 1.4 and (walked > 0 or os.clock() < ends) do
+						if not ai:IsBusy(brain) then
+							-- (from where you are now: you may still be falling past it)
+							local spot = standOff(fight, botRoot.Position, myRoot.Position, 8)
+							botHumanoid:MoveTo(spot)
+							ai:Face(brain, myRoot.Position)
+							walked += 0.1
+							if walked > 0.5 and ((spot - botRoot.Position) * Vector3.new(1, 0, 1)).Magnitude < 1.2 then
+								break
+							end
+						end
+						task.wait(0.1)
+					end
+					if brain and bot.Parent and not bot:GetAttribute("Ragdolled") then
+						botHumanoid:MoveTo(botRoot.Position)
+						ai:PlayAction(brain, "UG_Victory", 0, 2.6)
+					end
+				end)
 			end
 		else
 			banner(self, player, "A DRAW", "level at the bell")
@@ -415,8 +473,7 @@ function UGChallengeService:Cleanup(fight)
 	end
 	if root then
 		root.Anchored = false
-		local center = WorldDefinitions.District.Center
-		character:PivotTo(CFrame.new(center + Vector3.new(math.random(-5, 5), 4, math.random(-5, 5))))
+		character:PivotTo(services.DistrictService:Arrival())
 	end
 	services.NightmareSpawnService:ForceSpawn(player, nil) -- (a fresh one at full health, out of the ring)
 	services.DuelService.DuelEvent:FireClient(player, "State", { State = "None" })

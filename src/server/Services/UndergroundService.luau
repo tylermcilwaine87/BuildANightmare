@@ -1495,8 +1495,7 @@ function UndergroundService:StopSpectating(player: Player, quiet: boolean?)
 	if root then
 		root.Anchored = false
 		-- back where they started watching from: the district
-		local center = WorldDefinitions.District.Center
-		character:PivotTo(CFrame.new(center + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6))))
+		character:PivotTo(self.Services.DistrictService:Arrival())
 	end
 	local model = fighterOf(self, player)
 	local brain = model and self.Services.NightmareAIService:GetBrainByModel(model)

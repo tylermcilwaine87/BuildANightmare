@@ -385,7 +385,7 @@ function CombatService:ApplyDamage(params): number
 	-- drove it (a launcher flips it, an overhand folds it where it stands). (Bosses have deaths of
 	-- their own: OwnDeath. A burn or poison finishes it with no blow: it folds where it stands.)
 	local fighter = target:GetAttribute("UGFighter")
-	local falls = fighter and attacker or not fighter and not target:GetAttribute("OwnDeath")
+	local falls = fighter or not target:GetAttribute("OwnDeath")
 		and (CollectionService:HasTag(target, "Nightmare") or CollectionService:HasTag(target, "Enemy"))
 	if falls and amount >= humanoid.Health and not target:GetAttribute("Ragdolled") and not target:FindFirstChildOfClass("ForceField") then
 		local koRoot = target:FindFirstChild("HumanoidRootPart")

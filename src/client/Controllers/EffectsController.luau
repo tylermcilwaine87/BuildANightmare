@@ -984,6 +984,12 @@ function EffectsController:Start()
 		watchNightmare(model)
 	end
 	CollectionService:GetInstanceAddedSignal("Nightmare"):Connect(watchNightmare)
+	-- (an Underground champion: a Nightmare's body, tagged "Enemy")
+	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(function(model)
+		if model:GetAttribute("BodyParts") then
+			watchNightmare(model)
+		end
+	end)
 
 	-- Animation event markers (HandlerAnimator.MarkerReached), on every character you see:
 	--   Whoosh          the strike cutting the air (sound at the body)

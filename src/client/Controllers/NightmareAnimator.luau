@@ -45,12 +45,19 @@ local Gait = require(script.Parent:WaitForChild("Gait"))
 
 -- The keyframed-attack library for a model, and the asset name prefix:
 -- bosses by BossId (BossPoses), Nightmares by body plan (NightmarePoses).
+-- A body built from Nightmare parts moves like one, whoever's it is. (The Champion's Challenge fighters are
+-- tagged "Enemy": by the tag alone none of their clips played, not a jab, a guard or a get-up. They fought
+-- with the bare arm swing.)
+local function isNightmareBody(model: Model): boolean
+	return CollectionService:HasTag(model, "Nightmare") or model:GetAttribute("BodyParts") ~= nil
+end
+
 local function libraryFor(model: Model)
 	local bossId = model:GetAttribute("BossId")
 	if bossId then
 		return BOSS_POSES[bossId], "Boss_" .. bossId
 	end
-	if CollectionService:HasTag(model, "Nightmare") then
+	if isNightmareBody(model) then
 		local archetype = model:GetAttribute("Archetype") or "Biped"
 		return POSES[archetype], "Nightmare_" .. archetype
 	end
@@ -457,7 +464,7 @@ function NightmareAnimator:PlayKeyframed(state)
 	state.pose = nil
 	local library, prefix = libraryFor(model)
 	-- Nightmares also share POSES.Common (any body plan: bites, slashes, get-ups...)
-	local common = CollectionService:HasTag(model, "Nightmare") and POSES.Common or nil
+	local common = isNightmareBody(model) and POSES.Common or nil
 	local function find(name: string)
 		if library and library[name] then
 			return library[name], prefix
@@ -1134,7 +1141,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		bossMotion(state, motors, root, dt, now, speed, markerEvent, gait)
 	end
 	applyStance(state, stance, now)
-	local ringed = not bossId and CollectionService:HasTag(model, "Nightmare")
+	local ringed = not bossId and isNightmareBody(model)
 	-- (behind a guard it isn't slipping about: the stance is set)
 	local wantGuard = ringed and model:GetAttribute("Guarding") == true and not defeated
 	state.guardWeight = (state.guardWeight or 0) + ((wantGuard and 1 or 0) - (state.guardWeight or 0)) * math.min(1, dt * 16)

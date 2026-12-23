@@ -26,6 +26,11 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `kicksheet.sh dir "Clip dur windup" ...` | plays clips client-side and tiles 20 frames of each |
 | cli_reach.luau | how near the floor each arm, the legs and the body come in every clip of `_G.CLIPS`: a slam should land ON it |
 | kofilm.sh + srv_ko.luau | films the test body being finished off (straight, heavy, upper, burn) |
+| kostill.sh + srv_kostill.luau | how still a beaten body lies: its speed and its fastest piece every 0.4 s ([KOS]) |
+| `ugkofilm.sh out bot\|mine [burn] [corner]` + `srv_ugko.luau` | finishes a fighter off in a real champion fight (KEEP_AI=true), filmed: how it lies ([UGKO]) and what the winner does ([UGWIN]) |
+| `srv_ugapart.luau` | how far the other fighter stands from a downed one, and once it is up ([APART]) |
+| chainfilm.sh | one clip on the test body, close, from any side |
+| cli_chains.luau | how tails, tentacles and wingtips trail in each clip: furthest bend, biggest turn in a frame, lowest point ([CHAIN]) |
 | `kostill.sh` + `srv_kostill.luau` | how still a beaten body lies: its speed and its fastest piece every 0.4 s ([KOS]) |
 | `chainfilm.sh` | one clip on the test body, close, from any side |
 | `cli_chains.luau` | how tails, tentacles and wingtips trail in each clip: furthest bend, biggest turn in a frame, lowest point ([CHAIN]) |

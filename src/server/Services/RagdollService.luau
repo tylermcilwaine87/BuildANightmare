@@ -193,6 +193,35 @@ local function letOverlap(model: Model, record)
 	end
 end
 
+-- Its limbs pass through walls while they are animated, so one can be INSIDE a ring post, a rope or a tree when
+-- the body goes limp. Solid then, it was wedged there and shook the whole body from it (a beaten fighter
+-- in the corner, its tail in the post, never lay still). Such a limb passes that one thing; the rest of
+-- the body still stops against it, and everything still lands on the floor under it.
+local function freeOfWalls(model: Model, record, root: BasePart)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { model }
+	params.RespectCanCollide = true
+	params.CollisionGroup = root.CollisionGroup
+	params.MaxParts = 8
+	local down = RaycastParams.new()
+	down.FilterType = Enum.RaycastFilterType.Exclude
+	down.FilterDescendantsInstances = { model }
+	down.RespectCanCollide = true
+	down.CollisionGroup = root.CollisionGroup
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -40, 0), down)
+	for part in record.Parts do
+		for _, wall in workspace:GetPartsInPart(part, params) do
+			if wall.Anchored and not wall:IsA("Terrain") and not (floor and floor.Instance == wall) then
+				local pair = Instance.new("NoCollisionConstraint")
+				pair.Part0, pair.Part1 = part, wall
+				pair.Parent = part
+				table.insert(record.Created, pair)
+			end
+		end
+	end
+end
+
 -- A creature's pieces weigh nothing while it is animated (all its weight is the root's). Limp, that left a
 -- body of 42 jointed to limbs of nearly none, and nothing the solver did with them came to rest: hands and
 -- feet thrashed at 40 studs/s for as long as it lay there. So a limb has the weight of its size while it
@@ -228,6 +257,7 @@ end
 local REST_AFTER, REST_TURN, REST_SLIDE = 0.45, 9, 3 -- seconds after the fall starts; share of its turn / slide lost per second
 local DEAD_STILL, DEAD_HELD = 0.7, 0.3
 local ROLL_TIME, ROLLED = 0.8, math.cos(math.rad(80))
+local TIP_AFTER, TIP_TILL, TIP_RATE, TIPPED = 0.3, 1.2, 4.5, math.cos(math.rad(65))
 local LIE_AFTER, LIE_STILL = 0.9, 7 -- (and then all its swinging: a heavy hammer hand bobbed at its shoulder's limit till the body was gone)
 local function bringToRest(model: Model, record, root: BasePart)
 	local started, slow = os.clock(), 0
@@ -245,6 +275,17 @@ local function bringToRest(model: Model, record, root: BasePart)
 				rolling = nil
 			else
 				root.AssemblyAngularVelocity = rolling
+			end
+		end
+		-- (and two legs with a post or the ropes behind them folded straight down, and sat there bolt upright:
+		-- a beaten body goes on over, the way it was going, or onto its face if there is no room that way)
+		local age = os.clock() - started
+		if record.Tip and age > TIP_AFTER then
+			if age > TIP_TILL or root.CFrame.UpVector.Y < TIPPED then
+				record.Tip = nil
+			else
+				local w = root.AssemblyAngularVelocity
+				root.AssemblyAngularVelocity = record.Tip * TIP_RATE + Vector3.new(0, w.Y, 0)
 			end
 		end
 		if os.clock() - started < REST_AFTER or root.AssemblyLinearVelocity.Magnitude > 8 or root:GetNetworkOwner() ~= nil then
@@ -298,6 +339,11 @@ local function restore(model: Model, record)
 			part.CanCollide = saved.CanCollide
 			part.CustomPhysicalProperties = saved.Physics
 			part.Massless = saved.Massless
+		end
+	end
+	for part, group in record.Solid do
+		if part.Parent then
+			part.CollisionGroup = group
 		end
 	end
 	if not model.Parent then
@@ -359,6 +405,28 @@ local function restore(model: Model, record)
 		local params = RaycastParams.new()
 		params.FilterDescendantsInstances = { model }
 		local over = root.Position + shift
+		if next(record.Solid) then
+			-- (the other fighter may be standing right over it, and they are solid to each other again now: it
+			-- comes up beside them, not inside them)
+			for _, part in workspace:GetPartBoundsInRadius(over, 4) do
+				if part.Name == "HumanoidRootPart" and part.CollisionGroup == "UGFighters" and not part:IsDescendantOf(model) then
+					local apart = (over - part.Position) * Vector3.new(1, 0, 1)
+					local clear = apart.Magnitude > 0.1 and apart.Unit or -part.CFrame.LookVector * Vector3.new(1, 0, 1)
+					if apart.Magnitude < 4.5 then
+						params.FilterDescendantsInstances = { model, part.Parent }
+						local spot = Vector3.new(part.Position.X, over.Y + 1, part.Position.Z)
+						for _, turn in { 0, 60, -60, 120, -120, 180 } do
+							local way = CFrame.Angles(0, math.rad(turn), 0) * clear
+							if not workspace:Raycast(spot, way * 7, params) then
+								over = Vector3.new(part.Position.X, over.Y, part.Position.Z) + way * 4.5
+								break
+							end
+						end
+					end
+					break
+				end
+			end
+		end
 		local hit = workspace:Raycast(over + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0), params)
 		local standY = hit and (hit.Position.Y + humanoid.HipHeight + root.Size.Y / 2 + 0.2) or (root.Position.Y + 1.5)
 		local at = Vector3.new(over.X, standY, over.Z)
@@ -407,7 +475,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 	end
 	lastDown[model] = now
 
-	local record = { Joints = {}, Parts = {}, Created = {}, Dead = options and options.Dead, Roll = options and options.Roll }
+	local record = { Joints = {}, Parts = {}, Created = {}, Solid = {}, Dead = options and options.Dead, Roll = options and options.Roll }
 	for _, joint in model:GetDescendants() do
 		if joint:IsA("AnimationConstraint") and joint.Enabled and joint.Attachment0 and joint.Attachment1 then
 			-- avatars with Roblox's joint upgrade: reuse the joint's own attachments
@@ -434,6 +502,15 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 		end
 	end
 	letOverlap(model, record)
+	-- (an Underground fighter is solid to the other one, and its group to itself: limp, every limb and its
+	-- tail shoved its own body and the winner standing over it, and it thrashed in the ropes for as long as
+	-- it lay there. Down, it passes both, like a companion does; solid again once it is up.)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.CollisionGroup == "UGFighters" then
+			record.Solid[part] = part.CollisionGroup
+			part.CollisionGroup = "Nightmares"
+		end
+	end
 	for _, part in model:GetDescendants() do
 		local accessory = part:FindFirstAncestor("HeldWeapon") or part:FindFirstAncestor("FistRightHand") or part:FindFirstAncestor("FistLeftHand")
 		if part:IsA("BasePart") and part ~= root and (part.Transparency < 1 or part:GetAttribute("Gloved")) and not accessory then
@@ -442,6 +519,7 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 			part.CustomPhysicalProperties = LIMB_PHYSICS
 		end
 	end
+	freeOfWalls(model, record, root)
 	weigh(model, record)
 	-- (nothing may hold it upright while it falls: a companion fighting has its facing align on, a
 	-- 1e7 torque, and live it dropped into the splits with its body bolt upright instead of going over)
@@ -469,10 +547,28 @@ function RagdollService:Ragdoll(model: Model, throw: Vector3?, direction: Vector
 		length *= Passives.ById.Bouncy.DurationMultiplier -- (passive) springs back up
 	end
 	local player = Players:GetPlayerFromCharacter(model)
+	if not player and record.Dead and root:GetNetworkOwner() ~= nil then
+		-- (a beaten Nightmare its player was driving: the possession ends with this same blow and the
+		-- body comes back to the server, so a throw sent to the client was lost and it only slumped)
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and not part.Anchored and part.AssemblyRootPart == part then
+				part:SetNetworkOwner(nil)
+			end
+		end
+	end
 	if player then
 		self.PlayerFX:FireClient(player, "Ragdoll", { Velocity = throw or Vector3.zero, Spin = spin, Duration = length })
 	elseif root:GetNetworkOwner() == nil then
 		RagdollService.Throw(model, throw or root.AssemblyLinearVelocity, spin or Vector3.zero)
+		if record.Dead and dir and not record.Roll and not (options and options.Flip) then
+			local room = RaycastParams.new()
+			room.FilterType = Enum.RaycastFilterType.Exclude
+			room.FilterDescendantsInstances = { model }
+			room.RespectCanCollide = true
+			room.CollisionGroup = root.CollisionGroup
+			local blocked = workspace:Raycast(root.Position, dir * 6, room)
+			record.Tip = Vector3.yAxis:Cross(blocked and -dir or dir)
+		end
 		record.Loose = {}
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") and not part.Anchored then
