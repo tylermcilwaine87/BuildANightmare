@@ -397,7 +397,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.lastVy = velocity.Y
 
 	------------------------------------------------------------------ the gait
-	local list = MotionProfiles.Gaits[g.archetype]
+	local list = MotionProfiles.Gaits[g.archetype == "Quadruped" and (g.foreAft or math.huge) < math.huge and "Splayed" or g.archetype]
 	local p = list and gaitAt(list, speed) or nil
 	local walkSpeed = list and list[1].Speed or 6
 	local moveFrac = clamp(speed / walkSpeed, 0, 1)
@@ -408,9 +408,16 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local L = g.L or DEFAULT_LEG[g.archetype] or 3
 	-- (how fast the hips really travel: turning on the spot moves them too)
 	local effective = max(speed, abs(yawRate) * (g.hipRadius or 1))
+	-- (splayed legs stand far out: round a turn the outside ones cover well more ground than the body,
+	-- and the steps come fast enough for the furthest of them)
+	if legs and (g.foreAft or math.huge) < math.huge then
+		for _, leg in legs do
+			effective = max(effective, (planar + Vector3.new(yawRate * leg.neutral.Z, 0, -yawRate * leg.neutral.X)).Magnitude)
+		end
+	end
 	-- half a stance's travel (capped: a rigid leg reaching further would drop the body too far;
 	-- past that it goes faster by quicker steps, not longer ones)
-	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride, 0.6 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
+	local half = min(L * sin(rad(swingDeg)), L * MotionProfiles.MaxStride, 0.4 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
 	local strideLen = max(2 * half / duty, 0.5)
 	local moving = legs ~= nil and effective > MotionProfiles.MinSpeed and not airborne
 	if moving then

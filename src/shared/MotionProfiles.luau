@@ -79,6 +79,14 @@ MotionProfiles.Gaits = {
 		{ Name = "Trot", Speed = 13, Swing = 30, Duty = 0.46, Lift = 0.35, Lean = 4, Spine = 3, Bank = 9, Offsets = { BL = 0, FR = 1.0, BR = 0.5, FL = 0.5 } },
 		{ Name = "Gallop", Speed = 21, Swing = 40, Duty = 0.3, Lift = 0.5, Lean = 6, Spine = 9, Bank = 13, Offsets = { BL = 0, BR = 0.12, FL = 0.55, FR = 0.67 } },
 	},
+	-- legs splayed out to the side (a spider: Gait.luau foreAft): alternating diagonal pairs, the way a
+	-- real one walks, each foot down only as long as its short room fore and aft lasts. (On the hound's
+	-- one-foot-at-a-time walk it was down 72% of the cycle and got dragged: 13-30% slips circling.)
+	Splayed = {
+		{ Name = "Walk", Speed = 6, Swing = 22, Duty = 0.56, Lift = 0.22, Lean = 1, Spine = 1, Bank = 4, Offsets = { BL = 0, FR = 0.04, BR = 0.5, FL = 0.54 } },
+		{ Name = "Trot", Speed = 13, Swing = 30, Duty = 0.46, Lift = 0.35, Lean = 3, Spine = 2, Bank = 7, Offsets = { BL = 0, FR = 0.04, BR = 0.5, FL = 0.54 } },
+		{ Name = "Gallop", Speed = 21, Swing = 40, Duty = 0.36, Lift = 0.45, Lean = 4, Spine = 4, Bank = 9, Offsets = { BL = 0, FR = 0.04, BR = 0.5, FL = 0.54 } },
+	},
 }
 
 -- How far the gait's stride really carries the body: when it's turning on the spot or just

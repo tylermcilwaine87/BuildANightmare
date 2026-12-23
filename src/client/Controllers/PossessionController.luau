@@ -153,6 +153,7 @@ function PossessionController:Dodge()
 		-- went: it isn't while striking, stunned, knocked down or gassed)
 		local slip = Config.Underground.Fight.Slip
 		if now - lastDodge < slip.Cooldown or possessed:GetAttribute("Ragdolled") or possessed:GetAttribute("GuardBroken")
+			or possessed:GetAttribute("Gripped") -- (held in a HEAVY THROW)
 			or (possessed:GetAttribute("UGStamina") or 100) < slip.Cost * 0.5 then
 			return
 		end
