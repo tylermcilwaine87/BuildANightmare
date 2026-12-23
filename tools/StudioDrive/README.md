@@ -44,6 +44,10 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `lie.sh BossId ... mine` + `srv_lie.luau` | floors a body all four ways: how far over it is every 0.2 s and which get-up it is given ([LIE]) |
 | `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
+| `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together |
+| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]) |
+| `reelof.sh` / `reactfilm.sh` / `habitreel.sh` | film a named body doing a list of clips / taking a heavy blow of each kind / its idle habits |
+| `cli_habitcut.luau` | an attack cutting off an idle habit: the biggest turn of a joint in one frame ([HCUT]) |
 | `cli_getup.luau` / `srv_yawdown.luau` | jumps and dips through a get-up / how far a body turns while it is down |
 | `srv_fight.luau` | server: a REAL encounter with `_G.BOSS`: every attack in turn on the player, when each hit lands against its clip, then kills it (`_G.KILL_IN` an attack, `_G.KILL_AIR` in mid-leap) |
 | `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |

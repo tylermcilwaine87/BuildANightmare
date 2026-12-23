@@ -1,7 +1,8 @@
--- server: the test body takes _G.REACTS one after another: a kind ("Heavy", "Cross"...) or
+-- server: the test body (or `_G.REACT_BODY`, by name) takes _G.REACTS one after another: a kind ("Heavy", "Cross"...) or
 -- { kind, share of its health, heavy? } (how hard: the client scales the reaction by it)
 local P = game.Players:GetPlayers()[1]
 local m = game.ServerStorage.DevBridge:Invoke("NightmareSpawnService", "GetNightmare", P)
+if _G.REACT_BODY then m = workspace:FindFirstChild(_G.REACT_BODY, true) end
 local h = m:FindFirstChildOfClass("Humanoid"); h:MoveTo(m.PrimaryPart.Position)
 local remote = require(game.ReplicatedStorage.Shared.Net).Get("CombatFeedback")
 task.spawn(function()

@@ -106,6 +106,7 @@ chain wrap, and is there a fallback anywhere that plays a generic swing.
 4. **No Nightmare kicks**, and no grapples outside abilities.
 5. **Knockdowns, KOs and defeats** use one generic clip / collapse for every body and boss.
 6. **Idle** has no personality by part (a Titan Hammer biped idles like a Jelly Legs one).
+   *Done 2026-12-23: 28 keyed habits, one per part (`IdlePoses`), played every 5 to 11 s over the breathing.*
 7. Bosses have strong attack sets but **no own hit, fall, get-up or death animation**.
 
 ## 6. Constraints that decide how this gets built

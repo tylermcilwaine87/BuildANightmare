@@ -3051,4 +3051,11 @@ for _, library in { POSES.Common, POSES.Biped, POSES.Quadruped } do
 	end
 end
 
+-- IDLE HABITS, one for every part (IdlePoses): "Idle_<PartId>", and "_Left" for an arm on that side
+local ARM_HABITS = { RustyClaw = true, ShadowTentacle = true, DemonicClaws = true, MagneticClaw = true, TitanHammerArm = true, InfernoGauntlet = true }
+for id, def in require(script.Parent:WaitForChild("IdlePoses")) do
+	POSES.Common["Idle_" .. id] = def
+	POSES.Common["Idle_" .. id .. "_Left"] = ARM_HABITS[id] and mirrored(def) or nil
+end
+
 return POSES

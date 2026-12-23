@@ -552,6 +552,66 @@ local function clipFrame(def, joint: string, t: number): CFrame
 	return cframe
 end
 
+-- STANDING ABOUT (IdlePoses): every few seconds a body with nothing to do does something one of its own
+-- parts would do. Laid over the breathing, feet planted (Gait); anything that happens to it lets it go.
+local HABIT_FIRST, HABIT_EVERY, HABIT_LET_GO = { 2.5, 6 }, { 5, 11 }, 0.18
+local function habitsOf(state)
+	local list = {}
+	for slot, id in string.gmatch(state.model:GetAttribute("BodyParts") or "", "(%w+)=(%w+)") do
+		local def = POSES.Common["Idle_" .. id .. (slot == "LeftArm" and "_Left" or "")]
+		if def then
+			table.insert(list, def)
+		end
+	end
+	return list
+end
+local function applyHabit(state, now: number, free: boolean)
+	local habit = state.habit
+	-- (Studio: a model's PlayHabit attribute, "Idle_<PartId>", plays that one now)
+	local asked = IS_STUDIO and state.model:GetAttribute("PlayHabit")
+	if asked and POSES.Common[asked] and free then
+		state.model:SetAttribute("PlayHabit", nil)
+		habit = { Def = POSES.Common[asked], Start = now }
+		state.habit = habit
+	end
+	if not free then
+		state.nextHabit = nil
+	elseif not habit then
+		state.nextHabit = state.nextHabit or now + HABIT_FIRST[1] + math.random() * (HABIT_FIRST[2] - HABIT_FIRST[1])
+		if now >= state.nextHabit then
+			state.habits = state.habits or habitsOf(state)
+			local list = state.habits
+			if #list > 0 then
+				local pick = math.random(#list)
+				if list[pick] == state.lastHabit then
+					pick = pick % #list + 1
+				end
+				state.lastHabit = list[pick]
+				habit = { Def = list[pick], Start = now }
+				state.habit = habit
+			end
+			state.nextHabit = now + HABIT_EVERY[1] + math.random() * (HABIT_EVERY[2] - HABIT_EVERY[1])
+		end
+	end
+	if not habit then
+		return
+	end
+	local def, t = habit.Def, now - habit.Start
+	if t >= def.Duration or not free then
+		state.habit = nil
+		return
+	end
+	for joint in jointsOf(def) do
+		local motor = state.motors[joint]
+		if joint == "Chain_Tail" then -- (not a joint: how its tail is curled, Chains)
+			local x, y, z = angleAt(def, joint, t)
+			state.trail = Vector3.new(math.rad(x), math.rad(y), math.rad(z)) 
+		elseif motor then
+			motor.Transform *= clipFrame(def, joint, t)
+		end
+	end
+end
+
 -- the same, for FightAim.Land: any motor (one the clip leaves alone is where it is)
 local function clipPose(state)
 	local def = state.pose.Def
@@ -894,6 +954,16 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		state.defeatT = math.min(1, state.defeatT + dt * 2.5)
 	end
 
+	-- (something has come up: the body blends out of its idle habit from just where that had it. A blow or a
+	-- clip starting has begun that blend already, from this same pose: laying the habit on top of it as well
+	-- threw a raised tentacle 85 degrees in one frame)
+	if state.habit and (state.pose or state.track or state.react or speed >= 1 or defeated or model:GetAttribute("FightStance") or model:GetAttribute("Guarding") or model:GetAttribute("Ragdolled")) then
+		if not state.fade and not model:GetAttribute("Ragdolled") then
+			startFade(state, HABIT_LET_GO)
+		end
+		state.habit = nil
+	end
+
 	-- Attack / action layer
 	local rightSwing, leftSwing, lunge, headPitch, headYaw = 0, 0, 0, 0, 0
 	local ultimateLift, hopLean, hopCrouch = 0, 0, 0
@@ -1155,6 +1225,10 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	end
 	currentSkip = skipping
 	applyFade(state, now)
+	if gait and not bossId then
+		applyHabit(state, now, not state.pose and not state.track and not state.react and stance < 0.05 and speed < 1 and not defeated
+			and not staggered and not gait.airborne and now - state.actionStart > state.duration and model:GetAttribute("Guarding") ~= true)
+	end
 	applyReaction(state, now)
 	currentSkip = nil
 	if ringed then
