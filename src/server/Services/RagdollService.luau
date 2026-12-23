@@ -58,6 +58,12 @@ local JOINTS = {
 	LeftAnkle = { Type = "Ball", Cone = 30, Twist = 20, Friction = 2 },
 	RightAnkle = { Type = "Ball", Cone = 30, Twist = 20, Friction = 2 },
 }
+-- (a Nightmare's sculpted legs, NightmareAssembler: a hound's front legs bend at the elbow, the
+-- other way to a knee; a spider's knee, "Knee" with its KneeOffset far out, isn't a hinge about X)
+local BACK_KNEE = { Type = "Hinge", Lower = -130, Upper = 8, Friction = 8 }
+local ELBOW_KNEE = { Type = "Hinge", Lower = -8, Upper = 130, Friction = 8 }
+local SPLAYED_KNEE = { Type = "Ball", Cone = 40, Twist = 15, Friction = 8 }
+local CREATURE_ANKLE = { Type = "Ball", Cone = 35, Twist = 20, Friction = 4 }
 local DEFAULT_JOINT = { Type = "Ball", Cone = 55, Twist = 40, Friction = 10 }
 
 local LIMB_PHYSICS = PhysicalProperties.new(0.9, 0.9, 0.02, 1, 1) -- density, friction, elasticity
@@ -89,6 +95,17 @@ end
 -- Builds the physical joint for one rig joint (between attachments a0 and a1).
 local function makeJoint(record, name: string, a0: Attachment, a1: Attachment)
 	local spec = JOINTS[name] or DEFAULT_JOINT
+	if name:match("^Knee_") then
+		local model = a0:FindFirstAncestorOfClass("Model")
+		local at = model and model:GetAttribute("KneeOffset")
+		if typeof(at) == "Vector3" and math.abs(at.X) > 0.4 * at.Magnitude then
+			spec = SPLAYED_KNEE
+		else
+			spec = name:match("^Knee_F") and ELBOW_KNEE or BACK_KNEE
+		end
+	elseif name:match("^Ankle_") then
+		spec = CREATURE_ANKLE
+	end
 	local constraint
 	if spec.Type == "Hinge" then
 		constraint = Instance.new("HingeConstraint")

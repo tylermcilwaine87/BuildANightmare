@@ -21,6 +21,8 @@
 	  (legs only), Compat (allowed archetypes, nil = all), Stats, PowerCost, AbilityId
 	  (nil until Phase 2/3), PlannedAbility (text shown in UI), Passive, Source,
 	  Crafting (Phase 5), AnimationSet, SoundId, EffectId, Sockets (cores), Groups, Visual
+	  Limb (legs)  where the sculpted leg bends: Knee, Ankle, in the right hip's frame (the same
+	               points tools/MeshForge cuts its meshes at: Parts.cs Leg)
 ]]
 
 local Passives = require(script.Parent:WaitForChild("PassiveDefinitions"))
@@ -463,6 +465,7 @@ do
 		PowerCost = 6,
 		Passive = "Bouncy",
 		Groups = groups,
+		Limb = { Knee = V(0, -1.45, 0), Ankle = V(0, -2.42, 0) },
 		Visual = visual,
 	})
 end
@@ -504,6 +507,7 @@ do
 		Passive = "Afterimage",
 		Source = "The Mirror Warden / The Abyssal Maw",
 		Groups = groups,
+		Limb = { Knee = V(0, -1.55, -0.05), Ankle = V(0, -3.06, 0.09) },
 		Visual = visual,
 	})
 end
@@ -691,6 +695,7 @@ do
 		Passive = "Sturdy",
 		Source = "The Scrap Titan",
 		Groups = groups,
+		Limb = { Knee = V(0, -1.65, 0), Ankle = V(0, -2.92, 0) },
 		Visual = visual,
 	})
 end
@@ -716,6 +721,7 @@ do
 		Passive = "Sprint",
 		Source = "Starter",
 		Groups = groups,
+		Limb = { Knee = V(0, -0.74, 0.06), Ankle = V(0, -1.4, -0.07) },
 		Visual = visual,
 	})
 end
@@ -740,6 +746,7 @@ do
 		OnHit = { Status = "Poison", Chance = 1 },
 		Source = "The Scrap Titan / The Storm Beast",
 		Groups = groups,
+		Limb = { Knee = V(1.2, 0.79, 0) },
 		Visual = visual,
 	})
 end

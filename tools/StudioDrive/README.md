@@ -21,6 +21,11 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_rootlag.luau` | client: how far the root moves between the gait's update and the frame being drawn |
 | `srv_react.luau` / `cli_reactwatch.luau` | server fires hit reactions at the test body / client logs leg angles and foot drift |
 | `srv_clip.luau` / `clipcheck.sh` / `cli_clipwatch.luau` | play clips on the test body; leg angles and standing-foot drift; one joint frame by frame |
+| `body.sh LEGS` | a fresh test body with those legs in the Play session already running (~8 s) |
+| `gaitrun.sh [prefix]` | drives the body through its gaits, measures its feet (~45 s), films the walk |
+| `kicksheet.sh dir "Clip dur windup" ...` | plays clips client-side and tiles 20 frames of each |
+| `downsheet.sh prefix back\|front\|left\|right` | knocks it down, films the fall and the get-up |
+| `cli_anktrace.luau` | one ankle frame by frame: height, toe height, foot pitch, knee bend |
 | `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |
 
 Call the scripts by a `C:/...` path (not `/c/...`): PowerShell reads the paths they hand it.

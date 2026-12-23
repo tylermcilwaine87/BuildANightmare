@@ -7,6 +7,8 @@ m = B:Invoke("NightmareSpawnService", "GetNightmare", P)
 B:Invoke("NightmareAIService", "Unregister", m)
 local h = m:FindFirstChildOfClass("Humanoid")
 local root = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
+-- (the AI leaves its facing lock on: driven by hand it would walk sideways and backwards)
+if not _G.KEEP_AI then for _, a in root:GetChildren() do if a:IsA("AlignOrientation") then a.Enabled = false end end h.AutoRotate = true end
 -- an open, flat spot: straight up the sky from the hub, onto a test floor
 local floor = workspace:FindFirstChild("GaitFloor") or Instance.new("Part")
 floor.Name = "GaitFloor"; floor.Anchored = true; floor.Size = Vector3.new(400, 2, 400); floor.CFrame = CFrame.new(0, 600, 0); floor.Material = Enum.Material.SmoothPlastic; floor.Color = Color3.fromRGB(120, 120, 130); floor.Parent = workspace

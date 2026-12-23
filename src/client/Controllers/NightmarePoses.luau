@@ -69,6 +69,8 @@ local function forQuadruped(def)
 				local side = name:sub(-1)
 				k["Sub_Legs_F" .. side] = v
 				k["Sub_Legs_B" .. side] = { -v[1] * 0.5, 0, 0 }
+			elseif name == "Knee_L" or name == "Knee_R" then
+				k["Knee_F" .. name:sub(-1)] = { -v[1], v[2], v[3] } -- (a front leg folds the other way)
 			else
 				k[name] = v
 			end
@@ -189,17 +191,18 @@ local P_UPPER_LOAD = { Joint_CorePos = { 0, 0.02, -0.2 }, Joint_Core = B_DIP.Joi
 local P_UPPER = { Joint_CorePos = { 0, 0.13, -0.35 }, Joint_Core = B_UPPER.Joint_Core, Joint_Legs = B_UPPER.Joint_Legs, Joint_Head = B_UPPER.Joint_Head, Joint_RightArm = B_UPPER.Joint_RightArm, Sub_RightArm_Fore = B_UPPER.Sub_RightArm_Fore, Sub_Legs_L = B_UPPER.Sub_Legs_L, Sub_Legs_R = B_UPPER.Sub_Legs_R }
 -- the kicks (+X swings a leg forward, +Z swings the RIGHT leg out to its right): the rear
 -- leg, the hip turned over behind it, the hands kept up
-local K_TEEP_CHAMBER = { Joint_CorePos = { 0, -0.02, -0.1 }, Joint_Core = { 6, 0, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { -12, 0, 0 }, Sub_Legs_R = { 70, 0, -10 }, Sub_Legs_L = { -2, 0, 0 } }
-local K_TEEP = { Joint_CorePos = { 0, -0.05, -0.35 }, Joint_Core = { 14, 0, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { -16, 0, 0 }, Sub_Legs_R = { 95, 0, -18 }, Sub_Legs_L = { -6, 0, 0 } }
-local K_ROUND_LOAD = { Joint_CorePos = { 0.1, 0.02, -0.1 }, Joint_Core = { -4, -24, 0 }, Joint_Legs = { 4, 24, 0 }, Joint_Head = { -8, 22, 0 }, Sub_Legs_R = { 35, 0, 50 }, Sub_Legs_L = { 6, 0, 0 } }
-local K_ROUND = { Joint_CorePos = { 0, 0.2, -0.2 }, Joint_Core = { 6, 52, 0 }, Joint_Legs = { -6, -16, 0 }, Joint_Head = { -8, -40, 0 }, Joint_RightArm = { -25, 0, 32 }, Sub_RightArm_Fore = { 30, 0, 0 }, Joint_LeftArm = { 70, 0, 30 }, Sub_LeftArm_Fore = { 90, 0, 0 }, Sub_Legs_R = { 100, 0, 45 }, Sub_Legs_L = { -4, 0, 0 } }
-local K_ROUND_FOLLOW = { Joint_CorePos = { 0, 0.1, -0.15 }, Joint_Core = { 2, 72, 0 }, Joint_Legs = { -2, -30, 0 }, Joint_Head = { -6, -52, 0 }, Joint_RightArm = { 10, 0, 30 }, Sub_RightArm_Fore = { 50, 0, 0 }, Sub_Legs_R = { 70, 0, 10 }, Sub_Legs_L = { 0, 0, 0 } }
-local K_LOW = { Joint_CorePos = { 0, 0.05, -0.25 }, Joint_Core = { 8, 44, 0 }, Joint_Legs = { -8, -14, 0 }, Joint_Head = { -14, -30, 0 }, Joint_RightArm = { -10, 0, 30 }, Sub_RightArm_Fore = { 40, 0, 0 }, Sub_Legs_R = { 58, 0, 40 }, Sub_Legs_L = { 2, 0, 0 } }
+local K_TEEP_CHAMBER = { Joint_CorePos = { 0, -0.02, -0.1 }, Joint_Core = { 6, 0, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { -12, 0, 0 }, Sub_Legs_R = { 92, 0, -10 }, Knee_R = { -100, 0, 0 }, Sub_Legs_L = { -2, 0, 0 } }
+local K_TEEP = { Joint_CorePos = { 0, -0.05, -0.35 }, Joint_Core = { 14, 0, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { -16, 0, 0 }, Sub_Legs_R = { 95, 0, -18 }, Knee_R = { -4, 0, 0 }, Sub_Legs_L = { -6, 0, 0 } }
+local K_ROUND_LOAD = { Joint_CorePos = { 0.1, 0.02, -0.1 }, Joint_Core = { -4, -24, 0 }, Joint_Legs = { 4, 24, 0 }, Joint_Head = { -8, 22, 0 }, Sub_Legs_R = { 50, 0, 50 }, Knee_R = { -100, 0, 0 }, Sub_Legs_L = { 6, 0, 0 } }
+local K_ROUND = { Joint_CorePos = { 0, 0.2, -0.2 }, Joint_Core = { 6, 52, 0 }, Joint_Legs = { -6, -16, 0 }, Joint_Head = { -8, -40, 0 }, Joint_RightArm = { -25, 0, 32 }, Sub_RightArm_Fore = { 30, 0, 0 }, Joint_LeftArm = { 70, 0, 30 }, Sub_LeftArm_Fore = { 90, 0, 0 }, Sub_Legs_R = { 100, 0, 45 }, Knee_R = { -8, 0, 0 }, Sub_Legs_L = { -4, 0, 0 } }
+local K_ROUND_FOLLOW = { Joint_CorePos = { 0, 0.1, -0.15 }, Joint_Core = { 2, 72, 0 }, Joint_Legs = { -2, -30, 0 }, Joint_Head = { -6, -52, 0 }, Joint_RightArm = { 10, 0, 30 }, Sub_RightArm_Fore = { 50, 0, 0 }, Sub_Legs_R = { 70, 0, 10 }, Knee_R = { -78, 0, 0 }, Sub_Legs_L = { 0, 0, 0 } }
+local K_LOW = { Joint_CorePos = { 0, 0.05, -0.25 }, Joint_Core = { 8, 44, 0 }, Joint_Legs = { -8, -14, 0 }, Joint_Head = { -14, -30, 0 }, Joint_RightArm = { -10, 0, 30 }, Sub_RightArm_Fore = { 40, 0, 0 }, Sub_Legs_R = { 58, 0, 40 }, Knee_R = { -12, 0, 0 }, Sub_Legs_L = { 2, 0, 0 } }
 local K_CLINCH = { Joint_CorePos = { 0, 0.05, -0.4 }, Joint_Core = { -14, 0, 0 }, Joint_Legs = { 8, 0, 0 }, Joint_Head = { -16, 0, 0 }, Joint_RightArm = { 135, 0, -18 }, Sub_RightArm_Fore = { 40, 0, 0 }, Joint_LeftArm = { 135, 0, 18 }, Sub_LeftArm_Fore = { 40, 0, 0 } }
 local function knee(side: string)
 	local r = side == "R"
 	return { Joint_CorePos = { 0, 0.15, -0.55 }, Joint_Core = { -18, r and 8 or -8, 0 }, Joint_Legs = { 10, 0, 0 }, Joint_Head = { -18, 0, 0 }, Joint_RightArm = { 125, 0, -16 }, Sub_RightArm_Fore = { 55, 0, 0 }, Joint_LeftArm = { 125, 0, 16 }, Sub_LeftArm_Fore = { 55, 0, 0 },
-		Sub_Legs_R = r and { 105, 0, -12 } or { -8, 0, 0 }, Sub_Legs_L = r and { -8, 0, 0 } or { 105, 0, 12 } }
+		Sub_Legs_R = r and { 105, 0, -12 } or { -8, 0, 0 }, Sub_Legs_L = r and { -8, 0, 0 } or { 105, 0, 12 },
+		Knee_R = r and { -118, 0, 0 } or { 0, 0, 0 }, Knee_L = r and { 0, 0, 0 } or { -118, 0, 0 } }
 end
 local GUARD_REST = { Joint_CorePos = { 0, 0.06, 0.02 } }
 -- head movement (-Z leans the body to its right): the head comes off the line, the hips swing
@@ -343,13 +346,13 @@ local GYM = {
 		Keys = {
 			pose(0),
 			pose(0.2, K_CLINCH),
-			pose(0.36, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_R = { -24, 0, 0 } })),
+			pose(0.36, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_R = { -24, 0, 0 }, Knee_R = { -48, 0, 0 } })),
 			blow(0.5, knee("R")),
 			pose(0.68, K_CLINCH),
-			pose(0.82, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_L = { -24, 0, 0 } })),
+			pose(0.82, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_L = { -24, 0, 0 }, Knee_L = { -48, 0, 0 } })),
 			blow(0.95, knee("L")),
 			pose(1.1, K_CLINCH),
-			pose(1.24, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_R = { -24, 0, 0 } })),
+			pose(1.24, with(K_CLINCH, { Joint_Core = { -8, 0, 0 }, Sub_Legs_R = { -24, 0, 0 }, Knee_R = { -48, 0, 0 } })),
 			blow(1.35, knee("R")),
 			pose(1.52, K_CLINCH),
 			pose(1.8),
@@ -365,10 +368,10 @@ local GYM = {
 		Keys = {
 			pose(0),
 			pose(0.12),
-			pose(0.3, { Joint_Core = { 0, -90, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { 0, 70, 0 }, Sub_Legs_R = { 30, 0, 0 }, Joint_CorePos = { 0, -0.05, 0 } }),
-			pose(0.44, { Joint_Core = { 15, -180, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { 0, 80, 0 }, Sub_Legs_R = { 20, 0, 0 }, Joint_CorePos = { 0, 0.15, -0.2 } }),
+			pose(0.3, { Joint_Core = { 0, -90, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { 0, 70, 0 }, Sub_Legs_R = { 40, 0, 0 }, Knee_R = { -60, 0, 0 }, Joint_CorePos = { 0, -0.05, 0 } }),
+			pose(0.44, { Joint_Core = { 15, -180, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { 0, 80, 0 }, Sub_Legs_R = { 48, 0, 0 }, Knee_R = { -105, 0, 0 }, Joint_CorePos = { 0, 0.15, -0.2 } }),
 			blow(0.56, { Joint_Core = { 35, -180, 0 }, Joint_Legs = { 0, 0, 0 }, Sub_Legs_R = { -100, 0, 0 }, Sub_Legs_L = { 6, 0, 0 }, Joint_CorePos = { 0, 0.3, -0.4 }, Joint_Head = { -10, 80, 0 }, Joint_RightArm = { 40, 0, 60 }, Sub_RightArm_Fore = { 30, 0, 0 }, Joint_LeftArm = { 40, 0, -60 }, Sub_LeftArm_Fore = { 30, 0, 0 } }),
-			pose(0.72, { Joint_Core = { 15, -200, 0 }, Joint_Legs = { 0, 0, 0 }, Sub_Legs_R = { -30, 0, 0 }, Joint_CorePos = { 0, 0.1, -0.3 }, Joint_Head = { 0, 60, 0 } }),
+			pose(0.72, { Joint_Core = { 15, -200, 0 }, Joint_Legs = { 0, 0, 0 }, Sub_Legs_R = { -30, 0, 0 }, Knee_R = { -62, 0, 0 }, Joint_CorePos = { 0, 0.1, -0.3 }, Joint_Head = { 0, 60, 0 } }),
 			pose(0.98, { Joint_Core = { 0, -300, 0 }, Joint_Legs = { 0, 0, 0 }, Sub_Legs_R = { 10, 0, 0 } }),
 			pose(1.25, { Joint_Core = { -6, -368, 0 }, Joint_Legs = { 6, 8, 0 } }),
 			pose(1.6, { Joint_Core = { -6, -370, 0 } }),
@@ -1725,7 +1728,7 @@ local POSES = {
 				at(0.3, BOXER, { Joint_CorePos = { 0, 0.05, -0.2 }, Joint_Core = { -4, 35, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_Head = { -10, -25, 0 }, Joint_RightArm = { 20, 0, 30 }, Sub_RightArm_Fore = { 40, 0, 0 }, Sub_Legs_R = { 55, 0, 45 }, Sub_Legs_L = { -4, 0, 0 } }),
 				at(0.48, BOXER, { Joint_CorePos = { 0, 0.1, -0.2 }, Joint_Core = { -6, 10, 0 }, Joint_Legs = { 6, -10, 0 } }),
 				-- RISING KNEE, hands pulling their head down onto it
-				at(0.7, BOXER, { Joint_CorePos = { 0, 0.1, -0.5 }, Joint_Core = { -16, 6, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_RightArm = { 110, 0, -30 }, Sub_RightArm_Fore = { 60, 0, 0 }, Joint_LeftArm = { 110, 0, 30 }, Sub_LeftArm_Fore = { 60, 0, 0 }, Sub_Legs_R = { 100, 0, -12 }, Sub_Legs_L = { -6, 0, 0 } }),
+				at(0.7, BOXER, { Joint_CorePos = { 0, 0.1, -0.5 }, Joint_Core = { -16, 6, 0 }, Joint_Legs = { 0, 0, 0 }, Joint_RightArm = { 110, 0, -30 }, Sub_RightArm_Fore = { 60, 0, 0 }, Joint_LeftArm = { 110, 0, 30 }, Sub_LeftArm_Fore = { 60, 0, 0 }, Sub_Legs_R = { 100, 0, -12 }, Knee_R = { -115, 0, 0 }, Sub_Legs_L = { -6, 0, 0 } }),
 				-- gather: both fists going up
 				at(0.95, BOXER, { Joint_CorePos = { 0, 0.1, -0.4 }, Joint_Core = { -14, 0, 0 }, Joint_Legs = { 14, 0, 0 }, Joint_Head = { 8, 0, 0 }, Joint_RightArm = { 165, 0, -10 }, Sub_RightArm_Fore = { 60, 0, 0 }, Joint_LeftArm = { 165, 0, 10 }, Sub_LeftArm_Fore = { 60, 0, 0 }, Sub_Legs_L = { 30, 0, 0 }, Sub_Legs_R = { -20, 0, 0 } }),
 				-- off the floor
@@ -2987,5 +2990,38 @@ POSES.Quadruped.GetUp_Feet = { Duration = 0.6, Curve = "Spline", Markers = { { 0
 	{ T = 0.3, Rise = { 0.97, 0, 0 }, Joint_Core = { -2, 0, -3 } },
 	{ T = 0.6, Rise = { 1, 0, 0 } },
 } }
+
+-- KNEES (the sculpted legs, Knee_<leg>): the kicks and knees above key their own; any other leg a
+-- clip carries high (off the floor: past what the gait keeps) folds as a leg does when it is
+-- lifted, instead of swinging like a post. The keys are written into the clips here, so the curves
+-- and the exporter treat them like any other. A hound's front leg folds back at the elbow.
+local FOLD_FROM = 40 -- degrees at the hip
+for _, library in { POSES.Common, POSES.Biped, POSES.Quadruped } do
+	for _, def in library do
+		if type(def) ~= "table" or not def.Keys or def.GetUp then
+			continue
+		end
+		for _, leg in { "L", "R", "FL", "FR", "BL", "BR" } do
+			local hip, knee = "Sub_Legs_" .. leg, "Knee_" .. leg
+			local authored, straight = false, {}
+			for _, key in def.Keys do
+				authored = authored or key[knee] ~= nil
+			end
+			for _, strike in def.Aim or {} do
+				straight[strike.T] = strike.Arm == (leg:sub(-1) == "L" and "LeftLeg" or "RightLeg")
+			end
+			for _, key in authored and {} or def.Keys do
+				local v = key[hip]
+				local lifted = v and math.max(math.abs(v[1]), math.abs(v[3])) or 0
+				local core = key.Joint_CorePos
+				local from = core and core[2] > 0.5 and 15 or FOLD_FROM -- (in the air the legs tuck)
+				if lifted > from and not straight[key.T] then
+					local fold = math.min((lifted - from) * 1.1 + 10, 95)
+					key[knee] = { leg:sub(1, 1) == "F" and fold or -fold, 0, 0 }
+				end
+			end
+		end
+	end
+end
 
 return POSES

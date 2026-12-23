@@ -108,6 +108,12 @@ C.__mul = function(a, b)
 	end
 	return mk(mul33(a.r, b.r), apply(a.r, b.p) + a.p)
 end
+function C.ToAxisAngle(a)
+	local r = a.r
+	local angle = math.acos(math.clamp((r[1][1] + r[2][2] + r[3][3] - 1) / 2, -1, 1))
+	local axis = Vector3.new(r[3][2] - r[2][3], r[1][3] - r[3][1], r[2][1] - r[1][2])
+	return axis.Magnitude > 1e-9 and axis.Unit or Vector3.new(1, 0, 0), angle
+end
 function C.Inverse(a)
 	local t = transpose(a.r)
 	return mk(t, -apply(t, a.p))

@@ -9,6 +9,14 @@ local mot = {}
 for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end end
 local foot = m:GetAttribute("FootOffset")
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
+local kneeAt, ankleAt = m:GetAttribute("KneeOffset"), m:GetAttribute("AnkleOffset")
+local function footOf(base, s) -- (through the knee and ankle, when it has them)
+	local function side(v) return s:sub(-1) == "L" and Vector3.new(-v.X, v.Y, v.Z) or v end
+	local f, from = base * fr(mot["Sub_Legs_" .. s]), Vector3.zero
+	if mot["Knee_" .. s] then f *= fr(mot["Knee_" .. s]); from = side(kneeAt) end
+	if mot["Ankle_" .. s] then f *= fr(mot["Ankle_" .. s]); from = side(ankleAt) end
+	return f:PointToWorldSpace(side(foot) - from)
+end
 local left = _G.CF_N or 1 -- (how many clips to report)
 local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 	left -= 1
@@ -22,8 +30,7 @@ local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
 			if j then
 				local _, a = j.Transform:ToAxisAngle()
 				ang[s] = math.max(ang[s] or 0, math.deg(math.abs(a)))
-				local off = (s:sub(-1) == "L") and Vector3.new(-foot.X, foot.Y, foot.Z) or foot
-				local f = (base * fr(j)):PointToWorldSpace(off)
+				local f = footOf(base, s)
 				floorY = floorY or f.Y -- (where the feet stood when the clip began)
 				if f.Y > floorY + 0.05 then
 					lifted[s] = true; anchor[s] = nil -- (a swing: a new spot when it lands)

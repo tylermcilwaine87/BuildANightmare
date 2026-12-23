@@ -18,8 +18,10 @@ local c; c = game:GetService("RunService").RenderStepped:Connect(function()
 	-- (_G.CAM_ANGLE: degrees round from the side view toward the front; _G.CAM_DIST)
 	local a = math.rad(_G.CAM_ANGLE or 0)
 	side = (side * math.cos(a) + look * math.sin(a)).Unit
-	smoothDir = smoothDir and smoothDir:Lerp(side, 0.05) or side
+	smoothDir = smoothDir and (root.CFrame.UpVector.Y > 0.9 and _G.CAM_HOLD ~= true and smoothDir:Lerp(side, 0.05) or smoothDir) or side -- (held while it is down)
 	cam.FieldOfView = _G.CAM_FOV or 40
-	cam.CFrame = CFrame.lookAt(p + smoothDir * (_G.CAM_DIST or 14) + Vector3.new(0, -1.5, 0), p + Vector3.new(0, -2.2, 0))
+	local eye = p + smoothDir * (_G.CAM_DIST or 14) + Vector3.new(0, -1.5, 0)
+	if p.Y > 595 then eye = Vector3.new(eye.X, math.max(eye.Y, 602.6), eye.Z) end -- (over the gait floor: not under it when the body is down)
+	cam.CFrame = CFrame.lookAt(eye, Vector3.new(p.X, math.max(p.Y - 2.2, p.Y > 595 and 602.2 or -math.huge), p.Z))
 end)
 print("[GAITV] camera on")

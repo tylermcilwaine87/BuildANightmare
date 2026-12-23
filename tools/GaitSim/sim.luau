@@ -18,6 +18,7 @@
 ]]
 local Gait = require("./Gait")
 
+local ONLY = nil -- { "HeavyK" }: just these rigs
 local FPS, JITTER = 60, false
 local NANS = 0
 
@@ -33,15 +34,37 @@ local RIGS = {
 	Spider = { "Quadruped", "Core=CrystalShell,Head=ElectricJaw,Legs=VenomousSpiderLegs", Vector3.new(1.6, -2.5, 0), { FR = Vector3.new(1, 0, -0.8), FL = Vector3.new(-1, 0, -0.8), BR = Vector3.new(1, 0, 0.8), BL = Vector3.new(-1, 0, 0.8) } },
 }
 
+-- the sculpted legs, that bend: the same bodies with the real knee and ankle points
+-- (PartDefinitions Limb) and the real soles
+local function bends(from, foot, knee, ankle)
+	local spec = table.clone(RIGS[from])
+	spec[3], spec.Knee, spec.Ankle = foot, knee, ankle
+	return spec
+end
+RIGS.BipedK = bends("Biped", Vector3.new(0, -2.9, -0.2), Vector3.new(0, -1.45, 0), Vector3.new(0, -2.42, 0))
+RIGS.PhantomK = bends("Biped", Vector3.new(0, -3.56, -0.1), Vector3.new(0, -1.55, -0.05), Vector3.new(0, -3.06, 0.09))
+RIGS.HeavyK = bends("Heavy", Vector3.new(0, -3.33, -0.27), Vector3.new(0, -1.65, 0), Vector3.new(0, -2.92, 0))
+RIGS.HoundK = bends("Hound", Vector3.new(0, -1.75, -0.2), Vector3.new(0, -0.74, 0.06), Vector3.new(0, -1.4, -0.07))
+RIGS.SpiderK = bends("Spider", Vector3.new(1.6, -2.31, 0), Vector3.new(1.2, 0.79, 0), nil)
+
 local function rig(kind)
 	local spec = RIGS[kind]
-	local attrs = { Archetype = spec[1], BodyParts = spec[2], FootOffset = spec[3] }
+	local attrs = { Archetype = spec[1], BodyParts = spec[2], FootOffset = spec[3], KneeOffset = spec.Knee, AnkleOffset = spec.Ankle }
 	local motors = {
 		Joint_Core = motor("Joint_Core", CFrame.new(0, 0, 0)),
 		Joint_Legs = motor("Joint_Legs", CFrame.new(0, -1.5, 0)),
 	}
 	for side, at in spec[4] do
 		motors["Sub_Legs_" .. side] = motor("Sub_Legs_" .. side, CFrame.new(at))
+		if spec.Knee then
+			local function m(v)
+				return side:sub(-1) == "L" and Vector3.new(-v.X, v.Y, v.Z) or v
+			end
+			motors["Knee_" .. side] = motor("Knee_" .. side, CFrame.new(m(spec.Knee)))
+			if spec.Ankle then
+				motors["Ankle_" .. side] = motor("Ankle_" .. side, CFrame.new(m(spec.Ankle) - m(spec.Knee)))
+			end
+		end
 	end
 	local humanoid = { FloorMaterial = Enum.Material.Plastic }
 	local model = {
@@ -62,7 +85,12 @@ local function footWorld(state, root, leg)
 	local m = state.motors
 	local core = m.Joint_Core.C0 * m.Joint_Core.Transform * m.Joint_Core.C1:Inverse()
 	local legs = core * (m.Joint_Legs.C0 * m.Joint_Legs.Transform * m.Joint_Legs.C1:Inverse())
-	return root.CFrame * (legs * leg.sub.C0 * leg.sub.Transform * leg.rest)
+	local hip = root.CFrame * legs * leg.sub.C0 * leg.sub.Transform
+	local k = leg.knee
+	if k then -- (through the bent knee, to the claw or the ankle)
+		return hip * k.motor.C0 * k.motor.Transform * k.shin
+	end
+	return hip * leg.rest
 end
 
 local function isNaN(cf)
@@ -193,7 +221,7 @@ local function startStop(t)
 end
 
 print("== 60 fps (studs)")
-for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
+for _, kind in ONLY or { "Biped", "Heavy", "Hound", "Spider", "Floater", "BipedK", "PhantomK", "HeavyK", "HoundK", "SpiderK" } do
 	run(kind, "stand", 3, const(0))
 	run(kind, "walk 6", 3, const(6))
 	run(kind, "run 15", 3, const(15))
@@ -210,7 +238,7 @@ end
 for _, mode in { { "30 fps", 30, false }, { "144 fps", 144, false }, { "uneven frames + hitches", 60, true }, { "replicated (noisy velocity)", 60, false, true }, { "fight-stance lean layered on top", 60, false, false, true } } do
 	FPS, JITTER, VNOISE, LEAN = mode[2], mode[3], mode[4], mode[5]
 	print("== " .. mode[1])
-	for _, kind in { "Biped", "Heavy", "Hound", "Spider", "Floater" } do
+	for _, kind in ONLY or { "Biped", "Heavy", "Hound", "Spider", "Floater", "BipedK", "PhantomK", "HeavyK", "HoundK", "SpiderK" } do
 		run(kind, "walk 6", 2, const(6))
 		run(kind, "sprint 22", 2, const(22))
 		run(kind, "circle", 2, const(8, 1.2))

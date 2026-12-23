@@ -17,6 +17,9 @@ public static class Parts
 	static Union U(double k, params Sdf[] s) { return new Union(k, s); }
 	static Sdf Cut(Sdf a, Sdf b, double k) { return new Subtract(a, b, k); }
 	static Sdf Both(Sdf a, Sdf b, double k) { return new Intersect(a, b, k); }
+	// what of a shape lies between two heights (a leg cut at its knee and ankle), and a
+	// little past them: the pieces overlap, so no seam shows at a joint
+	static Sdf Slice(Sdf s, double bottom, double top) { bottom -= 0.05; top += 0.05; return new Intersect(new Intersect(s, new Half(V(0, top, 0), V(0, 1, 0)), 0), new Half(V(0, bottom, 0), V(0, -1, 0)), 0); }
 	static Sdf Rgh(Sdf s, double amp, double freq, int seed) { return new Rough(s, amp, freq, seed); }
 	static Sdf Ball(V3 c, double r) { return new Sphere(c, r); }
 	static Sdf Cone(V3 a, V3 b, double ra, double rb) { return new RoundCone(a, b, ra, rb); }
@@ -822,15 +825,21 @@ public static class Parts
 			Ball(V(0.45, -2.72, 0.12), 0.13),
 			Cone(V(0.3, -1.4, -0.32), V(0.33, -1.9, -0.4), 0.11, 0.06),
 			Cone(V(-0.32, -0.9, 0.2), V(-0.35, -1.3, 0.25), 0.1, 0.05)), 0.03, 2.5, 181);
-		p.AddPair("Jelly", jelly, RGB(110, 225, 140), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.04, 2200, 0.35);
+		V3 knee = V(0, -1.45, 0), ankle = V(0, -2.42, 0);
+		p.Leg(knee, ankle, "R", "L");
+		p.AddPair("ThighJelly", U(0.08, Slice(jelly, knee.Y, 1), Ball(knee, 0.43)), RGB(110, 225, 140), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.04, 1300, 0.35);
+		p.AddPair("ShinJelly", U(0.08, Slice(jelly, ankle.Y, knee.Y), Ball(knee, 0.4), Ball(ankle, 0.36)), RGB(110, 225, 140), "SmoothPlastic", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.04, 1100, 0.35);
+		p.AddPair("FootJelly", U(0.08, Slice(jelly, -4, ankle.Y), Ball(ankle, 0.38)), RGB(110, 225, 140), "SmoothPlastic", new[] { "R_Foot" }, new[] { "L_Foot" }, true, 0.04, 900, 0.35);
 		var bone = U(0.08,
 			Tube(0.1, 0.09, V(0, -0.3, 0), V(0, -1.4, 0.02)),
 			Studs(0.15, V(0, -0.25, 0), V(0, -1.5, 0.02)),
 			Tube(0.09, 0.08, V(0, -1.55, 0.02), V(0, -2.45, -0.05)),
 			Ell(V(0, -2.55, -0.2), V(0.18, 0.08, 0.32)));
-		p.AddPair("Bone", bone, RGB(225, 230, 205), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.025, 900);
-		var bubbles = Studs(0.06, V(0.2, -0.6, -0.2), V(-0.18, -1.1, 0.15), V(0.15, -1.7, -0.1), V(-0.1, -2.2, 0.15), V(0.25, -2.55, -0.45), V(-0.2, -0.35, 0.1));
-		p.AddPair("Bubbles", bubbles, RGB(190, 255, 205), "Neon", new[] { "R" }, new[] { "L" }, true, 0.02, 400, 0.3);
+		p.AddPair("ThighBone", U(0.05, Slice(bone, knee.Y, 1), Ball(knee, 0.15)), RGB(225, 230, 205), "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.025, 500);
+		p.AddPair("ShinBone", U(0.05, Slice(bone, ankle.Y, knee.Y), Ball(knee, 0.13), Ball(ankle, 0.1)), RGB(225, 230, 205), "SmoothPlastic", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.025, 500);
+		p.AddPair("FootBone", U(0.05, Slice(bone, -4, ankle.Y), Ball(ankle, 0.1)), RGB(225, 230, 205), "SmoothPlastic", new[] { "R_Foot" }, new[] { "L_Foot" }, true, 0.025, 400);
+		p.AddPair("ThighBubbles", Studs(0.06, V(0.2, -0.6, -0.2), V(-0.18, -1.1, 0.15), V(-0.2, -0.35, 0.1)), RGB(190, 255, 205), "Neon", new[] { "R" }, new[] { "L" }, true, 0.02, 220, 0.3);
+		p.AddPair("ShinBubbles", Studs(0.06, V(0.15, -1.7, -0.1), V(-0.1, -2.2, 0.15)), RGB(190, 255, 205), "Neon", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.02, 160, 0.3);
 		return p;
 	}
 
@@ -878,16 +887,16 @@ public static class Parts
 			Ell(V(0, -3.25, 0.0), V(0.3, 0.25, 0.36)),                                  // sabaton
 			Cone(V(0, -3.3, 0.05), V(0, -3.4, -0.78), 0.26, 0.07),
 			Cone(V(0, -3.22, 0.3), V(0, -3.28, 0.62), 0.07, 0.01)), 0.01, 6, 201);      // spur
-		p.AddPair("Armour", armour, phantom, "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.03, 2600, 0.3);
-		var glow = U(0,
-			Ball(V(0, -1.55, -0.38), 0.14),
-			Ring(V(0, -3.0, 0.1), 0.25, 0.04, I),
-			Ring(V(0, -0.35, 0), 0.33, 0.035, I));
-		p.AddPair("Glow", glow, RGB(200, 160, 255), "Neon", new[] { "R" }, new[] { "L" }, true, 0.02, 600);
-		var wisps = Rgh(U(0.1,
-			Tube(0.24, 0.02, V(0, -0.25, 0.3), V(0.05, -0.8, 0.62), V(-0.05, -1.4, 0.88), V(0, -1.95, 1.08)),
-			Tube(0.18, 0.02, V(0, -1.7, 0.25), V(0.03, -2.2, 0.55), V(-0.02, -2.7, 0.72))), 0.04, 3, 202);
-		p.AddPair("Wisps", wisps, phantom, "Neon", new[] { "R" }, new[] { "L" }, true, 0.03, 900, 0.6);
+		// (the knee cop rides on the shin, over the end of the thigh plate)
+		V3 knee = V(0, -1.55, -0.05), ankle = V(0, -3.06, 0.09);
+		p.Leg(knee, ankle, "R", "L");
+		p.AddPair("ThighArmour", U(0.05, Slice(armour, -1.32, 1), Cone(V(0, -1.2, 0), knee, 0.27, 0.22)), phantom, "SmoothPlastic", new[] { "R" }, new[] { "L" }, true, 0.03, 1300, 0.3);
+		p.AddPair("ShinArmour", U(0.04, Slice(armour, ankle.Y, -1.32), Ball(ankle, 0.2)), phantom, "SmoothPlastic", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.03, 1500, 0.3);
+		p.AddPair("FootArmour", U(0.05, Slice(armour, -4, ankle.Y), Ball(ankle, 0.22)), phantom, "SmoothPlastic", new[] { "R_Foot" }, new[] { "L_Foot" }, true, 0.03, 1000, 0.3);
+		p.AddPair("ThighGlow", Ring(V(0, -0.35, 0), 0.33, 0.035, I), RGB(200, 160, 255), "Neon", new[] { "R" }, new[] { "L" }, true, 0.02, 300);
+		p.AddPair("ShinGlow", U(0, Ball(V(0, -1.55, -0.38), 0.14), Ring(V(0, -3.0, 0.1), 0.25, 0.04, I)), RGB(200, 160, 255), "Neon", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.02, 400);
+		p.AddPair("ThighWisps", Rgh(Tube(0.24, 0.02, V(0, -0.25, 0.3), V(0.05, -0.8, 0.62), V(-0.05, -1.4, 0.88), V(0, -1.95, 1.08)), 0.04, 3, 202), phantom, "Neon", new[] { "R" }, new[] { "L" }, true, 0.03, 500, 0.6);
+		p.AddPair("ShinWisps", Rgh(Tube(0.18, 0.02, V(0, -1.7, 0.25), V(0.03, -2.2, 0.55), V(-0.02, -2.7, 0.72)), 0.04, 3, 202), phantom, "Neon", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.03, 400, 0.6);
 		return p;
 	}
 
@@ -904,13 +913,18 @@ public static class Parts
 			Ring(V(0, -0.75, 0), 0.35, 0.05, I));
 		pipes = Cut(pipes, Ball(V(0.3, -0.45, -0.4), 0.2), 0.08);
 		pipes = Cut(pipes, Ball(V(-0.25, -2.3, -0.35), 0.16), 0.08);
-		p.AddPair("Pipes", Rgh(pipes, 0.012, 4, 211), RGB(105, 90, 75), "CorrodedMetal", new[] { "R" }, new[] { "L" }, true, 0.03, 2000);
-		var bolts = U(0.03,
+		// (hinged on the knee nut, which stays with the thigh; the shin pipe turns on its bolt)
+		V3 knee = V(0, -1.65, 0), ankle = V(0, -2.92, 0);
+		p.Leg(knee, ankle, "R", "L");
+		Sdf worn = Rgh(pipes, 0.012, 4, 211);
+		p.AddPair("ThighPipes", Slice(worn, knee.Y, 1), RGB(105, 90, 75), "CorrodedMetal", new[] { "R" }, new[] { "L" }, true, 0.03, 1200);
+		p.AddPair("ShinPipes", U(0.03, Slice(worn, -4, knee.Y), Cone(knee, V(0, -1.95, 0), 0.2, 0.25)), RGB(105, 90, 75), "CorrodedMetal", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.03, 1100);
+		p.AddPair("ThighBolts", Rgh(U(0.03,
 			new Crystal(V(-0.3, -1.65, 0), V(1, 0, 0), 0.4, 0.6, 0.001, 0),           // the knee nut
+			Ring(V(0, -0.06, 0), 0.36, 0.07, I), Ring(V(0, -1.38, 0), 0.36, 0.07, I)), 0.006, 8, 213), RGB(150, 150, 160), "Metal", new[] { "R" }, new[] { "L" }, true, 0.025, 1000);
+		p.AddPair("ShinBolts", Rgh(U(0.03,
 			Cone(V(-0.42, -1.65, 0), V(0.42, -1.65, 0), 0.13, 0.13),
-			Ring(V(0, -0.06, 0), 0.36, 0.07, I), Ring(V(0, -1.38, 0), 0.36, 0.07, I),
-			Ring(V(0, -1.9, 0), 0.29, 0.06, I), Ring(V(0, -2.86, 0), 0.29, 0.06, I));
-		p.AddPair("Bolts", Rgh(bolts, 0.006, 8, 213), RGB(150, 150, 160), "Metal", new[] { "R" }, new[] { "L" }, true, 0.025, 1600);
+			Ring(V(0, -1.9, 0), 0.29, 0.06, I), Ring(V(0, -2.86, 0), 0.29, 0.06, I)), 0.006, 8, 213), RGB(150, 150, 160), "Metal", new[] { "R_Shin" }, new[] { "L_Shin" }, true, 0.025, 800);
 		Sdf boot = U(0.06,
 			Box(V(0, -3.12, -0.22), V(0.48, 0.2, 0.72), 0.1),
 			Ell(V(0, -3.04, -0.74), V(0.46, 0.26, 0.3)),
@@ -918,7 +932,7 @@ public static class Parts
 			Studs(0.05, V(0.49, -3.05, -0.5), V(0.49, -3.05, 0.1), V(-0.49, -3.05, -0.5), V(-0.49, -3.05, 0.1)));
 		for (int i = 0; i < 4; i++)
 			boot = Cut(boot, Box(V(0, -3.33, -0.75 + i * 0.35), V(0.6, 0.04, 0.06), 0.01), 0.01);   // tread
-		p.AddPair("Boot", Rgh(boot, 0.01, 6, 214), RGB(60, 60, 66), "Metal", new[] { "R" }, new[] { "L" }, true, 0.03, 1600);
+		p.AddPair("Boot", Rgh(boot, 0.01, 6, 214), RGB(60, 60, 66), "Metal", new[] { "R_Foot" }, new[] { "L_Foot" }, true, 0.03, 1600);
 		return p;
 	}
 
@@ -941,18 +955,22 @@ public static class Parts
 			V3 tip = at + V(Math.Cos(a) * 0.12, -0.32, Math.Sin(a) * 0.12 + 0.1);
 			leg.Add(Cone(at, tip, 0.09, 0.012));
 		}
-		p.AddPair("Fur", Rgh(leg, 0.05, 6, 222), RGB(120, 90, 60), "Fabric", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.03, 2400);
+		V3 knee = V(0, -0.74, 0.06), ankle = V(0, -1.4, -0.07);
+		p.Leg(knee, ankle, "FR", "FL", "BR", "BL");
+		Sdf fur = Rgh(leg, 0.05, 6, 222);
+		p.AddPair("ThighFur", U(0.06, Slice(fur, knee.Y, 1), Ball(knee, 0.25)), RGB(120, 90, 60), "Fabric", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.03, 1700);
+		p.AddPair("ShinFur", U(0.06, Slice(fur, -4, knee.Y), Ball(knee, 0.25)), RGB(120, 90, 60), "Fabric", new[] { "FR_Shin", "BR_Shin" }, new[] { "FL_Shin", "BL_Shin" }, true, 0.03, 1200);
 		var paw = U(0.08,
 			Ell(V(0, -1.55, -0.15), V(0.4, 0.2, 0.48)),
 			Studs(0.13, V(-0.27, -1.6, -0.56), V(-0.09, -1.6, -0.62), V(0.09, -1.6, -0.62), V(0.27, -1.6, -0.56)));
-		p.AddPair("Paw", Rgh(paw, 0.02, 6, 223), RGB(70, 50, 35), "Fabric", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.025, 1200);
+		p.AddPair("Paw", Rgh(paw, 0.02, 6, 223), RGB(70, 50, 35), "Fabric", new[] { "FR_Foot", "BR_Foot" }, new[] { "FL_Foot", "BL_Foot" }, true, 0.025, 1200);
 		var claws = new Union(0);
 		foreach (double x in new[] { -0.27, -0.09, 0.09, 0.27 })
 		{
 			double z = Math.Abs(x) > 0.2 ? -0.64 : -0.7;
 			claws.Add(Horn(V(x, -1.6, z), V(x, -1.62, z - 0.14), V(x, -1.73, z - 0.2), 0.05, 0.008));
 		}
-		p.AddPair("Claws", claws, RGB(42, 36, 32), "SmoothPlastic", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.015, 500);
+		p.AddPair("Claws", claws, RGB(42, 36, 32), "SmoothPlastic", new[] { "FR_Foot", "BR_Foot" }, new[] { "FL_Foot", "BL_Foot" }, true, 0.015, 500);
 		return p;
 	}
 
@@ -975,14 +993,20 @@ public static class Parts
 			double r = 0.17 + (0.06 - 0.17) * i / (s.Count - 1.0);
 			leg.Add(Cone(s[i] + side * r * 0.7, s[i] + side * (r + 0.16) - tan * 0.08, 0.035, 0.005));
 		}
-		p.AddPair("Chitin", Rgh(leg, 0.008, 8, 231), RGB(40, 25, 50), "Slate", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.022, 2400);
+		// (no ankle: it stands on its claw. The knee is the high joint; everything past it is shin)
+		V3 knee = V(1.2, 0.79, 0);
+		p.Leg(knee, null, "FR", "FL", "BR", "BL");
+		Sdf chitin = Rgh(leg, 0.008, 8, 231);
+		V3 along = V(0.914, -0.404, 0); // (halfway between the way the thigh runs up and the shin runs down)
+		p.AddPair("ThighChitin", U(0.02, Both(chitin, new Half(knee, along), 0), Ball(knee, 0.16)), RGB(40, 25, 50), "Slate", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.022, 1200);
+		p.AddPair("ShinChitin", U(0.02, Both(chitin, new Half(knee, along * -1.0), 0), Ball(knee, 0.15)), RGB(40, 25, 50), "Slate", new[] { "FR_Shin", "BR_Shin" }, new[] { "FL_Shin", "BL_Shin" }, true, 0.022, 1500);
 		var venom = U(0,
 			Ball(V(1.61, -2.08, 0), 0.12),
 			Horn(V(1.6, -2.0, 0), V(1.65, -2.18, -0.02), V(1.58, -2.32, -0.09), 0.06, 0.008),
 			Ring(V(1.47, -0.95, 0), 0.105, 0.03, R(0, 0, 6.6)),
 			Ring(V(1.52, -1.35, 0), 0.095, 0.03, R(0, 0, 6.6)),
 			Ring(V(1.56, -1.7, 0), 0.085, 0.028, R(0, 0, 6.6)));
-		p.AddPair("Venom", venom, RGB(120, 255, 90), "Neon", new[] { "FR", "BR" }, new[] { "FL", "BL" }, true, 0.015, 700);
+		p.AddPair("Venom", venom, RGB(120, 255, 90), "Neon", new[] { "FR_Shin", "BR_Shin" }, new[] { "FL_Shin", "BL_Shin" }, true, 0.015, 700);
 		return p;
 	}
 

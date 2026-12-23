@@ -7,6 +7,15 @@ local mot = {}
 for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end end
 local foot = m:GetAttribute("FootOffset")
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
+-- where a leg's foot is, from its hip's parent frame (through the knee and ankle, when it has them)
+local kneeAt, ankleAt = m:GetAttribute("KneeOffset"), m:GetAttribute("AnkleOffset")
+local function footOf(base, s)
+	local function side(v) return s:sub(-1) == "L" and Vector3.new(-v.X, v.Y, v.Z) or v end
+	local f, from = base * fr(mot["Sub_Legs_" .. s]), Vector3.zero
+	if mot["Knee_" .. s] then f *= fr(mot["Knee_" .. s]); from = side(kneeAt) end
+	if mot["Ankle_" .. s] then f *= fr(mot["Ankle_" .. s]); from = side(ankleAt) end
+	return f:PointToWorldSpace(side(foot) - from)
+end
 local sides = {}
 for _, s in { "R", "L", "FR", "FL", "BR", "BL" } do if mot["Sub_Legs_" .. s] then table.insert(sides, s) end end
 local params = RaycastParams.new(); params.FilterType = Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances = { m, P.Character }
@@ -28,8 +37,7 @@ RS:BindToRenderStep("GaitMeasure", Enum.RenderPriority.Last.Value + 50, function
 	local base = root.CFrame * fr(mot.Joint_Core) * fr(mot.Joint_Legs)
 	for _, s in sides do
 		local leg = legs[s]
-		local off = s:sub(-1) == "L" and Vector3.new(-foot.X, foot.Y, foot.Z) or foot
-		local f = (base * fr(mot["Sub_Legs_" .. s])):PointToWorldSpace(off)
+		local f = footOf(base, s)
 		local hit = workspace:Raycast(f + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), params)
 		local h = hit and (f.Y - hit.Position.Y) or 99
 		if not air then st.sink = math.min(st.sink, h) end

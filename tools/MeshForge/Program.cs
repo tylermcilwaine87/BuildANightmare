@@ -19,6 +19,15 @@ public class MeshSpec
 	public MeshSpec(string name, Sdf shape, int[] color, string material) { Name = name; Shape = shape; Color = color; Material = material; }
 }
 
+// Everything on one side of a plane: behind `at`, looking along `n` (to cut a limb at a joint).
+public class Half : Sdf
+{
+	V3 at, n;
+	public Half(V3 at, V3 n) { this.at = at; this.n = n.Unit(); }
+	public override double D(V3 p) { return (p - at).Dot(n); }
+	public override void Bounds(ref V3 lo, ref V3 hi) { } // (no end of its own: cuts what it meets)
+}
+
 // X mirror of a shape (left limbs, left wings).
 public class Flip : Sdf
 {
@@ -42,6 +51,24 @@ public class PartSpec
 	public Dictionary<string, V3> GroupRots = new Dictionary<string, V3>();
 	public List<MeshSpec> Meshes = new List<MeshSpec>();
 	public PartSpec(string id) { Id = id; }
+	// a leg that bends: its knee, and its ankle if it has a foot (in the right hip's frame), on each
+	// leg group. The shin and foot groups (<leg>_Shin, <leg>_Foot) hang from it, their meshes still
+	// authored in the hip's frame.
+	public V3? Knee = null, Ankle = null;
+	public Dictionary<string, V3> LimbOffset = new Dictionary<string, V3>();
+	public void Leg(V3 knee, V3? ankle, params string[] legs)
+	{
+		Knee = knee; Ankle = ankle;
+		foreach (var leg in legs)
+		{
+			double side = leg.EndsWith("L") ? -1 : 1;
+			LimbOffset[leg + "_Shin"] = new V3(knee.X * side, knee.Y, knee.Z);
+			GroupPivots[leg + "_Shin"] = GroupPivots[leg]; GroupRots[leg + "_Shin"] = GroupRots[leg];
+			if (ankle == null) continue;
+			LimbOffset[leg + "_Foot"] = new V3(ankle.Value.X * side, ankle.Value.Y, ankle.Value.Z);
+			GroupPivots[leg + "_Foot"] = GroupPivots[leg]; GroupRots[leg + "_Foot"] = GroupRots[leg];
+		}
+	}
 	public void Group(string name, V3 pivot, V3 rot) { GroupPivots[name] = pivot; GroupRots[name] = rot; }
 	public void Group(string name, V3 pivot) { Group(name, pivot, new V3(0, 0, 0)); }
 	// authored in the PART frame
@@ -159,6 +186,7 @@ public static class Program
 				{
 					V3 pos = center;
 					if (g != null && !spec.Local) pos = center - part.GroupPivots[g];
+					if (g != null && part.LimbOffset.ContainsKey(g)) pos = pos - part.LimbOffset[g];
 					lua.AppendLine(string.Format("\t\t{{ Mesh = \"{0}\", Pos = Vector3.new({1}, {2}, {3}), {4}{5} }},",
 						spec.Name, F(pos.X), F(pos.Y), F(pos.Z), look, g != null ? ", Group = \"" + g + "\"" : ""));
 					// the preview: everything in the part frame

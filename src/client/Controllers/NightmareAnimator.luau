@@ -252,6 +252,10 @@ local angleAt = PoseCurve.Sample
 
 -- every joint a pose keys anywhere (+ which one carries a position)
 local poseJoints = setmetatable({}, { __mode = "k" })
+-- (the joints of a leg the gait solves: hip, knee, ankle)
+local function isLeg(joint: string): boolean
+	return joint:sub(1, 9) == "Sub_Legs_" or joint:sub(1, 5) == "Knee_" or joint:sub(1, 6) == "Ankle_"
+end
 local function jointsOf(def)
 	local joints = poseJoints[def]
 	if not joints then
@@ -473,7 +477,7 @@ function NightmareAnimator:PlayKeyframed(state)
 		local far = 0
 		for joint in jointsOf(def) do
 			local from = state.fade.From[joint]
-			if from and joint:sub(1, 9) ~= "Sub_Legs_" then
+			if from and not isLeg(joint) then
 				local x, y, z = angleAt(def, joint, 0)
 				local _, a = (from.Rotation:Inverse() * CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))):ToAxisAngle()
 				far = math.max(far, math.deg(math.abs(a)))
@@ -540,7 +544,7 @@ local function applyPose(state, now: number, dt: number)
 		startFade(state, 0.14)
 		for joint, cframe in pose.Last or {} do
 			-- (the legs as they were last drawn: the gait fitted them after the clip)
-			if not (state.gait and joint:sub(1, 9) == "Sub_Legs_") then
+			if not (state.gait and isLeg(joint)) then
 				state.fade.From[joint] = cframe
 				-- (out of it at the same believable speed: the motors hold what the body does without
 				-- the clip, laid on just before this)
@@ -589,7 +593,10 @@ local function applyPose(state, now: number, dt: number)
 			local H0 = -rest.Y
 			local out0 = math.sqrt(rest.X * rest.X + rest.Z * rest.Z)
 			local rise = math.clamp((angleAt(def, "Rise", t)), 0, 1)
-			local low = math.min(def.GetUp.Low or 0.8, H0 * 0.6)
+			-- (a leg that bends is planned by its ankle, that much over the floor)
+			local knee = firstLeg.knee
+			local sole = knee and knee.sole and -knee.sole.Y or 0
+			local low = math.max(math.min((def.GetUp.Low or 0.8) - sole, H0 * 0.6), 0.15)
 			local h = low + (H0 - low) * rise
 			local hipDrop = legsJoint.C0.Position -- (the hips under the core, at rest)
 			local side, lat = def.GetUp.Side or 0, def.GetUp.Lat or 0
@@ -618,7 +625,16 @@ local function applyPose(state, now: number, dt: number)
 				sx = L * math.sin(lat * down * (1 - rise))
 			end
 			if side ~= 0 or lat ~= 0 then
-				h = math.sqrt(math.max(L * L - sx * sx - sz * sz, 0))
+				local strut = math.sqrt(math.max(L * L - sx * sx - sz * sz, 0))
+				if knee then
+					-- (knees: it gathers its feet under it, then stands up out of the crouch)
+					local gather = 1 - math.clamp(rise / 0.7, 0, 1) ^ 2 * (3 - 2 * math.clamp(rise / 0.7, 0, 1))
+					sx *= gather
+					sz = sz0 + (sz - sz0) * gather
+					h = math.min(h, strut)
+				else
+					h = strut
+				end
 			end
 			local want = hipDrop + Vector3.new(sx, h - H0, rest.Z + sz)
 			-- (over where the feet really lie: the root drifts a little while it is down, and a leg
@@ -1095,7 +1111,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			local upper = {}
 			for _, layer in { state.react, state.react.Over } do
 				for joint in jointsOf(layer.Def) do
-					if joint:sub(1, 9) ~= "Sub_Legs_" and joint ~= "Joint_Core" then
+					if not isLeg(joint) and joint ~= "Joint_Core" then
 						upper[joint] = true
 					end
 				end

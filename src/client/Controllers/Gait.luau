@@ -23,8 +23,10 @@
 	  * A foot stretched past its reach comes up and steps (after a lunge, a shove).
 	  * In the air the legs let go (tucked rising, reaching down falling); landing sinks
 	    the body into the floor by how hard it came down.
-	  * The legs are rigid (no knees yet), so the HIP GIVES: a leg rides up into the body by
-	    up to MaxGive of its length, as a knee would bend. Each end of the body is held in
+	  * The sculpted legs BEND (buildKnee): the two bones are solved for wherever the ankle has
+	    to be, the body rides level on them, and the foot stays flat on the floor. The block
+	    legs are rigid, so there the HIP GIVES: a leg rides up into the body by up to MaxGive of
+	    its length, as a knee would bend. Each end of the body is held in
 	    the window where every planted foot is reached and no hip is squashed past its give
 	    (four legs: by tilting as well as rising/sinking); a foot comes down where the leg
 	    can reach; a foot the body can't follow any further steps at once.
@@ -156,6 +158,51 @@ local function hipFrame(motors, sub: Motor6D, coreT: CFrame, legsT: CFrame?): CF
 	return legs * sub.C0
 end
 
+-- A leg that bends (NightmareAssembler: Knee_<leg>, Ankle_<leg>). Everything above plans with the
+-- ANKLE (or a spider's claw) as "the foot" and any length of leg between minL and maxL; this solves
+-- the two bones for the length that turns out. Worked out once, in the leg's own rest plane:
+-- unit `e1` runs hip to ankle, `e2` is the way the knee points, `n` the hinge.
+local function buildKnee(motors, side: string, left: boolean, kneeAt: Vector3, rest: Vector3, sole: Vector3?, quad: boolean)
+	local knee = motors["Knee_" .. side]
+	if not knee then
+		return nil
+	end
+	local e1 = rest.Unit
+	local off = kneeAt - e1 * kneeAt:Dot(e1)
+	-- (a knee well off the line already points its way, a spider's up; else knees point forward, a
+	-- hound's elbows, its front legs', back)
+	local points = off.Magnitude > 0.2 * rest.Magnitude and off or Vector3.new(0, 0, (quad and side:sub(1, 1) == "F") and 1 or -1)
+	points -= e1 * points:Dot(e1)
+	local e2 = points.Unit
+	local shin = rest - kneeAt
+	local a, b = kneeAt.Magnitude, shin.Magnitude
+	return {
+		motor = knee, ankle = motors["Ankle_" .. side], at = kneeAt, shin = shin, a = a, b = b, n = e1:Cross(e2), sole = sole,
+		thighRest = math.atan2(kneeAt:Dot(e2), kneeAt:Dot(e1)), shinRest = math.atan2(shin:Dot(e2), shin:Dot(e1)),
+		-- (never locked straight: the last hundredth of reach would snap the knee through 15 degrees)
+		maxL = 0.985 * (a + b), minL = max(abs(a - b) * 1.15, 0.42 * (a + b)),
+	}
+end
+
+-- The thigh's turn from the line hip to ankle, and the knee's bend, for an ankle `r` from the hip.
+local function bendFor(k, r: number): (CFrame, CFrame)
+	local thigh = acos(clamp((k.a * k.a + r * r - k.b * k.b) / (2 * k.a * r), -1, 1)) - k.thighRest
+	local shin = -acos(clamp((k.b * k.b + r * r - k.a * k.a) / (2 * k.b * r), -1, 1)) - k.shinRest
+	return CFrame.fromAxisAngle(k.n, thigh), CFrame.fromAxisAngle(k.n, shin - thigh)
+end
+
+-- The ankle's turn that lays the foot flat, for a shin turned `shin` in the root's frame: `turn`
+-- about the upright, `pitch` toes up. (An ankle only turns so far.)
+local ANKLE = 0.9
+local function footFlat(leg, shin: CFrame, turn: number, pitch: number): CFrame
+	local flatFoot = shin:Inverse() * (CFrame.Angles(0, turn, 0) * CFrame.Angles(pitch, 0, 0) * leg.square)
+	local axis, angle = flatFoot:ToAxisAngle()
+	if angle == angle and abs(angle) > ANKLE then
+		flatFoot = CFrame.fromAxisAngle(axis, angle > 0 and ANKLE or -ANKLE)
+	end
+	return flatFoot
+end
+
 local function buildLegs(state, g)
 	local motors = state.motors
 	if not motors.Joint_Core then
@@ -173,11 +220,25 @@ local function buildLegs(state, g)
 	end
 	local legs = {}
 	local radius = 0
+	local kneeRight, ankleRight = model:GetAttribute("KneeOffset"), model:GetAttribute("AnkleOffset")
 	for _, side in names do
 		local sub = motors["Sub_Legs_" .. side]
 		if sub then
 			local left = side:sub(-1) == "L"
-			local rest = left and Vector3.new(-footRight.X, footRight.Y, footRight.Z) or footRight
+			local function mirrored(v: Vector3): Vector3
+				return left and Vector3.new(-v.X, v.Y, v.Z) or v
+			end
+			local rest = mirrored(footRight)
+			local knee = nil
+			if typeof(kneeRight) == "Vector3" then
+				local ankle = typeof(ankleRight) == "Vector3" and mirrored(ankleRight) or nil
+				knee = buildKnee(motors, side, left, mirrored(kneeRight), ankle or rest, ankle and rest - ankle, g.archetype == "Quadruped")
+				if knee then
+					knee.toe = max(model:GetAttribute("ToeLength") or 1, 0.1)
+					knee.heel = max(model:GetAttribute("HeelLength") or 0.5, 0.1)
+				end
+				rest = knee and ankle or rest
+			end
 			local hip = hipFrame(motors, sub, CFrame.identity, CFrame.identity)
 			local foot = hip:PointToWorldSpace(rest) -- (root frame)
 			-- how far out from the hip this foot can stand before the body would have to sink
@@ -186,14 +247,19 @@ local function buildLegs(state, g)
 			local standOut = Vector3.new(foot.X - hip.X, 0, foot.Z - hip.Z).Magnitude
 			local standDown = sqrt(max(legLength ^ 2 - standOut ^ 2, 0))
 			local lowest = max(standDown - 0.8 * MotionProfiles.MaxGive * legLength, 0.1 * legLength)
+			local maxL = knee and knee.maxL or legLength
 			table.insert(legs, {
 				hipXZ = Vector3.new(hip.X, 0, hip.Z), -- the hip, standing (root frame)
-				reach = sqrt(legLength ^ 2 - lowest ^ 2),
+				reach = sqrt(max(maxL ^ 2 - lowest ^ 2, 0)),
+				knee = knee,
+				maxL = maxL, -- (the furthest its foot can be from its hip, and how much nearer it can come)
+				give = knee and knee.maxL - knee.minL or legLength * MotionProfiles.MaxGive,
 				side = side,
 				sub = sub,
 				name = sub.Name,
 				rest = rest, -- the foot in the hip joint's frame, standing
 				restDir = rest.Unit,
+				square = hip.Rotation, -- (which way the hip, and so the foot, sits standing: root frame)
 				L = rest.Magnitude,
 				neutral = Vector3.new(foot.X, 0, foot.Z), -- where the foot stands (root frame)
 				floor = foot.Y, -- the floor under the feet (root frame)
@@ -226,6 +292,7 @@ local function buildLegs(state, g)
 	end
 	g.foreAft = room
 	g.L = legs[1].L
+	g.maxL, g.giveRoom, g.kneed = legs[1].maxL, legs[1].give, legs[1].knee ~= nil
 	return legs
 end
 
@@ -376,6 +443,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.airborne = airborne
 
 	local legs = g.legs or (not g.floating and buildLegs(state, g)) or nil
+	g.footAhead = clamp(-vLocal.Z / 6, -1, 1) -- (which way the feet roll: 1 forwards, -1 backing up)
 	local idleW = 1 - clamp(speed / 3, 0, 1)
 	local stance = ctx.stance or 0
 
@@ -590,7 +658,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				local hipNow = hipFrame(motors, leg.sub, motors.Joint_Core.Transform, motors.Joint_Legs and motors.Joint_Legs.Transform or nil).Position
 				local sinkRoom = g.sinkRoom[g.archetype == "Quadruped" and leg.side:sub(1, 1) or "A"] or 0
 				local hipUp = max(hipNow.Y - leg.floor - (GIVE_ON_LANDING and min(sinkRoom, 0.5 * L * MotionProfiles.MaxGive) or 0), 0.1 * L)
-				local canReach = sqrt(max(L * L - hipUp * hipUp, 0)) * 0.97
+				local canReach = sqrt(max(leg.maxL * leg.maxL - hipUp * hipUp, 0)) * 0.97
 				if (leg.neutral - leg.hipXZ).Magnitude > 0.3 * L then
 					goal = withinFrom(flat(neutral) + (flat(hipNow) - leg.hipXZ), flat(goal), flat(hipNow), canReach)
 				else
@@ -699,7 +767,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		-- A rigid leg can't stretch, so the body goes no higher than its most stretched planted
 		-- leg allows; a leg with height to spare takes it up at the hip (Legs: the hip gives,
 		-- as a knee would bend), up to MaxGive of its length.
-		local giveRoom = L * MotionProfiles.MaxGive
+		local giveRoom, maxL = g.giveRoom, g.maxL
 		local low, lowF, lowB = math.huge, math.huge, math.huge
 		local high, highF, highB = -math.huge, -math.huge, -math.huge
 		local planted = 0
@@ -715,8 +783,8 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			if leg.planted or coming > 0 then
 				local hip = hipFrame(motors, leg.sub, base, CFrame.identity).Position
 				local d = flat(leg.pos - hip)
-				local horiz2 = min(d:Dot(d), (L * 0.98) ^ 2)
-				local want = (leg.floor + sqrt(L * L - horiz2)) - hip.Y
+				local horiz2 = min(d:Dot(d), (maxL * 0.98) ^ 2)
+				local want = (leg.floor + sqrt(maxL * maxL - horiz2)) - hip.Y
 				if leg.planted then
 					planted += 1
 					high = max(high, want)
@@ -735,7 +803,13 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				end
 			end
 		end
+		-- (legs that bend carry the body level, a little below their full reach, deeper the faster it
+		-- goes, with a trace of the rise and fall of a walk; stiff ones ride up over every step)
+		local ride = g.kneed and -L * (0.015 + 0.045 * clamp(speed / 14, 0, 1)) or nil
 		local function fit(lo: number, hi: number): number
+			if ride then
+				lo = min(lo, ride + 0.2 * clamp(lo - ride, 0, 0.15 * L))
+			end
 			return hi > -math.huge and max(lo, hi - giveRoom) or lo
 		end
 		if planted > 0 then
@@ -774,7 +848,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	-- is put right by raising/lowering and tilting the body together. Twice: a tilt also
 	-- slides the hips a little, which moves the window.
 	if anyPlanted and not airborne then
-		local giveRoom = L * MotionProfiles.MaxGive
+		local giveRoom, maxL = g.giveRoom, g.maxL
 		local quadEnds = g.archetype == "Quadruped"
 		for pass = 1, 2 do
 			for _, w in windows do
@@ -785,8 +859,8 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				if leg.planted then
 					local hip = hipFrame(motors, leg.sub, tilted, CFrame.identity).Position
 					local d = flat(leg.pos - hip)
-					local horiz2 = min(d:Dot(d), (L * 0.995) ^ 2)
-					local want = (leg.floor + sqrt(L * L - horiz2)) - hip.Y
+					local horiz2 = min(d:Dot(d), (maxL * 0.995) ^ 2)
+					local want = (leg.floor + sqrt(maxL * maxL - horiz2)) - hip.Y
 					local w = windows[quadEnds and leg.side:sub(1, 1) or "A"]
 					w.z = hip.Z
 					if want < w.hi then
@@ -801,8 +875,8 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 					-- the swing)
 					local hip = hipFrame(motors, leg.sub, tilted, CFrame.identity).Position
 					local d = flat(leg.pos - hip)
-					local horiz2 = min(d:Dot(d), (L * 0.995) ^ 2)
-					local want = (leg.pos.Y + sqrt(L * L - horiz2)) - hip.Y + smooth(leg.s / 0.35) * L * 0.3
+					local horiz2 = min(d:Dot(d), (maxL * 0.995) ^ 2)
+					local want = (leg.pos.Y + sqrt(maxL * maxL - horiz2)) - hip.Y + smooth(leg.s / 0.35) * L * 0.3
 					local w = windows[quadEnds and leg.side:sub(1, 1) or "A"]
 					w.hi = min(w.hi, want)
 					w.soft = true
@@ -858,7 +932,8 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 			end
 		end
 	else
-		g.sinkRoom.A, g.sinkRoom.F, g.sinkRoom.B = L * MotionProfiles.MaxGive, L * MotionProfiles.MaxGive, L * MotionProfiles.MaxGive
+		local room = g.giveRoom or L * MotionProfiles.MaxGive
+		g.sinkRoom.A, g.sinkRoom.F, g.sinkRoom.B = room, room, room
 	end
 	y += g.heave + g.dip
 
@@ -1015,17 +1090,17 @@ function Gait.Legs(state, skip, fade, now: number)
 				local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 				local d = posOf(leg) - hip
 				local horiz2 = flat(d):Dot(flat(d))
-				if horiz2 < leg.L * leg.L then
+				if horiz2 < leg.maxL * leg.maxL then
 					-- how far the body must come down for the leg to reach (below zero: how much
 					-- of its give it is using)
-					local need = (hip.Y - leg.pos.Y) - sqrt(leg.L * leg.L - horiz2)
+					local need = (hip.Y - leg.pos.Y) - sqrt(leg.maxL * leg.maxL - horiz2)
 					if leg.planted then
 						if need > lo then
 							nextLo, lo, stretched = lo, need, leg
 						elseif need > nextLo then
 							nextLo = need
 						end
-						hi = min(hi, leg.L * MotionProfiles.MaxGive + need)
+						hi = min(hi, leg.give + need)
 					else
 						landing = max(landing, need)
 					end
@@ -1062,11 +1137,19 @@ function Gait.Legs(state, skip, fade, now: number)
 				leg.handBack = false
 			end
 		end
+		-- (where the clip has the ankle: its own knee, if it keys one, else the leg as it stands)
+		local knee = leg.knee
+		local clipKnee = knee and skip and skip[knee.motor.Name] and knee.motor.Transform or CFrame.identity
+		local clipRest = knee and knee.at + clipKnee:VectorToWorldSpace(knee.shin) or leg.restDir * leg.L
+		local raised = nil
 		if clipShare == true then
+			if knee then
+				knee.motor.Transform = clipKnee
+			end
 			-- (where the clip has the foot: the gait plants it below there when it takes it back)
 			if g.rootCF and leg.restDir then
 				local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
-				local footAt = hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(leg.restDir)) * leg.L
+				local footAt = hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(clipRest))
 				leg.clipWorld = toWorld(g.rootCF, Vector3.new(footAt.X, 0, footAt.Z))
 				-- a straight leg swung through under its hip (a knee drawn back, then driven up)
 				-- brushes the floor at the bottom of the arc: moving fast, it gives at the hip, as a
@@ -1078,24 +1161,35 @@ function Gait.Legs(state, skip, fade, now: number)
 					local speed = flat(footAt - prev).Magnitude / (now - prevAt)
 					local clear = min(speed * 0.04, 0.12 * leg.L)
 					local under = leg.pos.Y + clear - footAt.Y
-					if under > 1e-3 then
+					if under > 1e-3 and knee then
+						raised = footAt + Vector3.new(0, under, 0) -- (the knee bends for it)
+					elseif under > 1e-3 then
 						local give = min(under, leg.L * MotionProfiles.MaxGive)
 						sub.Transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * sub.Transform
 					end
 				end
 			end
-			continue
+			if not raised then
+				if knee and knee.ankle and not skip[knee.ankle.Name] then
+					-- (square to the shin in the air; near the floor it lies flat on it)
+					local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
+					local up = (hip.Position + hip:VectorToWorldSpace(sub.Transform:VectorToWorldSpace(clipRest))).Y - leg.pos.Y
+					local flatFoot = footFlat(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, 0, 0)
+					knee.ankle.Transform = flatFoot:Lerp(CFrame.identity, smooth(up / 0.6))
+				end
+				continue
+			end
 		end
 		local clipTransform = type(clipShare) == "number" and sub.Transform or nil
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 		local L = leg.L
-		local d = posOf(leg) - hip.Position
+		local d = (raised or posOf(leg)) - hip.Position
 		if clipTransform then
 			-- partly the clip's (a kick going out or coming back): the FOOT goes between the clip's
 			-- foot and its spot, held up off the floor by its share, so it lifts off and sets down
 			-- on the spot (blending the leg's angle instead swept it round along the floor: live,
 			-- the roundhouse's foot slid 0.6 coming back)
-			local clipFoot = hip.Position + hip:VectorToWorldSpace(clipTransform:VectorToWorldSpace(leg.restDir)) * L
+			local clipFoot = hip.Position + hip:VectorToWorldSpace(clipTransform:VectorToWorldSpace(clipRest))
 			local from = posOf(leg)
 			if leg.handBack and g.rootCF then
 				-- coming back: it sets down under its hip as it stands now (the spot under where the
@@ -1109,6 +1203,10 @@ function Gait.Legs(state, skip, fade, now: number)
 			local p = from:Lerp(clipFoot, clipShare)
 			p = Vector3.new(p.X, max(p.Y, leg.pos.Y + 0.25 * L * clipShare), p.Z)
 			d = p - hip.Position
+		end
+		-- (a knee makes the leg whatever length this takes, within what the two bones can do)
+		if knee then
+			L = clamp(d.Magnitude, knee.minL, knee.maxL)
 		end
 		-- a rigid leg: if the foot is nearer the hip than the leg is long, the hip gives (the
 		-- leg rides up into the body, as a knee would bend) so the foot stays exactly put
@@ -1155,6 +1253,12 @@ function Gait.Legs(state, skip, fade, now: number)
 		else
 			transform = CFrame.fromAxisAngle(axis.Unit, acos(clamp(from:Dot(want), -1, 1)))
 		end
+		local bend = nil
+		if knee then
+			local thigh
+			thigh, bend = bendFor(knee, L)
+			transform *= thigh
+		end
 		if give > 1e-4 then
 			transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * transform
 		end
@@ -1176,8 +1280,47 @@ function Gait.Legs(state, skip, fade, now: number)
 		-- foot slid 0.25-0.3 and back as every kick ended)
 		if fadeK and fade.From[leg.name] and not leg.planted then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
+			if bend and fade.From[knee.motor.Name] then
+				bend = fade.From[knee.motor.Name]:Lerp(bend, fadeK)
+			end
 		end
 		sub.Transform = transform
+		if knee then
+			knee.motor.Transform = bend
+			if knee.ankle and clipShare == true then
+				knee.ankle.Transform = footFlat(leg, hip.Rotation * transform.Rotation * bend, 0, 0)
+			elseif knee.ankle then
+				-- THE FOOT: flat on the floor, facing the way it was set down; swinging, the toes trail
+				-- as it leaves the floor and come up to land on the heel
+				local turn, pitch = 0, 0
+				if g.rootCF then
+					local look = g.rootCF.LookVector
+					local facing = math.atan2(-look.X, -look.Z)
+					if leg.planted then
+						leg.facing = leg.facing or facing
+						turn = clamp((leg.facing - facing + pi) % (2 * pi) - pi, -0.7, 0.7)
+					else
+						leg.facing = nil
+						local rise = max(leg.pos.Y - leg.floor, 0)
+						local go = g.footAhead or 0
+						local early, late = 1 - smooth((leg.s - 0.35) / 0.35), smooth((leg.s - 0.6) / 0.3)
+						local down = math.asin(clamp(0.9 * rise / knee.toe, 0, 0.6))
+						local up = min(0.25, math.asin(clamp(0.9 * rise / knee.heel, 0, 1)))
+						-- (neither the toes nor the heel go lower than the floor)
+						if go >= 0 then
+							pitch = (up * late - down * early) * go
+						else -- (backing up it leaves by the heel and lands on the toes)
+							pitch = (up * early - min(down, 0.3) * late) * -go
+						end
+						if g.airborne then
+							pitch = -0.35
+						end
+					end
+				end
+				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch)
+				knee.ankle.Transform = clipTransform and flatFoot:Lerp(CFrame.identity, clipShare) or flatFoot
+			end
+		end
 	end
 end
 

@@ -13,6 +13,7 @@
 	  Core_Root          helper part, Motor6D "Joint_Core" from the root
 	  <Slot>_Root        helper part at each socket, Motor6D "Joint_<Slot>" from Core_Root
 	  <Slot>_<Group>     sub-joint helpers (legs, wings), Motor6D "Sub_<Slot>_<Group>"
+	  Legs_<Leg>_Shin / _Foot   a sculpted leg's knee and ankle, Motor6D "Knee_<Leg>" / "Ankle_<Leg>"
 	  <Slot>_<n>         visual pieces, welded to their joint helper. Massless, no
 	                     collision, no queries, no touch.
 
@@ -230,6 +231,29 @@ local function buildSlotGeometry(model: Model, slot: string, def, slotRoot: Base
 
 	local sculpted = sculptedMeshes(def, mirror)
 	if sculpted then
+		-- LEGS THAT BEND (def.Limb): each sculpted leg is a thigh on the hip, a shin on "Knee_<leg>"
+		-- and a foot on "Ankle_<leg>" (the block legs stay one stiff piece). The client's gait bends
+		-- them: it reads where the joints are from KneeOffset / AnkleOffset.
+		if def.Limb and def.Groups then
+			for groupName in def.Groups do
+				local hipFrame, parent = groupFrames[groupName], groupRoots[groupName]
+				local left = groupName:sub(-1) == "L"
+				for _, bend in { { "Knee", "_Shin" }, { "Ankle", "_Foot" } } do
+					local at = def.Limb[bend[1]]
+					if at then
+						local offset = (left and mirrorPos(at) or at) * scale
+						local jointCF = hipFrame * CFrame.new(offset)
+						local limbRoot = newHelper(slot .. "_" .. groupName .. bend[2], jointCF, model)
+						motor(bend[1] .. "_" .. groupName, parent, limbRoot, jointCF)
+						groupRoots[groupName .. bend[2]], groupFrames[groupName .. bend[2]] = limbRoot, jointCF
+						parent = limbRoot
+						if not left then
+							model:SetAttribute(bend[1] .. "Offset", offset)
+						end
+					end
+				end
+			end
+		end
 		for index, item in sculpted do
 			local entry = item.Entry
 			local baseCF = (entry.Group and groupFrames[entry.Group]) or frameCF
@@ -373,12 +397,16 @@ function NightmareAssembler.Build(build, opts)
 	for _, part in legPieces or {} do
 		local w = part:FindFirstChildWhichIsA("Weld")
 		local hip = w and w.Part0
+		if hip and hip.Name:match("_Shin$") or hip and hip.Name:match("_Foot$") then
+			hip = model:FindFirstChild((hip.Name:gsub("_%a+$", ""))) -- (all one leg, from its hip)
+		end
 		if hip and hip.Name:match("^Legs_") and hip.Name ~= "Legs_Root" then
 			local cf, half = part.CFrame, part.Size / 2
 			local extentY = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
 			local y = cf.Position.Y - extentY
 			if not lowestByHip[hip] or y < lowestByHip[hip][1] then
-				lowestByHip[hip] = { y, cf.Position.X, cf.Position.Z }
+				local extentZ = math.abs(cf.RightVector.Z) * half.X + math.abs(cf.UpVector.Z) * half.Y + math.abs(cf.LookVector.Z) * half.Z
+				lowestByHip[hip] = { y, cf.Position.X, cf.Position.Z, extentZ }
 			end
 		end
 	end
@@ -391,6 +419,12 @@ function NightmareAssembler.Build(build, opts)
 			end
 			model:SetAttribute("FootOffset", Vector3.new(round(foot.X), round(foot.Y), round(foot.Z)))
 			model:SetAttribute("LegLength", round(foot.Magnitude))
+			local ankle = model:GetAttribute("AnkleOffset")
+			if ankle then
+				-- (how far the toes reach ahead of the ankle, and the heel behind it)
+				model:SetAttribute("ToeLength", round(ankle.Z - foot.Z + low[4]))
+				model:SetAttribute("HeelLength", round(foot.Z + low[4] - ankle.Z))
+			end
 		end
 	end
 
