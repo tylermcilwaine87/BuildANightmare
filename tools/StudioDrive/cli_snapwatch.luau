@@ -12,7 +12,7 @@ end
 local last, worst, t0, prevT = {}, {}, os.clock(), os.clock()
 local starts, hand = {}, nil
 m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
-	hand = { at = os.clock(), name = tostring(m:GetAttribute("ActionName")), peak = 0, joint = "" }
+	hand = { at = os.clock(), name = tostring(m:GetAttribute("ActionName")), peak = 0, joint = "", ends = os.clock() + (m:GetAttribute("ActionDuration") or 1), out = 0, outJoint = "" }
 	table.insert(starts, hand)
 end)
 RS:BindToRenderStep("SnapWatch", Enum.RenderPriority.Last.Value + 54, function()
@@ -28,6 +28,7 @@ RS:BindToRenderStep("SnapWatch", Enum.RenderPriority.Last.Value + 54, function()
 			if not w or speed > w[1] then worst[name] = { speed, now - t0 } end
 			-- (the first 0.12 s of a clip: the hand-off from what the body was doing)
 			if hand and now - hand.at < 0.12 and speed > hand.peak then hand.peak, hand.joint = speed, name end
+			if hand and now > hand.ends - 0.02 and now < hand.ends + 0.35 and speed > hand.out then hand.out, hand.outJoint = speed, name end
 		end
 		last[name] = cf
 	end
@@ -36,6 +37,6 @@ RS:BindToRenderStep("SnapWatch", Enum.RenderPriority.Last.Value + 54, function()
 		local o = {}
 		for name, w in worst do table.insert(o, string.format("%s %.0f@%.2f", name:gsub("Joint_", ""):gsub("Sub_", ""), w[1], w[2])) end
 		table.sort(o)
-		print("[SW]", _G.SW_LABEL or "", "| starts", (function() local s = {} for _, h in starts do table.insert(s, string.format("%.2f %s handoff %.0f %s", h.at - t0, h.name, h.peak, h.joint)) end return table.concat(s, ", ") end)(), "|", table.concat(o, " "))
+		print("[SW]", _G.SW_LABEL or "", "| starts", (function() local s = {} for _, h in starts do table.insert(s, string.format("%.2f %s in %.0f %s out %.0f %s", h.at - t0, h.name, h.peak, h.joint, h.out, h.outJoint)) end return table.concat(s, ", ") end)(), "|", table.concat(o, " "))
 	end
 end)

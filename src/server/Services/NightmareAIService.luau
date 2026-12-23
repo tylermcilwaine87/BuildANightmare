@@ -505,6 +505,9 @@ function withTarget(brain, victims, target: Model?, reach: number)
 	return victims
 end
 
+local PULL_IN = 0.16 -- seconds to haul a grabbed body in to where it's held
+local THROW_LOAD = 0.26 -- seconds a throw is wound up for, the body carried round with it
+
 -- A body small enough to be grabbed in the clinch: an ordinary enemy the server moves
 -- (never a boss or a player).
 local function canClinch(target: Model): boolean
@@ -575,6 +578,10 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				root.Anchored = false
 			end
 			grabbed:SetAttribute("Gripped", nil)
+			local grip = brain.model:FindFirstChild("Grip")
+			if grip then
+				grip:Destroy()
+			end
 			grabbed = nil
 		end
 	end
@@ -669,6 +676,11 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					grabbed = target
 					target:SetAttribute("Gripped", true)
 					targetRoot.Anchored = true
+					-- (the clients put its hands on whoever this points at: FightAim.Grip)
+					local grip = Instance.new("ObjectValue")
+					grip.Name = "Grip"
+					grip.Value = target
+					grip.Parent = brain.model
 				end
 			end
 			-- a HOLD (Savage Execution): held up in its hands, facing it, on every beat: the
@@ -690,27 +702,39 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					at = Vector3.new(at.X, y, at.Z)
 					return CFrame.lookAt(at, Vector3.new(brain.root.Position.X, at.Y, brain.root.Position.Z)) * targetRoot.CFrame:ToObjectSpace(target:GetPivot())
 				end
+				-- CARRIED there, never put there (it used to jump between beats): from wherever it
+				-- is in front of the body to the next place, eased, turning with the body, arriving on
+				-- the next beat (a plain hold: hauled in over PULL_IN, then slung to Throw as the
+				-- throw is loaded, the last THROW_LOAD of the beat before it)
+				local function carry(offset: Vector3, lifted: number?, duration: number)
+					local heldNow = grabbed
+					task.spawn(function()
+						local from = brain.root.CFrame:ToObjectSpace(target:GetPivot())
+						local started = os.clock()
+						while grabbed == heldNow and brain.carry == index and target.Parent and brain.root.Parent do
+							local k = math.min(1, (os.clock() - started) / math.max(duration, 0.01))
+							target:PivotTo((brain.root.CFrame * from):Lerp(holdAt(offset, lifted), k * k * (3 - 2 * k)))
+							RunService.Heartbeat:Wait()
+						end
+					end)
+				end
+				local toNext = hits[index + 1] and (hits[index + 1][1] - hit[1]) * speedScale
 				if hold.Path then
-					local point = hold.Path[index]
-					target:PivotTo(holdAt(point, standing + point.Y))
+					brain.carry = index
 					local nextPoint = hold.Path[index + 1]
-					if nextPoint and hits[index + 1] then
-						-- glide to the next point by the next beat
-						local from, to = target:GetPivot(), holdAt(nextPoint, standing + nextPoint.Y)
-						local duration = (hits[index + 1][1] - hit[1]) * speedScale
-						local heldNow = grabbed
-						task.spawn(function()
-							local started = os.clock()
-							while grabbed == heldNow and target.Parent and os.clock() - started < duration do
-								local k = (os.clock() - started) / duration
-								target:PivotTo(from:Lerp(to, k * k * (3 - 2 * k)))
-								task.wait()
-							end
-						end)
+					if nextPoint and toNext then
+						carry(nextPoint, standing + nextPoint.Y, toNext)
 					end
-				else
-					local offset = index == #hits and hold.Throw or Vector3.new(0, 0, -(hold.Reach + radius))
-					target:PivotTo(holdAt(offset))
+				elseif index == 1 then
+					brain.carry = index
+					carry(Vector3.new(0, 0, -(hold.Reach + radius)), nil, PULL_IN * speedScale)
+				elseif index == #hits - 1 and hold.Throw and toNext then
+					task.delay(math.max(0, toNext - THROW_LOAD * speedScale), function()
+						if grabbed == target then
+							brain.carry = index
+							carry(hold.Throw, nil, THROW_LOAD * speedScale)
+						end
+					end)
 				end
 			end
 			if index == #hits then

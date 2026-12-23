@@ -414,7 +414,7 @@ Config.Nightmare = {
 		{ Action = "Gym_Power", Duration = 1.4, Weight = 1, Tags = { "Heavy", "GuardBreak" }, Arms = true, Hits = { { 0.5, 1.9, 34, true } } }, -- one huge overhand
 		{ Action = "Gym_Teep", Duration = 1.3, Weight = 2, Tags = { "Kick", "Space" }, Legs = true, ExtraReach = 1.5, Hits = { { 0.42, 1.0, 38 } } }, -- push kick: shoved away
 		{ Action = "Gym_Roundhouse", Duration = 1.5, Weight = 2, Tags = { "Kick", "Heavy" }, Legs = true, ExtraReach = 1.5, Hits = { { 0.5, 1.5, 24, true } } },
-		{ Action = "Gym_KneeClinch", Duration = 1.8, Weight = 1, Tags = { "Grab", "GuardBreak" }, Legs = true, Clinch = true, Hits = { { 0.5, 0.7 }, { 0.95, 0.7 }, { 1.35, 1.1, 18 } } },
+		{ Action = "Gym_KneeClinch", Duration = 1.8, Weight = 1, Tags = { "Grab", "GuardBreak" }, Legs = true, Clinch = true, Hold = { Reach = 2.6, Height = 0, Lift = 0 }, Hits = { { 0.5, 0.7 }, { 0.95, 0.7 }, { 1.35, 1.1, 18 } } },
 		{ Action = "Gym_SpinBackKick", Duration = 1.6, Weight = 1, Tags = { "Kick", "Heavy", "Finisher" }, Legs = true, ExtraReach = 2, Hits = { { 0.56, 2.0, 0, true, { Lift = 34, Push = 22, Spin = 7 } } } },
 		-- BEAST MOVES (NightmarePoses Common): for bodies that can't box. Quad = four legs,
 		-- Head / Tail = needs one. Leap = { At, Time, Max }: the body travels onto them.

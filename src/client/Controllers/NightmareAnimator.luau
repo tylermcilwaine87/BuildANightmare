@@ -272,6 +272,8 @@ end
 -- STANDING_LEG degrees stays the gait's (it's standing on it)
 local STANDING_LEG = 35 -- (punches bend the lead leg to 26; kicks and knees swing theirs 58-105)
 local LEG_FREE = 18 -- (below this a clip's leg is wholly the gait's, moment to moment)
+local LEG_TAKE = 0.08 -- (seconds for a kick to take its leg off the gait)
+local LEG_GIVE = 0.12 -- (and to give it back)
 local clipTakes = setmetatable({}, { __mode = "k" })
 local function clipJoints(def)
 	local joints = clipTakes[def]
@@ -379,6 +381,53 @@ local function applyFade(state, now: number)
 	end
 end
 
+-- When a clip really swings a leg (a kick, a knee): from it passing LEG_FREE degrees till it's back,
+-- if it gets past STANDING_LEG in between; and the wind-back just before one. A lean of the standing
+-- leg isn't one. (Live: Perfect Counter kicks at 1.0 s, and the 18 degree lean of that same leg in the
+-- slip took it off its spot, 0.2-0.7 along the floor.)
+local WIND_GAP = 0.1 -- seconds: a wind-back this close before a swing is part of it
+local swingsOf = setmetatable({}, { __mode = "k" })
+local function legSwings(def, joint: string)
+	local byJoint = swingsOf[def]
+	if not byJoint then
+		byJoint = {}
+		swingsOf[def] = byJoint
+	end
+	local swings = byJoint[joint]
+	if not swings then
+		local humps, open = {}, nil
+		for t = 0, def.Duration + 0.02, 0.02 do
+			local x, y, z = angleAt(def, joint, math.min(t, def.Duration))
+			local a = math.max(math.abs(x), math.abs(y), math.abs(z))
+			if a > LEG_FREE then
+				open = open or { from = t, to = t, peak = 0 }
+				open.to, open.peak = t, math.max(open.peak, a)
+			elseif open then
+				table.insert(humps, open)
+				open = nil
+			end
+		end
+		if open then
+			table.insert(humps, open)
+		end
+		swings = {}
+		for i = #humps, 1, -1 do
+			local hump, after = humps[i], swings[1]
+			if hump.peak >= STANDING_LEG then
+				table.insert(swings, 1, hump)
+			elseif after and after == humps[i + 1] and after.from - hump.to <= WIND_GAP then
+				after.from = hump.from
+			end
+		end
+		byJoint[joint] = swings
+	end
+	return swings
+end
+
+-- how fast a joint moves, on average, when one clip gives way to another or to the idle (deg/s;
+-- the ease peaks at half as much again: a blow moves at 1200-1800)
+local BLEND_SPEED = 450
+
 local ARM_COMBOS = { Combo1 = true, Combo2 = true, Combo3 = true }
 
 function NightmareAnimator:PlayKeyframed(state)
@@ -417,7 +466,7 @@ function NightmareAnimator:PlayKeyframed(state)
 	state.action = action
 	local speed = state.windup > 0.01 and hitTime(def) / state.windup or 1
 	-- into the clip for as long as the joints need to get from where they are to its first pose at a
-	-- believable speed (~700 deg/s), never past most of its windup (the hit still lands on time).
+	-- believable speed (BLEND_SPEED), never past most of its windup (the hit still lands on time).
 	-- Live: in a fixed 0.09 s, the forearm swung into a combo at 1760 deg/s, faster than any blow
 	-- in it; chained off the last string's recovery, 1050.
 	if state.fade then
@@ -431,7 +480,7 @@ function NightmareAnimator:PlayKeyframed(state)
 			end
 		end
 		local most = math.max(0.09, math.min(0.25, 0.6 * state.windup))
-		state.fade.Time = math.clamp(far / 700, 0.09, most)
+		state.fade.Time = math.clamp(far / BLEND_SPEED, 0.09, most)
 	end
 	local id = assetId(prefix, state.action)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -487,11 +536,19 @@ local function applyPose(state, now: number, dt: number)
 	pose.LastT = t
 	if t > def.Duration then
 		state.pose = nil
+		state.gripWeight = 0
 		startFade(state, 0.14)
 		for joint, cframe in pose.Last or {} do
 			-- (the legs as they were last drawn: the gait fitted them after the clip)
 			if not (state.gait and joint:sub(1, 9) == "Sub_Legs_") then
 				state.fade.From[joint] = cframe
+				-- (out of it at the same believable speed: the motors hold what the body does without
+				-- the clip, laid on just before this)
+				local motor = state.motors[joint]
+				if motor then
+					local _, a = (cframe.Rotation:Inverse() * motor.Transform.Rotation):ToAxisAngle()
+					state.fade.Time = math.clamp(math.deg(math.abs(a)) / BLEND_SPEED, state.fade.Time, 0.35)
+				end
 			end
 		end
 		return
@@ -604,6 +661,18 @@ local function applyPose(state, now: number, dt: number)
 		if state.aimRig.Root then
 			FightAim.Apply(def, t, state.aimRig)
 		end
+	end
+	-- a body in its hands: they hold onto it, wherever it is carried
+	local grip = state.model:FindFirstChild("Grip")
+	local held = grip and grip.Value
+	if held then
+		state.held = held
+	end
+	state.gripWeight = math.clamp((state.gripWeight or 0) + (held and dt / 0.12 or -dt / 0.1), 0, 1)
+	if state.gripWeight > 0 and state.held and state.held.Parent then
+		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+		local w = state.gripWeight
+		FightAim.Grip(state.aimRig, state.held, w * w * (3 - 2 * w))
 	end
 	-- (kept: when the clip ends the blend out starts from here, not from the frame's procedural pose,
 	-- which the body would snap to. Live: the spinning back kick ends turned 10 degrees and it
@@ -989,18 +1058,31 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			-- standing foot slid 1.2 studs while the clip had both legs throughout.
 			if skip then
 				local def, t = state.pose.Def, state.pose.LastT
+				local had = state.legShare or {}
+				state.legShare = {}
 				for joint in skip do
 					if joint:sub(1, 9) == "Sub_Legs_" then
 						local a = 0
-						for _, at in { t, t + 0.06, t + 0.12 } do
-							local x, y, z = angleAt(def, joint, math.min(at, def.Duration))
-							a = math.max(a, math.abs(x), math.abs(y), math.abs(z))
+						for _, swing in legSwings(def, joint) do
+							if t >= swing.from - 0.12 and t <= swing.to then
+								for _, at in { t, t + 0.06, t + 0.12 } do
+									local x, y, z = angleAt(def, joint, math.min(at, def.Duration))
+									a = math.max(a, math.abs(x), math.abs(y), math.abs(z))
+								end
+							end
 						end
 						local w = math.clamp((a - LEG_FREE) / (STANDING_LEG - LEG_FREE), 0, 1)
+						-- (taken over LEG_TAKE seconds and given back over LEG_GIVE, not all at once: the foot
+						-- flicked 0.65 in a frame going out to a kick, 1.4 coming down from a knee)
+						local before = had[joint] or 0
+						w = math.clamp(w, before - dt / LEG_GIVE, before + dt / LEG_TAKE)
+						state.legShare[joint] = w
 						skip[joint] = if w <= 0 then nil elseif w >= 1 then true else w
 					end
 				end
 			end
+		else
+			state.legShare = nil
 		end
 		if state.track then
 			keep(state.trackJoints)

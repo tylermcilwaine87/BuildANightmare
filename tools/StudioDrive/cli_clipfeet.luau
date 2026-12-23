@@ -9,8 +9,10 @@ local mot = {}
 for _, j in m:GetDescendants() do if j:IsA("Motor6D") then mot[j.Name] = j end end
 local foot = m:GetAttribute("FootOffset")
 local function fr(j) return j.C0 * j.Transform * j.C1:Inverse() end
+local left = _G.CF_N or 1 -- (how many clips to report)
 local c; c = m:GetAttributeChangedSignal("ActionSeq"):Connect(function()
-	c:Disconnect()
+	left -= 1
+	if left <= 0 then c:Disconnect() end
 	local name, dur = m:GetAttribute("ActionName"), m:GetAttribute("ActionDuration") or 1
 	local t0, ang, slide, lifted, anchor, floorY, rows = os.clock(), {}, {}, {}, {}, nil, {}
 	RS:BindToRenderStep("ClipFeet", Enum.RenderPriority.Last.Value + 52, function()

@@ -298,4 +298,52 @@ function FightAim.Apply(def, t: number, rig)
 	end
 end
 
+-- HOLDING ON: while a body is in its hands (the server's Grip points at it), both hands are ON it,
+-- wherever it's carried: the shoulder and elbow are solved so each palm lands on its side of the
+-- held body, elbows down and out. `weight` 0..1 blends in from the clip's own arms.
+local PALM = 0.92 -- how far down the limb the palm is (the length is measured to the claws' tips)
+function FightAim.Grip(rig, held: Model, weight: number)
+	local heldRoot = held:FindFirstChild("HumanoidRootPart")
+	if weight <= 0 or not heldRoot or not rig.Root then
+		return
+	end
+	local right = rig.Root.CFrame.RightVector
+	-- the held body's half width across its holder, whichever way it's turned
+	local size = heldRoot.Size
+	local half = math.abs(heldRoot.CFrame.RightVector:Dot(right)) * size.X / 2 + math.abs(heldRoot.CFrame.LookVector:Dot(right)) * size.Z / 2
+	for name, side in { Left = -1, Right = 1 } do
+		local limb = limbOf(rig, name)
+		if limb and limb.Bend then
+			local frame = rig.Root.CFrame
+			for _, joint in limb.Chain do
+				frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
+			end
+			local pivot = frame * upper(limb.Joint)
+			local point = heldRoot.Position + right * (side * half * 0.9) + Vector3.new(0, size.Y * 0.2, 0)
+			local along = pivot:PointToObjectSpace(point)
+			-- the two bones: shoulder to elbow, elbow to palm
+			local a = (lower(limb.Joint):Inverse() * upper(limb.Bend)).Position.Magnitude
+			local b = limb.Length * PALM - a
+			if a > 0.05 and b > 0.05 and along.Magnitude > 0.05 then
+				local far = math.clamp(along.Magnitude, math.abs(a - b) * 1.02 + 0.01, (a + b) * 0.995)
+				local bend = math.acos(math.clamp((far * far - a * a - b * b) / (2 * a * b), -1, 1))
+				-- where the palm is with the elbow bent that far and the upper arm hanging, and which way
+				-- the elbow points off that line; turned onto the line to the hold, elbow down and out
+				local palm = Vector3.new(0, -(a + b * math.cos(bend)), -b * math.sin(bend)).Unit
+				local direction = along.Unit
+				local elbow = Vector3.zAxis - palm * palm.Z
+				local pole = pivot:VectorToObjectSpace(-Vector3.yAxis + right * side * 0.5)
+				pole -= direction * pole:Dot(direction)
+				if elbow.Magnitude > 1e-3 and pole.Magnitude > 1e-3 then
+					elbow, pole = elbow.Unit, pole.Unit
+					local rest = CFrame.fromMatrix(Vector3.zero, palm, elbow, palm:Cross(elbow))
+					local want = CFrame.fromMatrix(Vector3.zero, direction, pole, direction:Cross(pole))
+					limb.Joint.Transform = limb.Joint.Transform:Lerp(want * rest:Inverse(), weight)
+					limb.Bend.Transform = limb.Bend.Transform:Lerp(CFrame.Angles(bend, 0, 0), weight)
+				end
+			end
+		end
+	end
+end
+
 return FightAim
