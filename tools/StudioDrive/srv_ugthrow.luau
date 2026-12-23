@@ -23,6 +23,7 @@ task.spawn(function()
 		task.wait(1.5)
 		local by, on = mine, bot
 		if case == "bot" then by, on = bot, mine; bot:SetAttribute("Ability1Id", "Bite") end
+		if _G.UG_SEQ == "TLLH" then by:SetAttribute("Ability1Id", "TentacleLash") end -- (its string needs that ability equipped)
 		local a, b = by.PrimaryPart, on.PrimaryPart
 		-- (too winded to attack, not to slip: a champion mid-strike can't slip, and its blows stop a grab)
 		call("UndergroundFightService", "DevState", bot, 20)
