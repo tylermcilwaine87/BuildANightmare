@@ -571,8 +571,15 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 	local services = self.Services
 	local reach = brain.stats.Reach + (def.ExtraReach or 0)
 	local grabbed = nil
+	local groups = {} -- (the held body's parts and the collision groups they go back to)
 	local function release()
 		if grabbed then
+			for part, group in groups do
+				if part.Parent then
+					part.CollisionGroup = group
+				end
+			end
+			table.clear(groups)
 			local root = grabbed:FindFirstChild("HumanoidRootPart")
 			if root and root.Parent then
 				root.Anchored = false
@@ -676,6 +683,12 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 					grabbed = target
 					target:SetAttribute("Gripped", true)
 					targetRoot.Anchored = true
+					for _, part in target:GetDescendants() do
+						if part:IsA("BasePart") then
+							groups[part] = part.CollisionGroup
+							part.CollisionGroup = "Held"
+						end
+					end
 					-- (the clients put its hands on whoever this points at: FightAim.Grip)
 					local grip = Instance.new("ObjectValue")
 					grip.Name = "Grip"

@@ -47,6 +47,7 @@ WorldBuilder.CollisionGroups = {
 	PitFence = "PitFence",
 	-- NIGHTMARE UNDERGROUND's two fighters: they stand their ground against each other (bodies
 	-- collide, so a blow lands in front of you, never inside you), but not against the Handlers.
+	Held = "Held",
 	UGFighters = "UGFighters",
 }
 
@@ -63,7 +64,11 @@ local function setupCollisionGroups()
 	PhysicsService:CollisionGroupSetCollidable("Nightmares", "Nightmares", false)
 	PhysicsService:CollisionGroupSetCollidable("BossPhasing", "Characters", false)
 	PhysicsService:CollisionGroupSetCollidable("BossPhasing", "Nightmares", false)
-	for _, other in { "Characters", "Nightmares", "Enemies", "BossPhasing", "UGFighters" } do
+	-- (a body in a grab passes its holder: solid, lifted overhead it shoved the Nightmare off its feet)
+	for _, other in { "Characters", "Nightmares", "UGFighters" } do
+		PhysicsService:CollisionGroupSetCollidable("Held", other, false)
+	end
+	for _, other in { "Characters", "Nightmares", "Enemies", "BossPhasing", "Held", "UGFighters" } do
 		PhysicsService:CollisionGroupSetCollidable("Effects", other, false)
 	end
 	PhysicsService:CollisionGroupSetCollidable("PitFence", "Enemies", false)

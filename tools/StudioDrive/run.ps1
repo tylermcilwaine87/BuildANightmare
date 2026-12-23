@@ -9,6 +9,7 @@ public class M { [DllImport("user32.dll")] public static extern bool GetWindowRe
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
 [DllImport("user32.dll")] public static extern void keybd_event(byte b, byte s, uint f, UIntPtr e);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
 "@
@@ -21,6 +22,8 @@ $inWindow = $play -and $ps.Count -eq 0
 if ($inWindow) { $ps = Find-Studio "Build A Nightmare" }
 if ($ps.Count -eq 0) { "no window"; exit 1 }
 $h = $ps[$Index].MainWindowHandle
+# (maximised: the tab positions below are for that)
+[M]::ShowWindow($h, 3) | Out-Null; Start-Sleep -Milliseconds 200
 function Set-Front { [M]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [M]::keybd_event(0x12,0,2,[UIntPtr]::Zero); [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 150 }
 function Send-Click([int]$x, [int]$y) {
 	Set-Front

@@ -672,7 +672,7 @@ local function applyPose(state, now: number, dt: number)
 	if state.gripWeight > 0 and state.held and state.held.Parent then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
 		local w = state.gripWeight
-		FightAim.Grip(state.aimRig, state.held, w * w * (3 - 2 * w))
+		FightAim.Grip(state.aimRig, state.held, w * w * (3 - 2 * w), state.action == "Combo_TentacleSlam" and "Right" or nil)
 	end
 	-- (kept: when the clip ends the blend out starts from here, not from the frame's procedural pose,
 	-- which the body would snap to. Live: the spinning back kick ends turned 10 degrees and it

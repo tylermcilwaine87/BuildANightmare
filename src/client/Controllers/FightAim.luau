@@ -300,9 +300,9 @@ end
 
 -- HOLDING ON: while a body is in its hands (the server's Grip points at it), both hands are ON it,
 -- wherever it's carried: the shoulder and elbow are solved so each palm lands on its side of the
--- held body, elbows down and out. `weight` 0..1 blends in from the clip's own arms.
+-- held body, elbows down and out. `weight` 0..1 blends in from the clip's own arms. (`only`: just that arm, a tentacle's hold.)
 local PALM = 0.92 -- how far down the limb the palm is (the length is measured to the claws' tips)
-function FightAim.Grip(rig, held: Model, weight: number)
+function FightAim.Grip(rig, held: Model, weight: number, only: string?)
 	local heldRoot = held:FindFirstChild("HumanoidRootPart")
 	if weight <= 0 or not heldRoot or not rig.Root then
 		return
@@ -312,7 +312,7 @@ function FightAim.Grip(rig, held: Model, weight: number)
 	local size = heldRoot.Size
 	local half = math.abs(heldRoot.CFrame.RightVector:Dot(right)) * size.X / 2 + math.abs(heldRoot.CFrame.LookVector:Dot(right)) * size.Z / 2
 	for name, side in { Left = -1, Right = 1 } do
-		local limb = limbOf(rig, name)
+		local limb = (not only or only == name) and limbOf(rig, name)
 		if limb and limb.Bend then
 			local frame = rig.Root.CFrame
 			for _, joint in limb.Chain do
