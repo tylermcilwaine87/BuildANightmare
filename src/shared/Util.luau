@@ -7,6 +7,12 @@
 
 local Util = {}
 
+-- Is this damage (CombatFeedback "Damage", its Source) a poison or a burn ticking, not something striking them?
+-- (Shock is a zap when it lands, not a tick)
+function Util.IsStatusTick(source): boolean
+	return source == "Status:Burn" or source == "Status:Poison"
+end
+
 function Util.DeepCopy(value)
 	if type(value) ~= "table" then
 		return value

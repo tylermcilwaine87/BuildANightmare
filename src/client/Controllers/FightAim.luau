@@ -302,6 +302,10 @@ function FightAim.Apply(def, t: number, rig)
 				local along = point - pivot.Position
 				local radius = math.max(found.Root.Size.X, found.Root.Size.Z) / 2
 				local gap = along.Magnitude - length - radius * 0.6
+				-- (a forepaw is laid along its leg and meets them with its edge: a spider's rake stopped 0.25 to 0.36 short)
+				if not strike.Drive and (strike.Arm == "FrontLeft" or strike.Arm == "FrontRight") then
+					gap += 0.3
+				end
 				if strike.Drive and not limb.Bend and limb.Parts then
 					local across = Vector3.new(along.X, 0, along.Z)
 					if across.Magnitude > 0.01 then

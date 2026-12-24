@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local Util = require(Shared:WaitForChild("Util"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local UGRank = require(Shared:WaitForChild("UGRankDefinitions"))
 
@@ -1375,7 +1376,7 @@ local function onFeedback(kind: string, data)
 	if state and type(data) == "table" and (kind == "Damage" or kind == "KnockedDown") then
 		venueImpact(data)
 	end
-	if not state or kind ~= "Damage" or type(data) ~= "table" then
+	if not state or kind ~= "Damage" or type(data) ~= "table" or Util.IsStatusTick(data.Source) then
 		return
 	end
 	local mine, theirs = fighters()

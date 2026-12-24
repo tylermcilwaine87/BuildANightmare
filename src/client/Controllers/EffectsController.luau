@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local Util = require(Shared:WaitForChild("Util"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local StatusDefinitions = require(Shared:WaitForChild("StatusDefinitions"))
 local Passives = require(Shared:WaitForChild("PassiveDefinitions"))
@@ -1065,6 +1066,11 @@ function EffectsController:Start()
 				end
 			else
 				self:Flash(target)
+			end
+			-- (poison and fire ticking hurt, but nothing hit them: they rocked the body back as a punch would and froze the
+			-- one who had poisoned it in the middle of its next strike)
+			if Util.IsStatusTick(data.Source) then
+				return
 			end
 			local dir = typeof(data.Dir) == "Vector3" and data.Dir or nil
 			-- a blow of a known kind shows where it landed; anything else rocks them along its force

@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
+local Util = require(Shared:WaitForChild("Util"))
 local AudioDefinitions = require(Shared:WaitForChild("AudioDefinitions"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
@@ -245,7 +246,9 @@ function AudioController:Start()
 			return
 		end
 		local position = data.Position
-		if kind == "Damage" then
+		if kind == "Damage" and Util.IsStatusTick(data.Source) then
+			return -- (no punch heard: nothing struck them)
+		elseif kind == "Damage" then
 			local strike = type(data.Source) == "string" and data.Source:sub(1, 8) == "Handler:"
 			self:Play((strike and data.Heavy) and "PunchHeavy" or (data.Amount or 0) >= 25 and "HeavyHit" or "Hit", position)
 		elseif kind == "Defeated" then

@@ -59,6 +59,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
 | `starts.sh` + `srv_starts.luau` | the body stands, or is let go of an idle habit, then walks off: how many of its first steps slid ([TURN]; `STARTS=16`, `ROWS=true` prints the frames; no KEEP_AI) |
 | `footjumps.sh Clip seconds [R/L]` + `cli_footframes.luau` | the biggest one-frame move of a foot in a clip, on the floor and in the air |
+| `tick.sh [Poison/Burn/Shock]` + `srv_tick.luau` + `cli_tick.luau` | how far each tick of a status rocks the player's Nightmare ([TICK]; a fresh Play, no KEEP_AI) |
 | `ugchampion.sh 2..5 out-prefix` | a champion of the ladder fights the player's fighter: how many of its blows touch, and 40 frames of it (a fresh Play each; `SECS=32`) |
 | `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s) |
 | `cli_kneedip.luau` | the lowest a shin goes in each of `_G.CLIPS`, and how that leg stood then ([KNEE]; `_G.ALL_LEGS`) |

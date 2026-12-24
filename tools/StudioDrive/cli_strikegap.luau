@@ -52,6 +52,8 @@ local function blowOf(action, into)
 	return best and not (type(best[6]) == "table" and best[6].Radius) and best[1] or nil
 end
 local c1 = remote.OnClientEvent:Connect(function(kind, d)
+	-- (a tick of poison or fire just before a blow was counted as the blow, and the blow itself then left out as counted)
+	if type(d) == "table" and type(d.Source) == "string" and d.Source:sub(1, 7) == "Status:" then return end
 	if kind == "Damage" and type(d) == "table" and d.Target == m then hurt = os.clock() end
 	if kind == "Damage" and type(d) == "table" and (d.React or blowOf(m:GetAttribute("ActionName"), os.clock() - acted)) and d.Target and d.Target ~= m and d.Target ~= P.Character and d.Target.PrimaryPart and m.PrimaryPart and (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude < 14 then
 		-- (each blow once: poison or fire hurting at the same moment isn't another)

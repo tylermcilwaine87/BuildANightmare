@@ -78,7 +78,7 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   proved too harsh: it took the nearest point once, from a part's middle, and read tilted boxes that touch as up to half
   a stud apart. Every contact figure above this line was read that way, so those misses are overstated. Corrected, and with
   heads pushed in 0.3 further: hound pounce 30 of 30, headbutt 8 of 10 (19 of 26 before the push); two legs 55 of 61,
-  the Aerial Crusher's launcher 10 of 12 and spike 6 of 9 (the weakest left). A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
+  the Aerial Crusher's launcher 10 of 12 and spike 6 of 9; over a longer run 19 of 23 and 15 of 17, its knee 16 of 18. A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
   What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
 - The Underground's strikes (fixed 2026-12-24; `ugstrikes.sh`, the player's fighter against a winded champion 7 studs off,
   who stands still). Never aimed before: on two legs the launcher, spinning backfist and two-handed slam touched 0 of 6,
@@ -89,8 +89,8 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   bite 0 of 6, then 8 of 8; rake 0 of 1, then 10 of 10; shock jab, lunging strike and charged finisher 8 of 8 as they were.
   The companion's own bite is as it was: the aim added nothing to it in six casts (`srv_bitecast.luau`, filmed).
   The player's fighter built from each other champion's parts, every plain strike twice: Rustbucket Rex 16 of 16, the Grave
-  Baron 18 of 18, Ironjaw 17 of 17, Mother Mandible 14 of 18 (cross rake 0 of 2 and rear-up 2 of 4, all but one under 0.6
-  short; left). The body blast never landed straight after a launcher, the champion getting up; alone it did, 3 of 3.
+  Baron 18 of 18, Ironjaw 17 of 17, Mother Mandible 14 of 18, now 19 of 20 (the last 0.38 short): her forepaws stopped 0.25
+  to 0.36 short and go 0.3 deeper, and the test had counted some ticks of her poison as blows. A hound's strings after it: 42 of 48. The body blast never landed straight after a launcher, the champion getting up; alone it did, 3 of 3.
   Against a champion on the move (two legs, 2026-12-24): walking in 8 of 8, circling 16 of 16; backing off at 14 studs a second
   from 7 studs, with the player's fighter standing still, only the jab lands (2 of 2 touching) and the rest miss outright.
   With a real tentacle: drag-in 7 of 8 (the other 0.38 short), the bite after it 8 of 8.
@@ -122,6 +122,11 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
 - A body can come to rest with Roblox saying it stands on nothing (seen twice, by chance, among some thirty parked hounds). Its arms, tail
   and get-up then went up to 1.1 through the floor. The floor is now looked for: clean on one body caught like that and
   on one made so.
+- Poison and fire no longer act as punches (fixed 2026-12-24; `tick.sh`). Each tick rocked the body back (the head 5 to 7
+  degrees, more with the stance moving), froze the one who had poisoned it for 0.04 s in the middle of its own strike, played the
+  punch sound and, in the ring, added to the hit combo. Now a tick shows its number and flash only: standing in its stance
+  the head moves 0.4 to 1.6 degrees, which is the stance. A shock still jolts. Sound, combo count and freeze were
+  changed in the code but not measured.
 - Boss clips against the floor, all 53 of the four bosses, breaks and deaths included (fixed 2026-12-23: feet were up to
   1.4 under, the Warden's blade 1.3, the Maw's tentacles 2.3 and its jaws 8 while it lay broken or dead). Left: the
   corners of the Titan's shins 0.4 to 0.65 in a crouch, its feet up to 0.7 and the Beast's claws 0.5 for a few frames.
