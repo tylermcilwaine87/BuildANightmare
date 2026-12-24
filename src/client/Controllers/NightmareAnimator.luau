@@ -1047,6 +1047,7 @@ local function unsettle(state)
 	end
 end
 
+local HELD_RATE = 14 -- (studs, and radians, a second)
 local function animate(state, root: BasePart, dt: number, now: number)
 	holdStood(state, root, now)
 	easeFacing(state, root, dt, now)
@@ -1424,10 +1425,28 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		-- hammer slam, 0.7. It holds its body up off them)
 		local core, room = motors.Joint_Core, 0
 		if core and state.pose and not state.pose.Def.GetUp and not state.pose.Def.Legs and state.gait and not state.gait.airborne then
-			room = Gait.Room(state)
-			if room < 0 then
-				core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -room, 0))) * core.Transform
+			local laid, rise, tipped = core.Transform, 0, 0
+			local function held(up: number, tip: number): CFrame
+				return CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, up, 0))) * CFrame.Angles(tip, 0, 0) * laid
 			end
+			for _ = 1, 3 do -- (tipped, its hips have moved a little too)
+				local tip
+				room, tip = Gait.Room(state, slam ~= nil)
+				if room >= 0 and tip == 0 then
+					break
+				end
+				rise, tipped = rise - room, tipped + tip
+				core.Transform = held(rise, tipped)
+			end
+			-- (eased up and let down: a foot coming near the floor asks for it all at once. Live, a stud in one frame)
+			local was = state.heldUp
+			if was and now - was.At < 0.1 then
+				local most = HELD_RATE * dt
+				rise = math.clamp(rise, was.Rise - most, was.Rise + most)
+				tipped = math.clamp(tipped, was.Tip - most, was.Tip + most)
+				core.Transform = held(rise, tipped)
+			end
+			state.heldUp = { At = now, Rise = rise, Tip = tipped }
 		end
 		if slam and room > 0 and floorUnder(state, root) then
 			state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)

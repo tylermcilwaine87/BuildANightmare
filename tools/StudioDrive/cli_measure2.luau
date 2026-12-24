@@ -52,9 +52,16 @@ RS:BindToRenderStep("GaitMeasure", Enum.RenderPriority.Last.Value + 50, function
 					leg.worst = d
 				end
 				st.maxDrift = math.max(st.maxDrift, d)
+				-- (a foot gliding: its legs have stopped being animated. What the body was in then)
+				if d > 2 and not leg.told then
+					leg.told = true
+					local hum = m:FindFirstChildOfClass("Humanoid")
+					print(string.format("[GAITS] GLIDE %s %s sp %.1f at %.1f s: camera %.0f away, floor %s, state %s, action %s, ragdolled %s, anchored %s, body at %.0f %.1f %.0f", s, phase, sp, os.clock() - t0,
+						(workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude, hum and hum.FloorMaterial.Name or "-", hum and hum:GetState().Name or "-", tostring(m:GetAttribute("ActionName")), tostring(m:GetAttribute("Ragdolled")), tostring(root.Anchored), root.Position.X, root.Position.Y, root.Position.Z))
+				end
 			end
 		elseif h > 0.04 or air then
-			leg.down = false
+			leg.down, leg.told = false, nil
 		end
 	end
 	if os.clock() - t0 > DUR then

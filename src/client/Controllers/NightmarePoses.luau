@@ -2802,11 +2802,14 @@ local GROUND = {
 	Ultimate_BastionQuake = { { 1.1, "B" }, { 1.9, "B" } }, Ultimate_CrystalCataclysm = { { 1.2, "B" } }, Ultimate_ScrapApocalypse = { { 2.8, "B" } },
 }
 for name, list in GROUND do
-	local def = POSES.Common[name]
-	if def then
-		def.Ground = {}
-		for _, blow in list do
-			table.insert(def.Ground, { T = blow[1], Left = blow[2] ~= "R", Right = blow[2] ~= "L" })
+	-- (four legs have their own copy of most: left out, a hound never came down onto its fist)
+	for _, library in { POSES.Common, POSES.Quadruped } do
+		local def = library[name]
+		if def then
+			def.Ground = {}
+			for _, blow in list do
+				table.insert(def.Ground, { T = blow[1], Left = blow[2] ~= "R", Right = blow[2] ~= "L" })
+			end
 		end
 	end
 end

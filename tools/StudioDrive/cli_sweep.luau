@@ -16,6 +16,8 @@ end
 for _, m in workspace:GetDescendants() do
 	if not (m:IsA("Model") and m.Name:find("^Lab_") and m.PrimaryPart) then continue end
 	left += 1
+	-- (further than that from the camera the game does not animate it, and every figure is of a frozen body)
+	if (workspace.CurrentCamera.CFrame.Position - m.PrimaryPart.Position).Magnitude > 155 then print("[SWEEP]", m.Name, "TOO FAR FROM THE CAMERA: not animated") end
 	task.spawn(function()
 		local lib = P[m:GetAttribute("Archetype") or "Biped"] or {}
 		local list = {}
@@ -25,6 +27,12 @@ for _, m in workspace:GetDescendants() do
 			end
 		end end
 		local names = {} for n in list do table.insert(names, n) end table.sort(names)
+		-- (several copies of one body, clonelab COPIES: each takes its share of the clips)
+		local copies = 0 for _, x in m.Parent:GetChildren() do if x.Name == m.Name then copies += 1 end end
+		if copies > 1 then
+			local mine = {} for i, n in names do if i % copies == (m:GetAttribute("LabCopy") or 1) - 1 then table.insert(mine, n) end end
+			names = mine
+		end
 		local all, core = {}, m:FindFirstChild("Core_Root", true)
 		for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then table.insert(all, p) end end
 		local bad = {}
@@ -40,7 +48,7 @@ for _, m in workspace:GetDescendants() do
 				jump = math.max(jump, (core.Position - last).Magnitude) last = core.Position
 				for _, p in all do local y = low(p) if y < deep then deep, who, at = y, p.Name, os.clock() - t0 end end
 			end
-			if deep < -least or jump > 0.8 then table.insert(bad, string.format("%s %s%.2f@%.2f%s", n, who, deep, at, jump > 0.8 and string.format(" JUMP%.1f", jump) or "")) end
+			if deep < -least or jump > (_G.SWEEP_JUMP or 0.8) then table.insert(bad, string.format("%s %s%.2f@%.2f%s", n, who, deep, at, jump > (_G.SWEEP_JUMP or 0.8) and string.format(" JUMP%.1f", jump) or "")) end
 		end
 		print("[SWEEP]", m.Name, #names, "clips,", #bad, "to look at")
 		for i = 1, #bad, 5 do print("[SWEEP]", m.Name, "|", table.concat(bad, ", ", i, math.min(i + 4, #bad))) end

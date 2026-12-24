@@ -19,6 +19,8 @@ for _, m in workspace:GetChildren() do
 	local id, copy = m.Name:match("^LabBoss_(%a+)_(%d)")
 	if not id then continue end
 	left += 1
+	-- (further than that from the camera the game does not animate it, and every figure is of a frozen body)
+	if (workspace.CurrentCamera.CFrame.Position - m:GetPivot().Position).Magnitude > 155 then print("[BD]", id, "TOO FAR FROM THE CAMERA: not animated") end
 	task.spawn(function()
 		local list = {}
 		for name, d in lib[id] do if type(d) == "table" and d.Duration and d.Keys and not name:find("GetUp") and name:find(_G.BD_ONLY or ".") then table.insert(list, name) end end

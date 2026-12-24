@@ -12,7 +12,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `qlog.sh TAG [n]` | last n log lines tagged `[TAG]` (plus script errors) |
 | `unlock.sh Title` | a fresh Play window asks once "only paste code you trust": answers it |
 | `replay.sh` | stop Play, start it again (fresh scripts from Rojo), unlock both bars, spawn the test body (`TEST_LEGS=MangyHoundLegs`), side camera on it |
-| `livetest.sh [noreplay]` | `replay.sh` + measure the drive below; prints per-gait slip stats |
+| `livetest.sh [noreplay]` | `replay.sh` + measure the drive below; prints per-gait slip stats. GLIDE lines: a foot dragged over 2 studs; over 160 from the camera, that is only the body not being animated |
 | `srv_drive.luau` / `srv_drive2.luau` | server: spawn the test body on a floor at y=600 / drive it: walk 6, run 15, sprint 22, stop, circle, stand, jump |
 | `srv_go.luau` | server: walk straight at `_G.WS` |
 | `cli_measure2.luau` | client: per-gait footfalls, slips (foot slid >0.1 stud while touching the floor), drift, sink; measured at the end of the render step with joint maths |
@@ -49,8 +49,12 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `lie.sh BossId ... mine` + `srv_lie.luau` | floors a body all four ways: how far over it is every 0.2 s and which get-up it is given ([LIE]) |
 | `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
-| `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together |
-| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]) |
+| `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
+| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s) |
+| `cli_kneedip.luau` | the lowest a shin goes in each of `_G.CLIPS`, and how that leg stood then ([KNEE]; `_G.ALL_LEGS`) |
+| `cli_pawtrack.luau` | hip, knee and ankle heights of every leg through `_G.CLIP` on `_G.BODY` ([PAW]) |
+| `cli_armlow.luau` | how near the floor the arms come on the hit of each of `_G.CLIPS`, the lean, the lowest leg piece ([ARM]). Compare this when a change lifts or tips the body |
+| `cli_jump.luau` | the frames a body jumps in, through a clip ([JMP]) |
 | `reelof.sh` / `reactfilm.sh` / `habitreel.sh` | film a named body doing a list of clips / taking a heavy blow of each kind / its idle habits |
 | `cli_habitown.luau` | leaves the `Lab_` bodies alone for 45 s and counts the habits they start themselves ([HOWN]); start it when none is mid-habit |
 | `srv_playfight.luau` | 40 s of real play: the companion fights Training enemies on its own AI ([PF]; KEEP_AI=true) |

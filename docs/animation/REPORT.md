@@ -36,9 +36,10 @@ real throw and real knockouts. All four bosses were run through real encounters 
 
 ## Known and not fixed
 - Feet can still slip a little live, much less than before (2026-12-23: the body is now drawn where its feet were
-  fitted). Steps that move more than 0.1 studs, on the scrap, hound and spider legs, one 36 s run or more each: running
-  0 to 4%, walking 0 to 6%, sprinting 0 to 1%, turning 2 to 25% (the two-leg scrap legs are the worst: 3 or 4 of about
-  15 turning steps). The jelly and phantom legs were not measured again. The offline simulation (`GAIT_RESULTS.txt`)
+  fitted). Steps that move more than 0.1 studs, on all five kinds of legs, one 36 s run or more each: running 0 to 4%,
+  walking 0 to 6%, sprinting 0 to 1%, turning 0 to 25% (the two-leg scrap legs are the worst: 3 or 4 of about 15 turning
+  steps; phantom 2 of 13, jelly 2 of 19). A hound sent straight back the way it came slipped 7 of 58 steps in the
+  about-turn, once up to 1.8. The offline simulation (`GAIT_RESULTS.txt`)
   shows none on player bodies at 60 fps; at 30 fps, walking in a circle, up to 11%.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
@@ -46,8 +47,17 @@ real throw and real knockouts. All four bosses were run through real encounters 
   1.07). In its sharpest turns, in the simulation, a paw on a long catch-up step can flip across under the hip in a frame.
 - The spinning back kick slides the standing foot 0.11 to 0.14 and the knee clinch 0.04 to 0.12 (six runs each,
   2026-12-23; they were 0.3 to 0.4 before the feet were reworked for the bosses).
-- The round jelly shin dips 0.2 under the floor in six abilities. The hound's paws and hammer dip 0.3 to 0.7 in
-  some clips, and its tail up to 0.8 in the roll (the spider's 0.5).
+- Every clip against the floor on the hound, the jelly and the spider (2026-12-24; pieces measured a little large). Fixed:
+  a hound's front legs folded flat under it while its back ones stood at full stretch, so its shins went 0.3 to 0.5 in
+  and, in Thousand Eye Glare, its front paws hung in the air through the beam. Fixed: the hound never came down onto its
+  fist in its ground slams (its own copies of those clips had lost their mark). Left, standing: about 30 of the hound's
+  144 clips have a shin 0.25 to 0.4 in for a moment, and up to 0.5 on the hit of a two-fisted slam (Bastion Quake, Scrap
+  Apocalypse), where the fists on the floor were put first; its tail 0.4 in Void Collapse; the jelly shin under 0.3.
+- Getting up: the head goes 0.67 in getting up off its back (hound, spider), a shin or the core 0.3 to 0.55 off its front
+  or side.
+- A body can come to rest with Roblox saying it stands on nothing (seen twice, by chance, among some thirty parked hounds). Its arms, tail
+  and get-up then went up to 1.1 through the floor. The floor is now looked for: clean on one body caught like that and
+  on one made so.
 - Boss clips against the floor, all 53 of the four bosses, breaks and deaths included (fixed 2026-12-23: feet were up to
   1.4 under, the Warden's blade 1.3, the Maw's tentacles 2.3 and its jaws 8 while it lay broken or dead). Left: the
   corners of the Titan's shins 0.4 to 0.65 in a crouch, its feet up to 0.7 and the Beast's claws 0.5 for a few frames.

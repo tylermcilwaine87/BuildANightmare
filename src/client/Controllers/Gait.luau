@@ -233,6 +233,22 @@ local function offFloor(leg, shin: CFrame, held: CFrame, flatFoot: CFrame, up: n
 	return held
 end
 
+-- How much higher than its ankle a knee must stay for the thick of the shin to clear the floor, lying nearly flat on it
+-- (`up`: how high the ankle is). From the biggest piece on it. (Live: the round jelly shin and the hound's, 0.26 in.)
+local function shinFat(model: Model, shin: BasePart?, up: number): number
+	local most, thick = 0, 0
+	for _, d in shin and model:GetDescendants() or {} do
+		if (d:IsA("Weld") or d:IsA("WeldConstraint")) and (d.Part0 == shin or d.Part1 == shin) then
+			local piece = d.Part0 == shin and d.Part1 or d.Part0
+			local size = piece and piece.Transparency < 1 and piece.Size
+			if size and size.X * size.Y * size.Z > most then
+				most, thick = size.X * size.Y * size.Z, (size.X + size.Z) / 4
+			end
+		end
+	end
+	return clamp(2.3 * thick - 2 * up, 0, 0.45)
+end
+
 local function buildLegs(state, g)
 	local motors = state.motors
 	if not motors.Joint_Core then
@@ -267,6 +283,8 @@ local function buildLegs(state, g)
 					knee.toe = max(model:GetAttribute("ToeLength") or 1, 0.1)
 					knee.heel = max(model:GetAttribute("HeelLength") or 0.5, 0.1)
 					knee.side = model:GetAttribute("FootSide") or 0.35 * knee.toe -- (half its width)
+					-- (the bosses' clips were fitted to their own legs, piece by piece)
+					knee.fat = ankle and not g.boss and shinFat(model, knee.motor.Part1, abs(rest.Y - ankle.Y)) or 0
 				end
 				rest = knee and ankle or rest
 			end
@@ -487,6 +505,24 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local offGround = not g.floating and humanoid ~= nil and humanoid.FloorMaterial == Enum.Material.Air
 	if g.boss and (root.Anchored or humanoid == nil or humanoid.Health <= 0) then
 		offGround = carriedUp
+	end
+	-- (a body the server moves can come to rest here with its FloorMaterial left at Air, for good: live, now and then a
+	-- hound, and thought to be in the air its arms and tail went through the floor. Neither rising nor falling,
+	-- the floor is looked for)
+	if offGround and not g.boss and abs(velocity.Y) < 0.5 then
+		g.hangTime = (g.hangTime or 0) + dt
+		if g.hangTime > 0.12 then
+			if not g.floorLook or now - g.floorLook.At > 0.25 then
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = { model }
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				local down = root.Size.Y / 2 + humanoid.HipHeight + 0.4
+				g.floorLook = { At = now, On = Workspace:Raycast(root.Position, Vector3.new(0, -down, 0), params) ~= nil }
+			end
+			offGround = not g.floorLook.On
+		end
+	else
+		g.hangTime, g.floorLook = 0, nil
 	end
 	g.airTime = offGround and g.airTime + dt or 0
 	local airborne = g.airTime > 0.1
@@ -1114,21 +1150,31 @@ end
 
 -- how far the body can still come down over its planted feet before its legs are folded right up, or a
 -- knee is on the floor. Below zero: it is already that much too low.
-function Gait.Room(state): number
+-- (Four legs, second: how far its front must tip up as well, radians. Pitched nose down over a crouch its front legs
+-- were folded flat while its back ones stood at full stretch: lifted off its elbows, the back feet pulled it
+-- straight down again. Live, a hound's front shins 0.3 to 0.5 through the floor in 30 clips. Not the bosses, whose
+-- clips were fitted to their own legs: tipped, the Storm Beast's claws went 0.7 in)
+local ends = { F = { room = 0, slack = 0, z = 0 }, B = { room = 0, slack = 0, z = 0 } }
+-- `level`: lifted only. A blow into the floor needs its lean: tipped, the hammer slam's fist stopped 0.3 to 0.6 over it.
+function Gait.Room(state, level: boolean?): (number, number)
 	local g, motors = state.gait, state.motors
 	local core, legsJoint = motors.Joint_Core, motors.Joint_Legs
 	if not g or not g.legs or g.floating or not core then
-		return 0
+		return 0, 0
 	end
-	local room = math.huge
+	local least = math.huge
+	for _, e in ends do
+		e.room, e.slack, e.z = math.huge, math.huge, 0
+	end
 	for _, leg in g.legs do
+		local room = math.huge
 		local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 		local d = (g.clipD and g.clipD * leg.pos or leg.pos) - hip
 		-- (four legs hang thick from a low body: folded as far as two can, a hound's thighs were 0.5 through
 		-- the floor)
 		local short = max(leg.maxL - leg.give, g.archetype == "Quadruped" and 0.62 * leg.maxL or 0)
-		-- (a leg in the air, or that the clip has: as if it stood where it does at rest)
-		local out = flat(leg.planted and d or leg.neutral - hip)
+		-- (a leg in the air, or that the clip has: as if it stood where it does at rest. Only just off the floor, where it is)
+		local out = flat((leg.planted or (not g.boss and leg.pos.Y - leg.floor < 0.3 and not leg.clipWorld)) and d or leg.neutral - hip)
 		local aside = out:Dot(out)
 		room = min(room, hip.Y - leg.pos.Y - sqrt(max(0, short * short - aside)))
 		local k = leg.knee
@@ -1141,15 +1187,34 @@ function Gait.Room(state): number
 				local side = points - along * points:Dot(along)
 				local turn = acos(clamp((k.a * k.a + r * r - k.b * k.b) / (2 * k.a * r), -1, 1))
 				local kneeY = along.Y * k.a * math.cos(turn) + (side.Magnitude > 0.01 and side.Unit.Y or 0) * k.a * math.sin(turn)
-				-- (a knee is about as thick as an ankle is high)
-				if kneeY >= to.Y then
+				-- (a knee is about as thick as an ankle is high, and a fat shin more)
+				if kneeY >= to.Y + (k.fat or 0) then
 					break
 				end
 				room -= 0.06
 			end
 		end
+		least = min(least, room)
+		local e = ends[leg.side:sub(1, 1)]
+		if e and g.archetype == "Quadruped" and not g.boss then
+			e.room, e.z = min(e.room, room), hip.Z
+			if leg.planted then -- (how far this end can rise before a foot of its leaves the floor)
+				e.slack = min(e.slack, sqrt(max(leg.maxL * leg.maxL - aside, 0)) - (hip.Y - leg.pos.Y))
+			end
+		end
 	end
-	return room < math.huge and max(-1.2, room) or 0
+	if least == math.huge then
+		return 0, 0
+	end
+	local front, back = ends.F, ends.B
+	local span = back.z - front.z
+	if not level and least < 0 and front.room < 0 and span > 0.5 and -front.room > back.slack then
+		-- up by r and tipped by t: the front hips (a ahead) rise r + a t, the back ones r - b t
+		local up = min(-front.room, 1.2)
+		local t = min((up - max(back.slack, 0)) / span, 0.6)
+		return -(up + front.z * t), t
+	end
+	return max(-1.2, least), 0
 end
 
 function Gait.Legs(state, skip, fade, now: number)
@@ -1457,7 +1522,9 @@ function Gait.Legs(state, skip, fade, now: number)
 				end
 				-- (what the ankle can't make up, the foot rides higher by; next frame, eased)
 				local over = dips(leg, shin, knee.ankle.Transform) - (g.inGetUp and 0 or max(up - (knee.tuck or 0), 0))
-				if g.inGetUp or (over > 0.04 and skip and not g.airborne and (leg.planted or clipTransform)) then
+				if g.inGetUp or (over > 0.04 and skip and not g.airborne and (leg.planted and g.boss or clipTransform)) then
+					-- (not a planted foot of a player's: Gait.Room keeps its shin steep enough. Lifted, the shin only lay flatter and
+					-- the foot was lifted more: a hound knelt through the eyes' whole beam with its front paws in the air)
 					knee.tuck = (knee.tuck or 0) * 0.4 + 0.6 * over
 				else -- (a swinging foot's toes are the swing's business, and a run's: kept, it hovered 0.2 over every landing)
 					knee.tuck = leg.planted and not g.airborne and (knee.tuck or 0) > 0.02 and knee.tuck * 0.4 or 0
