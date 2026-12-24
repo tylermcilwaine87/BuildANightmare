@@ -421,11 +421,11 @@ Config.Nightmare = {
 		-- POUNCE: crouch, spring, land on them, maul and tear loose
 		{ Action = "Beast_Pounce", Duration = 1.5, Weight = 3, Tags = { "Beast", "Rush", "Grab" }, Quad = true, Leap = { At = 0.3, Time = 0.28, Max = 12 }, Hits = { { 0.58, 1.3, 0, true }, { 0.82, 0.5 }, { 1.02, 0.7, 18 } } },
 		-- ROLLING CHARGE: curl up into a ball and roll right into them
-		{ Action = "Beast_Roll", Duration = 1.4, Weight = 2, Tags = { "Beast", "Rush" }, Quad = true, Leap = { At = 0.3, Time = 0.4, Max = 14 }, Hits = { { 0.5, 0.8 }, { 0.68, 1.0, 26 } } },
+		{ Action = "Beast_Roll", Duration = 1.4, Weight = 2, Tags = { "Beast", "Rush" }, Quad = true, Leap = { At = 0.24, Time = 0.26, Max = 14 }, Hits = { { 0.5, 0.8 }, { 0.68, 1.0, 26 } } },
 		-- TAIL WHIP: spin the whole body round so the tail scythes through them
 		{ Action = "Beast_TailWhip", Duration = 1.2, Weight = 2, Tags = { "Beast", "Heavy" }, Tail = true, ExtraReach = 1.5, Hits = { { 0.52, 1.4, 30, true } } },
 		-- HEADBUTT: rear back and slam the skull in
-		{ Action = "Beast_Headbutt", Duration = 1.0, Weight = 2, Tags = { "Beast", "Light", "GuardBreak" }, Head = true, Leap = { At = 0.22, Time = 0.16, Max = 3 }, Hits = { { 0.4, 1.2, 14 } } },
+		{ Action = "Beast_Headbutt", Duration = 1.0, Weight = 2, Tags = { "Beast", "Light", "GuardBreak" }, Head = true, Leap = { At = 0.22, Time = 0.16, Max = 6 }, Hits = { { 0.4, 1.2, 14 } } },
 	},
 	Feint = { Action = "Gym_Bounce", Duration = 1.6, Cut = 1.0 }, -- footwork + slips; cut short
 	Wild = {

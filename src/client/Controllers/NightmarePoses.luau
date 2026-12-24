@@ -615,8 +615,8 @@ local BEAST = {
 			{ T = 0.24, Joint_CorePos = { 0, -0.1, 0.2 }, Joint_Core = { -30, 0, 0 }, Joint_Head = { -40, 0, 0 }, Sub_Legs_FL = { -60, 0, 0 }, Sub_Legs_FR = { -60, 0, 0 }, Sub_Legs_BL = { 60, 0, 0 }, Sub_Legs_BR = { 60, 0, 0 }, Sub_Legs_L = { 80, 0, 0 }, Sub_Legs_R = { 80, 0, 0 }, Joint_RightArm = { 60, 0, -30 }, Joint_LeftArm = { 60, 0, 30 }, Joint_Tail = { 0, 0, 0 } },
 			-- (rolling high, a bouncing ball: the long body turning about its middle would
 			-- sweep through the floor)
-			{ T = 0.5, Joint_CorePos = { 0, 1.2, 0 }, Joint_Core = { -210, 0, 0 }, Joint_Head = { -40, 0, 0 }, Sub_Legs_FL = { -60, 0, 0 }, Sub_Legs_FR = { -60, 0, 0 }, Sub_Legs_BL = { 60, 0, 0 }, Sub_Legs_BR = { 60, 0, 0 }, Sub_Legs_L = { 80, 0, 0 }, Sub_Legs_R = { 80, 0, 0 }, Joint_RightArm = { 60, 0, -30 }, Joint_LeftArm = { 60, 0, 30 } },
-			{ T = 0.68, Joint_CorePos = { 0, 0.5, 0 }, Joint_Core = { -390, 0, 0 }, Joint_Head = { -40, 0, 0 }, Sub_Legs_FL = { -60, 0, 0 }, Sub_Legs_FR = { -60, 0, 0 }, Sub_Legs_BL = { 60, 0, 0 }, Sub_Legs_BR = { 60, 0, 0 }, Sub_Legs_L = { 80, 0, 0 }, Sub_Legs_R = { 80, 0, 0 }, Joint_RightArm = { 60, 0, -30 }, Joint_LeftArm = { 60, 0, 30 } },
+			{ T = 0.5, Joint_CorePos = { 0, 1.2, -1.0 }, Joint_Core = { -210, 0, 0 }, Joint_Head = { -40, 0, 0 }, Sub_Legs_FL = { -60, 0, 0 }, Sub_Legs_FR = { -60, 0, 0 }, Sub_Legs_BL = { 60, 0, 0 }, Sub_Legs_BR = { 60, 0, 0 }, Sub_Legs_L = { 80, 0, 0 }, Sub_Legs_R = { 80, 0, 0 }, Joint_RightArm = { 60, 0, -30 }, Joint_LeftArm = { 60, 0, 30 } },
+			{ T = 0.68, Joint_CorePos = { 0, 0.5, -1.3 }, Joint_Core = { -390, 0, 0 }, Joint_Head = { -40, 0, 0 }, Sub_Legs_FL = { -60, 0, 0 }, Sub_Legs_FR = { -60, 0, 0 }, Sub_Legs_BL = { 60, 0, 0 }, Sub_Legs_BR = { 60, 0, 0 }, Sub_Legs_L = { 80, 0, 0 }, Sub_Legs_R = { 80, 0, 0 }, Joint_RightArm = { 60, 0, -30 }, Joint_LeftArm = { 60, 0, 30 } },
 			-- uncurl onto its feet, shaking it off
 			{ T = 1.05, Joint_CorePos = { 0, 0, 0 }, Joint_Core = { -366, 0, 4 }, Joint_Head = { 6, 0, 0 }, Sub_Legs_FL = { 10, 0, 0 }, Sub_Legs_FR = { 10, 0, 0 }, Sub_Legs_BL = { -6, 0, 0 }, Sub_Legs_BR = { -6, 0, 0 } },
 			{ T = 1.4, Joint_Core = { -360, 0, 0 } },
@@ -2734,7 +2734,7 @@ local function aim(library, name: string, list)
 		def.Aim = {}
 		for _, strike in list do
 			local limb = strike[2] == "L" and "Left" or strike[2] == "R" and "Right" or strike[2]
-			table.insert(def.Aim, { T = strike[1], Arm = limb, At = strike[3] == "B" and "Body" or strike[3] == "F" and "Legs" or "Head" })
+			table.insert(def.Aim, { T = strike[1], Arm = limb, Drive = strike[4], At = strike[3] == "B" and "Body" or strike[3] == "F" and "Legs" or "Head" })
 		end
 	end
 end
@@ -2773,8 +2773,18 @@ aim(POSES.Biped, "Combo_BrutalBoxer", { { 0.3, "L" }, { 0.55, "R" }, { 0.82, "L"
 aim(POSES.Biped, "Combo_BrutalBoxerII", { { 0.3, "L" }, { 0.55, "R" }, { 0.82, "L" }, { 1.1, "R" }, { 1.32, "L", "B" }, { 1.84, "R" } })
 aim(POSES.Biped, "Combo_PerfectCounter", { { 0.46, "L" }, { 0.7, "R" }, { 1.0, "RightLeg", "B" } })
 aim(POSES.Biped, "Combo_CycloneDestroyer", { { 0.3, "L" }, { 0.72, "R" } })
+-- (true: only driven in behind, a knee or a tail that keeps the shape the clip gives it)
+aim(POSES.Biped, "Combo_GroundBreaker", { { 0.3, "RightLeg", "F" }, { 0.7, "RightLeg", "B", true } })
+aim(POSES.Common, "Beast_TailWhip", { { 0.52, "Tail", "B", true } })
+-- (jaws, skull and paws, driven in the same way. Live, before: one bite in four came near what it bit)
+aim(POSES.Common, "Beast_Headbutt", { { 0.4, "Face", "B", true } })
+aim(POSES.Common, "Beast_Pounce", { { 0.58, "Face", "B", true }, { 0.82, "Face", "B", true }, { 1.02, "Face", "B", true } })
+aim(POSES.Quadruped, "Combo_PredatorRush", { { 0.42, "FrontRight", "B", true }, { 0.7, "Face", "B", true }, { 1.0, "Face", "B", true }, { 1.45, "FrontRight", "B", true } })
+aim(POSES.Quadruped, "Combo_PredatorRushII", { { 0.42, "FrontRight", "B", true }, { 0.7, "Face", "B", true }, { 1.0, "Face", "B", true }, { 1.45, "FrontRight", "B", true }, { 1.82, "Face", "B", true }, { 2.05, "Face", "B", true } })
+aim(POSES.Quadruped, "Combo_BeastlyAssault", { { 0.35, "Face", "B", true }, { 0.6, "FrontLeft", "B", true }, { 0.85, "FrontRight", "B", true }, { 1.45, "BackRight", "B", true } })
+aim(POSES.Quadruped, "Combo_PredatorCounter", { { 0.55, "Face", "B", true }, { 0.8, "Face", "B", true }, { 1.05, "Face", "B", true } })
 aim(POSES.Biped, "Combo_TitanCombination", { { 0.72, "R" }, { 1.1, "L", "B" } })
-aim(POSES.Biped, "Combo_AerialCrusher", { { 0.36, "R" } })
+aim(POSES.Biped, "Combo_AerialCrusher", { { 0.36, "R" }, { 0.72, "RightLeg", "B", true }, { 1.08, "R", "B" }, { 1.08, "L", "B" } })
 aim(POSES.Biped, "Heavy", { { 0.45, "R" } })
 -- UNLEASHED: the haymaker and the launcher drive the fist into them (the elbow, the smashes
 -- and the grab aren't a straight arm)
@@ -2798,12 +2808,13 @@ local GROUND = {
 	Ability_HammerSlam = { { 0.8, "R" } }, Ability_MeteorFist = { { 0.85, "R" } }, Ability_MagnetPull = { { 1.15, "R" } }, Ability_TentacleLash = { { 1.2, "R" } },
 	Ability_HammerSlam_Left = { { 0.8, "L" } }, Ability_MeteorFist_Left = { { 0.85, "L" } }, Ability_MagnetPull_Left = { { 1.15, "L" } }, Ability_TentacleLash_Left = { { 1.2, "L" } },
 	Ability_CrystalBarrier = { { 0.45, "B" } }, Rage_Smash = { { 0.52, "B" } }, Rage_GrabSlam = { { 1.12, "B" } }, Rage_Leap = { { 0.6, "B" } },
+	Combo_GroundBreaker = { { 1.32, "B" } },
 	Combo_TentacleSlam = { { 1.25, "R" } }, Combo_TentacleSlam_Left = { { 1.25, "L" } }, UG_DoubleSlam = { { 0.58, "B" } }, UG_IntroBeast = { { 1.52, "B" } },
 	Ultimate_BastionQuake = { { 1.1, "B" }, { 1.9, "B" } }, Ultimate_CrystalCataclysm = { { 1.2, "B" } }, Ultimate_ScrapApocalypse = { { 2.8, "B" } },
 }
 for name, list in GROUND do
 	-- (four legs have their own copy of most: left out, a hound never came down onto its fist)
-	for _, library in { POSES.Common, POSES.Quadruped } do
+	for _, library in { POSES.Common, POSES.Quadruped, POSES.Biped } do
 		local def = library[name]
 		if def then
 			def.Ground = {}

@@ -51,6 +51,14 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   and that was never made up: by the fifth punch of a string the server's blow came with the fist still wound up. Measured
   in real fights against one enemy (`strikegap.sh`, a blow touches under 0.3 studs): Brutal Boxer II thrown over and over
   40 of 54 before, its finisher 0 of 5; after 45 of 49 and 4 of 6. Free fights: 48 of 57 before, 50 of 56 after.
+- Strings that were never aimed (fixed 2026-12-24; `strings.sh`, each thrown over and over at one enemy, touches of blows
+  landed). Before and after: Ground Breaker's low kick and knee 1 of 10, then 9 of 9; Aerial Crusher's flying knee and spike
+  0 of 6, then 36 of 40; the rolling charge 1 of 8, then 48 of 55 (its leap ended 0.2 s after its first blow); the
+  hound's biting strings, headbutt and tail whip together 12 of 36, then 0.8 to 1.0 of each but these: headbutt 11 of 14,
+  Beast Pounce 14 of 25 (its last tear, as it hops off, 2 of 6) and Predator Rush's last slam 1 of 2 (too few to say).
+  The headbutt's lunge may now carry it 6 studs, 3 before, so it lands on enemies it used to stop short of. The test had
+  skipped blows without a named reaction (finishers, the pounce, the roll); it counts them now, but not wide shockwaves.
+  Not tested so: the Underground's own strikes, and the jelly, wisp and spider bodies.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst

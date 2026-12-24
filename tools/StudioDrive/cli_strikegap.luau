@@ -26,9 +26,19 @@ local acted = os.clock()
 m:GetAttributeChangedSignal("ActionSeq"):Connect(function() acted = os.clock() end)
 local remote = require(game.ReplicatedStorage.Shared.Net).Get("CombatFeedback")
 local hurt, byAct = 0, {}
+-- which blow of its string this is, by when it landed (a wide shockwave isn't one: nothing has to touch)
+local moves = {}
+for _, def in require(game.ReplicatedStorage.Shared.Config).Nightmare.Moveset do moves[def.Action] = def.Hits end
+local function blowOf(action, into)
+	local best, off = nil, 0.16
+	for _, hit in moves[action] or {} do
+		if math.abs(into - hit[1]) < off then best, off = hit, math.abs(into - hit[1]) end
+	end
+	return best and not (type(best[6]) == "table" and best[6].Radius) and best[1] or nil
+end
 local c1 = remote.OnClientEvent:Connect(function(kind, d)
 	if kind == "Damage" and type(d) == "table" and d.Target == m then hurt = os.clock() end
-	if kind == "Damage" and type(d) == "table" and d.React and d.Target and d.Target ~= m and d.Target ~= P.Character and d.Target.PrimaryPart and m.PrimaryPart and (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude < 14 then
+	if kind == "Damage" and type(d) == "table" and (d.React or blowOf(m:GetAttribute("ActionName"), os.clock() - acted)) and d.Target and d.Target ~= m and d.Target ~= P.Character and d.Target.PrimaryPart and m.PrimaryPart and (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude < 14 then
 		table.insert(open, { E = d.Target, At = os.clock(), Best = 99, Who = "?", Act = m:GetAttribute("ActionName"), React = d.React, Into = os.clock() - acted, Hurt = os.clock() - hurt, Apart = (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude, Front = m.PrimaryPart.CFrame:PointToObjectSpace(d.Target.PrimaryPart.Position) })
 	end
 end)
@@ -42,12 +52,13 @@ RS:BindToRenderStep("StrikeGap", Enum.RenderPriority.Last.Value + 60, function()
 		if os.clock() - o.At > 0.12 or not o.E.Parent then
 			table.remove(open, i)
 			if o.Best < 99 then
-				local a = byAct[tostring(o.Act) .. "@" .. string.format("%.1f", o.Into)] or { 0, 0 } byAct[tostring(o.Act) .. "@" .. string.format("%.1f", o.Into)] = a
+				local key = string.format("%s@%.2f", tostring(o.Act), blowOf(o.Act, o.Into) or o.Into)
+				local a = byAct[key] or { 0, 0 } byAct[key] = a
 				a[1] += 1 if o.Best < 0.3 then a[2] += 1 end
 				table.insert(gaps, o.Best) table.insert(offs, o.Off) if o.Best > 0.6 then print(string.format("[GAP] %s@%.2f %s missed %s by %.2f (%s), drawn %.2f off, roots %.1f apart, %.0f deg off its front, hit itself %.2f s before", tostring(o.Act), o.Into, tostring(o.React), o.E.Name, o.Best, o.Who, o.Off, o.Apart, math.deg(math.atan2(math.abs(o.Front.X), -o.Front.Z)), o.Hurt)) end end
 		end
 	end
-	if os.clock() - t0 > 40 then
+	if os.clock() - t0 > (_G.GAP_FOR or 40) then
 		RS:UnbindFromRenderStep("StrikeGap") c1:Disconnect()
 		table.sort(gaps) table.sort(offs)
 		local n, touch, rows = #gaps, 0, {}

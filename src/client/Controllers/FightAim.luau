@@ -39,9 +39,11 @@ local CREATURE = {
 	RightLeg = { "Sub_Legs_R", "Knee_R" },
 	FrontLeft = { "Sub_Legs_FL" },
 	FrontRight = { "Sub_Legs_FR" },
+	BackLeft = { "Sub_Legs_BL" },
+	BackRight = { "Sub_Legs_BR" },
 	Tail = { "Joint_Tail" },
 	Trunk = { "Sub_Tail_1" }, -- (what the Mirror Warden has for legs)
-	Face = { "Joint_Head" }, -- (the Abyssal Maw's: head and four jaws)
+	Face = { "Joint_Head" }, -- (the Abyssal Maw's: head and four jaws; a beast's, biting)
 }
 local HANDLER = {
 	Left = { "LeftShoulder", "LeftElbow", Sizes = { "LeftUpperArm", "LeftLowerArm", "LeftHand" } },
@@ -266,7 +268,7 @@ function FightAim.Apply(def, t: number, rig)
 				found = { Def = def, Target = target, Root = targetRoot }
 				rig.Found[index] = found
 			end
-			if limb.Bend then
+			if limb.Bend and not strike.Drive then
 				limb.Bend.Transform = limb.Bend.Transform:Lerp(CFrame.identity, weight)
 			end
 			if found.Root and found.Root.Parent then
@@ -275,14 +277,22 @@ function FightAim.Apply(def, t: number, rig)
 					frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
 				end
 				local pivot = frame * upper(limb.Joint)
-				local point = pointOn(found.Target, found.Root, strike.At, pivot.Position, limb.Length)
+				-- (a knee, a tail coming round: the clip's own shape stands, and the body goes in till it reaches.
+				-- The knee is as far from the hip as the thigh is long)
+				local length = limb.Length
+				if strike.Drive and limb.Bend then
+					length = (lower(limb.Joint):Inverse() * upper(limb.Bend)).Position.Magnitude + 0.4
+				elseif strike.Drive then
+					length *= 0.75 -- (to a corner of it; and it doesn't point straight at them)
+				end
+				local point = pointOn(found.Target, found.Root, strike.At, pivot.Position, length)
 				local along = point - pivot.Position
 				local radius = math.max(found.Root.Size.X, found.Root.Size.Z) / 2
-				local gap = along.Magnitude - limb.Length - radius * 0.6
+				local gap = along.Magnitude - length - radius * 0.6
 				-- (nowhere near it: the blow isn't for them; the clip's own swing stands)
 				if along.Magnitude > 0.1 and gap <= MAX_DRIVE + 3 then
 					local direction = pivot:VectorToObjectSpace(along.Unit)
-					if direction.Y < 0.999 then
+					if direction.Y < 0.999 and not strike.Drive then
 						limb.Joint.Transform = limb.Joint.Transform:Lerp(CFrame.fromRotationBetweenVectors(HANG, direction), weight)
 					end
 					-- still short of the body? Everything drives forward the rest of the way.

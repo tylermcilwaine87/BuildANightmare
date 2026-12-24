@@ -20,8 +20,14 @@ m:GetAttributeChangedSignal("Ragdolled"):Connect(function() if m:GetAttribute("R
 task.spawn(function()
 	local t0, far, one = os.clock(), 0, nil
 	local h = m:FindFirstChildOfClass("Humanoid")
-	while os.clock() - t0 < 40 and m.Parent do
+	local list, thrown = _G.PF_STRINGS, 0 -- (or these strings in turn, _G.PF_EACH (8) seconds each)
+	while os.clock() - t0 < (list and #list * (_G.PF_EACH or 8) or 40) and m.Parent do
 		local t = os.clock() - t0
+		if list and math.floor(t / (_G.PF_EACH or 8)) + 1 ~= thrown then
+			thrown = math.floor(t / (_G.PF_EACH or 8)) + 1
+			B:Invoke("NightmareAIService", "DevForceString", P, list[thrown], true)
+		end
+		if list then h.Health = h.MaxHealth end
 		char.Humanoid:MoveTo(spot + Vector3.new(math.cos(t * 0.4) * 14, 0, math.sin(t * 0.4) * 14))
 		char.Humanoid.Health = char.Humanoid.MaxHealth
 		if _G.PF_ONE then -- (one enemy at a time, that doesn't die: every blow is meant for it)

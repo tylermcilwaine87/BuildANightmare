@@ -469,7 +469,7 @@ end
 -- A BLOW HAS TO LAND ON THE BODY. A real fighter steps in behind the shot: `lead` seconds before
 -- a blow lands the body moves in until that limb will reach them (never into them, never more
 -- than a stride). The server's reach box is generous; this is what closes the air between them.
-function stepIntoRange(brain, target: Model, leg: boolean?, lead: number, furthest: number?)
+function stepIntoRange(brain, target: Model, leg: boolean?, lead: number, furthest: number?, close: boolean?)
 	local targetRoot = target.Parent and target:FindFirstChild("HumanoidRootPart")
 	if not targetRoot or brain.possessedBy then
 		return
@@ -483,7 +483,8 @@ function stepIntoRange(brain, target: Model, leg: boolean?, lead: number, furthe
 	local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
 	local distance = Util.FlatDistance(targetRoot.Position, brain.root.Position)
 	-- (the shoulder comes forward as the hips turn into it; the blow sinks in a little)
-	local wanted = math.max(limb + 0.5 + radius - 0.3, brain.hitboxSize.Z / 2 + radius + 0.6)
+	-- (`close`: jaws and paws reach no further than the front of the body)
+	local wanted = math.max(close and 0 or limb + 0.5 + radius - 0.3, brain.hitboxSize.Z / 2 + radius + 0.6)
 	local toTarget = Util.FlatUnit(targetRoot.Position - brain.root.Position)
 	if toTarget and distance > wanted then
 		pressIn(brain, toTarget, math.min(distance - wanted, furthest or 4), lead)
@@ -612,6 +613,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 	-- a LEAP (pounce, rolling charge, headbutt): the body really travels onto them, timed
 	-- to arrive on the first hit
 	local leap = def.Leap
+	local close = def.Quad == true or def.Action == "Beast_Headbutt" -- (jaws, skull, paws: right up to them)
 	if leap then
 		task.delay(leap.At * speedScale, function()
 			if brains[brain.model] ~= brain or brain.humanoid.Health <= 0 or brain.castToken ~= castToken or brain.model:GetAttribute("Ragdolled") then
@@ -632,7 +634,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				self:Face(brain, targetRoot.Position)
 			end
 			local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
-			local gap = Util.FlatDistance(targetRoot.Position, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - reach * 0.4
+			local gap = Util.FlatDistance(targetRoot.Position, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - (close and 0.6 or reach * 0.4)
 			pressIn(brain, toTarget, math.clamp(gap, 0, leap.Max), leap.Time * speedScale)
 		end)
 	end
@@ -641,13 +643,15 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 	for index, hit in hits do
 		-- each blow steps in behind itself, arriving with the fist (not a leap: that's already
 		-- bringing it onto them; not a grab's later beats: they're held)
-		if target and not brain.possessedBy and not leap and not (def.Clinch and index > 1) then
+		-- (the blows before a leap and after it step in like any other: only the ones it lands on are its own)
+		local leaping = leap and hit[1] >= leap.At and hit[1] <= leap.At + leap.Time + 0.15
+		if target and not brain.possessedBy and not leaping and not (def.Clinch and index > 1) then
 			-- (the opener closes all the way in, however far it started: it's what commits to them)
 			local previous = index > 1 and hits[index - 1][1] or 0
 			local lead = math.min(index == 1 and 0.3 or 0.14, (hit[1] - previous) * 0.8) * speedScale
 			task.delay(hit[1] * speedScale - lead, function()
 				if brains[brain.model] == brain and brain.castToken == castToken and not brain.model:GetAttribute("Ragdolled") then
-					stepIntoRange(brain, target, def.ExtraReach ~= nil, lead, index == 1 and 10 or 4)
+					stepIntoRange(brain, target, def.ExtraReach ~= nil, lead, index == 1 and 10 or 4, close)
 				end
 			end)
 		end
