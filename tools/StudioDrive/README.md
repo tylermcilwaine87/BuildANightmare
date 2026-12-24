@@ -60,6 +60,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `srv_playfight.luau` | 40 s of real play: the companion fights Training enemies on its own AI ([PF]; KEEP_AI=true) |
 | `bosssnap.sh` + `cli_bosssnap.luau` | the biggest one-frame turn of wrists, heads, tails, arms and ankles in the boss clips that reach the floor ([SNAP]) |
 | `cli_habitcut.luau` | an attack cutting off an idle habit: the biggest turn of a joint in one frame ([HCUT]) |
+| `srv_habitstop.luau` + `cli_habitstop.luau` | the same for a real blow and a real order to walk ([HSTOP]; start the client one first) |
 | `getupjump.sh BossId` + `cli_getuplag.luau` | sixteen falls, and the frames round any jump over 2 studs as it gets up ([LAG]), about 75 s |
 | `cli_getup.luau` / `srv_yawdown.luau` | jumps and dips through a get-up / how far a body turns while it is down |
 | `fightlist.sh BossId seconds Attack ...` | a real fight with just those attacks, and when each hit landed on the player and on their Nightmare (N); `STILL=true`, `PIN=1.5` (against the wall) |

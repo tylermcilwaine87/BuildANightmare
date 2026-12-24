@@ -22,10 +22,10 @@ Walking, running, turning, stopping, jumping and landing (`Gait`); how tails, te
 |---|---|
 | Movement | feet plant and step on every body plan; knees and ankles on the sculpted legs |
 | Abilities | 22 measured on two legs, jelly, hound, spider and phantom legs; slams reach the floor |
-| Strikes, combos, ultimates, intros, victories | 82 clips on 5 kinds of legs against the floor |
+| Strikes, combos, ultimates, intros, victories | 82 clips on 5 kinds of legs against the floor; the eight ultimates filmed on all five (Void Collapse without its effects, which come from a real cast) |
 | Hit reactions | by where the blow lands, on two and four legs and on each boss |
 | Knockdowns, get-ups, defeats | every body goes all the way down and gets up off what it landed on |
-| Idle | a habit for each of the 28 parts, all filmed; left alone for 45 s, bodies started 4 to 7 by themselves with their feet still (two legs, phantom, hound) |
+| Idle | a habit for each of the 28 parts, all filmed; left alone for 45 s, bodies started 4 to 8 by themselves (two legs, phantom, hound with their feet still; spider and wisp counted only). Dropped cleanly for an attack, a blow and walking off |
 | Bosses | own movement, attacks, reactions, falls, get-ups and deaths |
 | Underground | champions fight with the same clips; throws, knockouts and victories |
 
@@ -83,9 +83,6 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
 - Getting up, a floored Mirror Warden was sometimes thrown 4 to 7 studs for five frames (8 of 36 falls): its old, lying
   places arrived after it had been stood up. Held upright on each client now: 0 of 32 as drawn. The Titan, the Beast and
   the player's body never showed it in the falls measured, and it was not tested over a live network.
-- The ultimates are filmed on the hound, the two scrap legs, the spider and the phantom legs; on the jelly only measured.
-- An idle habit being dropped was measured for an attack, not for a hit or for walking off. The spider's and the
-  wisp's self-started habits were not counted.
 - Two real players in an Underground round, and matchmaking across live servers.
 - My own fighter knocked out in the middle of the ring (only in the corner).
 

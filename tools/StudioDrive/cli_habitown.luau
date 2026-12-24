@@ -10,6 +10,15 @@ for _, m in workspace:GetDescendants() do
 				if not (d.Name:find("Legs") or d.Name:find("Knee") or d.Name:find("Ankle") or d.Name:find("Chain")) then table.insert(joints, d) end
 			end
 		end
+		-- (not while it is in one already: its pose then would pass for the resting one. Still for a second first)
+		local still, was = 0, {}
+		while still < 1 do
+			still += RS.RenderStepped:Wait()
+			for _, j in joints do
+				if was[j] then local _, a = (was[j].Rotation:Inverse() * j.Transform.Rotation):ToAxisAngle() if math.deg(math.abs(a)) > 0.25 then still = 0 end end
+				was[j] = j.Transform
+			end
+		end
 		for _, j in joints do rest[j] = j.Transform end
 		for _, f in feet do from[f] = f.Position end
 		local t0, busy, starts, slide, quiet = os.clock(), false, {}, 0, 0
