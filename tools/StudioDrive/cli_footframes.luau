@@ -16,7 +16,14 @@ m:GetAttributeChangedSignal("ActionSeq"):Once(function()
 	RS:BindToRenderStep("FootFrames", Enum.RenderPriority.Last.Value + 55, function()
 		local t = os.clock() - t0
 		local j = mot["Sub_Legs_" .. s]
-		local f = home:PointToObjectSpace((root.CFrame * fr(mot.Joint_Core) * fr(mot.Joint_Legs) * fr(j)):PointToWorldSpace(off))
+		-- (through the knee and the ankle: from the hip alone a bending knee read as a foot sliding 0.9)
+		local at, from = root.CFrame * fr(mot.Joint_Core) * fr(mot.Joint_Legs) * fr(j), Vector3.zero
+		local function side(v) return s:sub(-1) == "L" and Vector3.new(-v.X, v.Y, v.Z) or v end
+		for _, part in { "Knee", "Ankle" } do
+			local bend, offset = mot[part .. "_" .. s], m:GetAttribute(part .. "Offset")
+			if bend and offset then at, from = at * fr(bend), side(offset) end
+		end
+		local f = home:PointToObjectSpace(at:PointToWorldSpace(off - from))
 		floorY = floorY or f.Y
 		if t >= (_G.FF_FROM or 0) then
 			local _, a = j.Transform:ToAxisAngle()

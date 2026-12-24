@@ -46,7 +46,14 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   server moves arrives in jumps of up to 1.2 studs, its feet with it (it is now drawn gliding through them, up to 1.2
   behind for a moment, 0.02 at a usual blow). The simulation never showed it: it measured the ankle, not the sole. It
   does now: slips summed over its 343 rows 620 before, 72 after, no row worse. The hound's first step after a fresh
-  start once slid 0.8 and was not caught again.
+  start once slid 0.8: see the next line.
+- Feet slipping on the first steps from standing (fixed 2026-12-24; `starts.sh`: stand, or let go of an idle habit, then
+  walk off). On two legs 3 to 5 of about 100 steps slid, the worst 4.7 studs and through the floor. The blend out of the
+  habit pulled a foot that was already stepping back into its standing pose; and a foot could be put most of the way
+  through its first step in one frame (spider 4 of 213, worst 0.48). Now two legs 0 of 63 and 0 of 67, hound 0 of 277,
+  spider 0 of 215; jelly 0 of 85 and phantom 0 of 65 with the first cause fixed only. The price, in the simulation: two rows
+  of the hound sprinting are worse (one from 0% to 5% of steps), the total 72 before, 77 after. Live, sprinting: 0 of 102.
+  Turning on the way, the live hound still slides in 5% of steps, worst 0.18.
 - Blows landing before the fist did (fixed 2026-12-24). Each landed blow holds the striker's clip still for 0.04 to 0.075 s,
   and that was never made up: by the fifth punch of a string the server's blow came with the fist still wound up. Measured
   in real fights against one enemy (`strikegap.sh`, a blow touches under 0.3 studs): Brutal Boxer II thrown over and over
@@ -96,8 +103,10 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst
   1.07). In its sharpest turns, in the simulation, a paw on a long catch-up step can flip across under the hip in a frame.
-- The spinning back kick slides the standing foot 0.11 to 0.14 and the knee clinch 0.04 to 0.12 (six runs each,
-  2026-12-23; they were 0.3 to 0.4 before the feet were reworked for the bosses).
+- The spinning back kick's standing foot stays on its spot (fixed 2026-12-24): it jumped 0.41 in one frame, twice a kick,
+  and now moves 0.04 at most in a frame (three kicks). It turns round on its sole with the body. The knee clinch, roundhouse and Perfect
+  Counter: 0.02 at most. The earlier figures here (0.11 to 0.14, 0.04 to 0.12) came from a script that left out the knee
+  and ankle; `footjumps.sh` follows both now. Measured on two legs only.
 - Every clip against the floor on the hound, the jelly and the spider (2026-12-24; pieces measured a little large). Fixed:
   a hound's front legs folded flat under it while its back ones stood at full stretch, so its shins went 0.3 to 0.5 in
   and, in Thousand Eye Glare, its front paws hung in the air through the beam. Fixed: the hound never came down onto its

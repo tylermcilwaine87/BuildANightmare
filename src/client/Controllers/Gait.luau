@@ -668,6 +668,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local half = min(L * sin(rad(swingDeg)), L * g.maxStride, 0.4 * (g.foreAft or math.huge)) * clamp(effective / walkSpeed, 0.35, 1)
 	local strideLen = max(2 * half / duty, 0.5)
 	local moving = legs ~= nil and effective > MotionProfiles.MinSpeed and not airborne
+	g.setOff = moving and g.setOff or now -- (when it last stood still)
 	if moving then
 		g.phase = (g.phase + dt * effective / strideLen) % 1
 	end
@@ -821,7 +822,12 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 						leg.waitBeat = false
 					elseif not leg.waitBeat then
 						liftOff(swingTime, false)
+						-- (setting off, the beat may be nearly through this foot's swing already: it goes through the step and
+						-- catches up, not there in a frame. Live, a spider's foot hopped 0.4 along the floor)
 						leg.s = (u - duty) / (1 - duty)
+						if now - g.setOff < 0.5 and not g.boss then
+							leg.s = min(leg.s, SWING_RUSH * dt / max(swingTime, 0.1))
+						end
 					end
 				elseif not moving and not anySwinging and (flat(foot) - neutral).Magnitude > g.settleStep then
 					liftOff(0.26 * (1 + 0.5 * bulk), true) -- standing: put that foot back under it
@@ -1327,6 +1333,15 @@ function Gait.Legs(state, skip, fade, now: number)
 	if not core then
 		return
 	end
+	-- (a kick spun on the foot it stands on, Pivot: that foot turns round with the body, on its sole. Told to face the way it
+	-- had stood while the body went 180 degrees over it, its ankle went from one end of its turn to the other: live, the
+	-- spinning back kick's standing foot jumped 140 degrees round in a frame, twice)
+	local pivotOn, pivotYaw = state.pose and state.pose.Def.Pivot, 0
+	if pivotOn and g.outCore then
+		local raw = (core.C0 * core.Transform * core.C1:Inverse()) * (core.C0 * g.outCore * core.C1:Inverse()):Inverse()
+		local _, turned = raw:ToEulerAnglesYXZ()
+		pivotYaw = turned
+	end
 	local fadeK = nil
 	if fade then
 		local k = (now - fade.Start) / fade.Time
@@ -1400,6 +1415,7 @@ function Gait.Legs(state, skip, fade, now: number)
 		-- (is the clip giving the leg back, its share falling, or taking it, rising?)
 		local prevShare = leg.lastShare
 		leg.lastShare = clipShare
+		leg.fromClip = clipShare ~= nil or leg.fromClip
 		if type(clipShare) == "number" then
 			if prevShare == true or (type(prevShare) == "number" and clipShare < prevShare - 1e-5) then
 				leg.handBack = true
@@ -1464,6 +1480,15 @@ function Gait.Legs(state, skip, fade, now: number)
 		local turn, pitch, over = 0, 0, nil
 		if knee and knee.ankle and g.rootCF and clipShare ~= true then
 			turn, pitch, over = footTurn(g, leg)
+			if pivotOn == leg.side and leg.planted and leg.sole then
+				leg.pivotTurn = leg.pivotTurn or turn
+				turn = leg.pivotTurn + pivotYaw
+				over = flat(CFrame.Angles(0, leg.pivotTurn, 0) * leg.sole - CFrame.Angles(0, turn, 0) * leg.sole)
+				local look = g.rootCF.LookVector
+				leg.facing = math.atan2(-look.X, -look.Z) + turn -- (it stands the way it ends up)
+			else
+				leg.pivotTurn = nil
+			end
 		end
 		local d = (raised or posOf(leg)) - hip.Position
 		if clipTransform then
@@ -1574,7 +1599,12 @@ function Gait.Legs(state, skip, fade, now: number)
 		-- (a planted foot isn't blended out of the clip's last frame: its angle there was for the
 		-- body as the clip had it, and the body is moving back now. Live: blended, the standing
 		-- foot slid 0.25-0.3 and back as every kick ended)
-		if fadeK and fade.From[leg.name] and not leg.planted then
+		-- (nor a foot lifting off its spot: only a leg a clip had is brought back out of it. An idle habit has none, and a
+		-- body setting off as one let go swung its foot with the knee held straight, 0.5 to 4.7 along the floor and through it)
+		if leg.planted then
+			leg.fromClip = nil
+		end
+		if fadeK and fade.From[leg.name] and leg.fromClip then
 			transform = fade.From[leg.name]:Lerp(transform, fadeK)
 			if bend and fade.From[knee.motor.Name] then
 				bend = fade.From[knee.motor.Name]:Lerp(bend, fadeK)
