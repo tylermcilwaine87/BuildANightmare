@@ -53,6 +53,8 @@ real throw and real knockouts. All four bosses were run through real encounters 
   fist in its ground slams (its own copies of those clips had lost their mark). Left, standing: about 30 of the hound's
   144 clips have a shin 0.25 to 0.4 in for a moment, and up to 0.5 on the hit of a two-fisted slam (Bastion Quake, Scrap
   Apocalypse), where the fists on the floor were put first; its tail 0.4 in Void Collapse; the jelly shin under 0.3.
+- Ground slams: the fists come to the floor on the hound and within 0.2 to 0.5 on two legs. The spider's stopped a full
+  stud over it; now 0 to 0.5, and 0.7 in Crystal Cataclysm: its legs fold no further.
 - Getting up (2026-12-24, real falls): the hound and the Beast clean, the Titan as before (a tire 0.6, a foot 0.55 for a
   moment). A two-legged crate rolling off its side went 0.88 in, now 0.5 at most (measured as a full box, so an upper
   bound). The hound's head no longer goes in getting up off its back; it never landed on its back in the falls measured,
@@ -78,7 +80,7 @@ real throw and real knockouts. All four bosses were run through real encounters 
 - Getting up, a floored Mirror Warden was sometimes thrown 4 to 7 studs for five frames (8 of 36 falls): its old, lying
   places arrived after it had been stood up. Held upright on each client now: 0 of 32 as drawn. The Titan, the Beast and
   the player's body never showed it in the falls measured, and it was not tested over a live network.
-- The ultimates were filmed on the hound only; on the other legs they were only measured.
+- The ultimates are filmed on the hound, the two scrap legs, the spider and the phantom legs; on the jelly only measured.
 - An idle habit being dropped was measured for an attack, not for a hit or for walking off. The spider's and the
   wisp's self-started habits were not counted.
 - Two real players in an Underground round, and matchmaking across live servers.

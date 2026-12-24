@@ -1171,8 +1171,10 @@ function Gait.Room(state, level: boolean?): (number, number)
 		local hip = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Position
 		local d = (g.clipD and g.clipD * leg.pos or leg.pos) - hip
 		-- (four legs hang thick from a low body: folded as far as two can, a hound's thighs were 0.5 through
-		-- the floor)
-		local short = max(leg.maxL - leg.give, g.archetype == "Quadruped" and 0.62 * leg.maxL or 0)
+		-- the floor. Not a spider's: its knees arch up over its hips. Held to that, its fists stopped a stud over the
+		-- floor in every ground slam)
+		local arched = leg.knee and (leg.square * leg.knee.at).Y > 0
+		local short = max(leg.maxL - leg.give, g.archetype == "Quadruped" and not arched and 0.62 * leg.maxL or 0)
 		-- (a leg in the air, or that the clip has: as if it stood where it does at rest. Only just off the floor, where it is)
 		local out = flat((leg.planted or (not g.boss and leg.pos.Y - leg.floor < 0.3 and not leg.clipWorld)) and d or leg.neutral - hip)
 		local aside = out:Dot(out)
