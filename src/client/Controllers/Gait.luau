@@ -65,6 +65,7 @@ local LAND_LOCK = 0.75 -- (how far through a swing its landing spot is fixed in 
 -- put there; how fast it is drawn turning, rad/s)
 local FOLLOW_RATE, FOLLOW_FAR, FOLLOW_JUMP, FOLLOW_TURN = 12, 1.2, 4, 10
 local SWING_RUSH = 2.5 -- (how much faster than its usual time a swing can be hurried to its end)
+local BOSS_RUSH = 2 -- (a boss's: a long stride, so less of it at once)
 local AIM_SPEED = 5 -- (how fast that spot can be brought round before then, leg lengths a second)
 local DEBUG_ON = game:GetService("RunService"):IsStudio() -- (the GaitDebug attribute: see Gait.Legs)
 
@@ -842,7 +843,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 					local u = (g.phase + (p.Offsets[leg.side] or 0)) % 1
 					-- (never all at once: the beat shifts as the body changes speed, and in an about-turn a foot just off
 					-- the floor was told it had landed, and went a stud along it in a frame)
-					leg.s = min(max(leg.s, u < duty and 1 or (u - duty) / (1 - duty)), g.boss and 1 or leg.s + SWING_RUSH * dt / max(swingTime, 0.1))
+					leg.s = min(max(leg.s, u < duty and 1 or (u - duty) / (1 - duty)), leg.s + (g.boss and BOSS_RUSH or SWING_RUSH) * dt / max(swingTime, 0.1))
 				else
 					leg.s = min(1, leg.s + dt / leg.swingTime)
 				end
@@ -882,7 +883,15 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				goal = toRoot(rootCF, aim, 0)
 				-- past the middle of the swing the spot is chosen: it stays put in the world
 				-- (a foot committed to a step doesn't chase the body), and the foot eases onto it
-				if leg.landWorld and leg.s >= LAND_LOCK then
+				-- (the body turned off another way: a paw brought down where it had been going stood 5 to 8 studs from its hip on a
+				-- leg 5.5 long, and the body was hauled 5 studs down to it. If its leg won't reach there as it lands, it stays up,
+				-- coming round, till it will)
+				local landing = leg.landWorld and leg.s >= LAND_LOCK and toRoot(rootCF, leg.landWorld, 0) or goal
+				if g.boss and leg.s >= LAND_LOCK and (flat(landing) - planar * ahead - flat(hipNow)).Magnitude > leg.maxL * 0.75 then
+					leg.landWorld = nil
+					leg.s = min(leg.s, 0.85)
+					leg.world = toWorld(rootCF, flat(leg.pos)) -- (or, held for long, it counts as left behind: see "teleported")
+				elseif leg.landWorld and leg.s >= LAND_LOCK then
 					goal = toRoot(rootCF, leg.landWorld, 0)
 				elseif leg.s >= LAND_LOCK then
 					leg.landWorld = toWorld(rootCF, Vector3.new(goal.X, 0, goal.Z))

@@ -18,6 +18,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local legs, t0, last, turning, corners, straight = {}, os.clock(), nil, nil, 0, { steps = 0, slips = 0, worst = 0 }
 local all = { steps = 0, slips = 0, worst = 0 }
 local flush
+local low, high, jolt, lastY = math.huge, -math.huge, 0, nil
 RS:BindToRenderStep("Corner", Enum.RenderPriority.Last.Value + 50, function(dt)
 	local now = os.clock() - t0
 	local look = root.CFrame.LookVector
@@ -29,6 +30,10 @@ RS:BindToRenderStep("Corner", Enum.RenderPriority.Last.Value + 50, function(dt)
 	end
 	local into = turning or straight
 	local base = root.CFrame * fr(mot.Joint_Core) * (mot.Joint_Legs and fr(mot.Joint_Legs) or CFrame.identity)
+	-- (and how low the body goes, and the furthest it drops or rises in a frame)
+	local y = (root.CFrame * fr(mot.Joint_Core)).Y - 601
+	low, high = math.min(low, y), math.max(high, y)
+	jolt = math.max(jolt, lastY and dt < 0.03 and math.abs(y - lastY) or 0); lastY = y
 	for _, s in sides do
 		local f, leg = footOf(base, s), legs[s] or {}
 		legs[s] = leg
@@ -48,6 +53,7 @@ RS:BindToRenderStep("Corner", Enum.RenderPriority.Last.Value + 50, function(dt)
 	end
 	if now > (_G.CORNER_FOR or 36) then
 		RS:UnbindFromRenderStep("Corner")
+		print(string.format("[CORNER] body: %.2f to %.2f over the floor, at most %.2f in a frame", low, high, jolt))
 		print(string.format("[CORNER] done %s: corners %d steps, %d slipped, worst %.2f | straights %d steps, %d slipped, worst %.2f", tostring(m:GetAttribute("BossId")), all.steps, all.slips, all.worst, straight.steps, straight.slips, straight.worst))
 	end
 end)

@@ -78,7 +78,8 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   proved too harsh: it took the nearest point once, from a part's middle, and read tilted boxes that touch as up to half
   a stud apart. Every contact figure above this line was read that way, so those misses are overstated. Corrected, and with
   heads pushed in 0.3 further: hound pounce 30 of 30, headbutt 8 of 10 (19 of 26 before the push); two legs 55 of 61,
-  the Aerial Crusher's launcher 10 of 12 and spike 6 of 9; over a longer run 19 of 23 and 15 of 17, its knee 16 of 18. A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
+  the Aerial Crusher's launcher 10 of 12 and spike 6 of 9; over a longer run 19 of 23 and 15 of 17, its knee 16 of 18. A boss can't be pinned: the later blows of a clinch step in to it, the knee clinch touching a Scrap Titan 34 of 36; five
+  ordinary strings thrown at it, 100 of 102.
   What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
 - The Underground's strikes (fixed 2026-12-24; `ugstrikes.sh`, the player's fighter against a winded champion 7 studs off,
   who stands still). Never aimed before: on two legs the launcher, spinning backfist and two-handed slam touched 0 of 6,
@@ -102,7 +103,12 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst
-  1.07). In its sharpest turns, in the simulation, a paw on a long catch-up step can flip across under the hip in a frame.
+  1.07).
+- The Storm Beast's body no longer jolts in corners (fixed 2026-12-24; `corners.sh` prints the body's height now). It jumped up to
+  4.2 studs in one frame, down to 2.4 over the floor: a paw came down where the body had been heading before it turned, out
+  of its leg's reach, and the body was hauled down to it. It stays up till its leg can reach, and a boss's step can no longer
+  be finished in one frame. Now 0.96 at most and never under 5.36 (two runs). One paw had also jumped 1.8 along the
+  floor; the worst is now 0.23. It still slides that little in 59 of 395 steps, about as often as before.
 - The spinning back kick's standing foot stays on its spot (fixed 2026-12-24): it jumped 0.41 in one frame, twice a kick,
   and now moves 0.04 at most in a frame (three kicks). It turns round on its sole with the body. The knee clinch, roundhouse and Perfect
   Counter: 0.02 at most. The earlier figures here (0.11 to 0.14, 0.04 to 0.12) came from a script that left out the knee

@@ -131,8 +131,8 @@ Titan   circle 9 studs/s 0.6 rad/s   slips>0.1   0%  by-height   0%  drift 0.001
 Titan   backpedal 5                  slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.738  steps/s  2.25  heave -0.88..-0.23  quickest 0.47
 Titan   strafe right 6               slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.776  steps/s  2.25  heave -0.87..-0.23  quickest 0.53
 Titan   leap                         slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.833  steps/s  2.00  heave -0.79..-0.00  quickest 6.20
-Beast   corners at 15, 230 deg/s     slips>0.1   7%  by-height   7%  drift 0.229  sink -0.000  hover 0.169  swingClear 0.615  steps/s  6.56  heave -5.14..-0.49  quickest 4.82
-Beast   corners at 20, 288 deg/s     slips>0.1  13%  by-height  12%  drift 0.454  sink -0.000  hover 0.266  swingClear 0.692  steps/s  6.22  heave -5.54..-0.22  quickest 4.67
+Beast   corners at 15, 230 deg/s     slips>0.1   3%  by-height   3%  drift 0.134  sink -0.000  hover 0.000  swingClear 0.475  steps/s  6.44  heave -1.99..-0.49  quickest 2.05
+Beast   corners at 20, 288 deg/s     slips>0.1  11%  by-height  11%  drift 0.249  sink -0.000  hover 0.034  swingClear 0.560  steps/s  5.11  heave -2.66..-0.39  quickest 2.23
 Beast   stalk 7                      slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 0.502  steps/s  4.80  heave -0.94..-0.48  quickest 0.70
 Beast   lope 15                      slips>0.1   0%  by-height   0%  drift 0.002  sink -0.000  hover 0.000  swingClear 0.756  steps/s  5.20  heave -1.13..-0.49  quickest 0.83
 Beast   bound 19.5                   slips>0.1   0%  by-height   0%  drift 0.001  sink -0.000  hover 0.000  swingClear 1.016  steps/s  5.20  heave -1.44..-0.39  quickest 0.97

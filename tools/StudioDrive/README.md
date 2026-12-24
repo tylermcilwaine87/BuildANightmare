@@ -57,6 +57,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
 | `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
+| `live.sh Gait FightAim ...` | is Play running the files on disk? Rojo's server can close or its plugin drop without a word, and every test after runs old code |
 | `starts.sh` + `srv_starts.luau` | the body stands, or is let go of an idle habit, then walks off: how many of its first steps slid ([TURN]; `STARTS=16`, `ROWS=true` prints the frames; no KEEP_AI) |
 | `footjumps.sh Clip seconds [R/L]` + `cli_footframes.luau` | the biggest one-frame move of a foot in a clip, on the floor and in the air |
 | `tick.sh [Poison/Burn/Shock]` + `srv_tick.luau` + `cli_tick.luau` | how far each tick of a status rocks the player's Nightmare ([TICK]; a fresh Play, no KEEP_AI) |
