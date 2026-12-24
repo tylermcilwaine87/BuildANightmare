@@ -58,7 +58,13 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   Beast Pounce 14 of 25 (its last tear, as it hops off, 2 of 6) and Predator Rush's last slam 1 of 2 (too few to say).
   The headbutt's lunge may now carry it 6 studs, 3 before, so it lands on enemies it used to stop short of. The test had
   skipped blows without a named reaction (finishers, the pounce, the roll); it counts them now, but not wide shockwaves.
-  Not tested so: the Underground's own strikes, and the jelly, wisp and spider bodies.
+  Then all five bodies. Two more causes: the aim guessed how far a head or paw reaches (now taken from its pose), and
+  a leap reached them on screen about 0.1 s after its blow (now it gets there 0.08 s before). The spider's Predator Rush went
+  from 4 of 13 to 13 of 17 and its roll is 17 of 17. Last runs, all strings: scrap 74 of 76, hound 56 of 71 (Predator
+  Counter alone 44 of 51), spider's leaping strings 63 of 83; before those two changes jelly 92 of 97 and phantom 76 of 90,
+  not run again since. Weakest: Beast Pounce, 10 of 17 on the spider and 3 of 8 on the hound; the spider's headbutt 2 of 4.
+  What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
+  Not tested so: the Underground's own strikes.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst

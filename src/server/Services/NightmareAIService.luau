@@ -635,7 +635,10 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
 			local gap = Util.FlatDistance(targetRoot.Position, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - (close and 0.6 or reach * 0.4)
-			pressIn(brain, toTarget, math.clamp(gap, 0, leap.Max), leap.Time * speedScale)
+			-- (there a little before the blow: players see a body arrive about a tenth of a second after the server
+			-- has it there, but the blow at once, and saw the skull stop a stud short of what it had just hit)
+			local travel = leap.Time * speedScale
+			pressIn(brain, toTarget, math.clamp(gap, 0, leap.Max), math.max(travel - 0.08, travel * 0.55))
 		end)
 	end
 	local logging = RunService:IsStudio() and Config.Dev.LogNightmareCombos == true

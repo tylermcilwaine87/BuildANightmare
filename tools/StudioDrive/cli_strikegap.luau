@@ -27,7 +27,7 @@ m:GetAttributeChangedSignal("ActionSeq"):Connect(function() acted = os.clock() e
 local remote = require(game.ReplicatedStorage.Shared.Net).Get("CombatFeedback")
 local hurt, byAct = 0, {}
 -- which blow of its string this is, by when it landed (a wide shockwave isn't one: nothing has to touch)
-local moves = {}
+local moves, counted = {}, {}
 for _, def in require(game.ReplicatedStorage.Shared.Config).Nightmare.Moveset do moves[def.Action] = def.Hits end
 local function blowOf(action, into)
 	local best, off = nil, 0.16
@@ -39,6 +39,11 @@ end
 local c1 = remote.OnClientEvent:Connect(function(kind, d)
 	if kind == "Damage" and type(d) == "table" and d.Target == m then hurt = os.clock() end
 	if kind == "Damage" and type(d) == "table" and (d.React or blowOf(m:GetAttribute("ActionName"), os.clock() - acted)) and d.Target and d.Target ~= m and d.Target ~= P.Character and d.Target.PrimaryPart and m.PrimaryPart and (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude < 14 then
+		-- (each blow once: poison or fire hurting at the same moment isn't another)
+		local action, into = m:GetAttribute("ActionName"), os.clock() - acted
+		local which = acted .. "@" .. tostring(blowOf(action, into) or into)
+		if counted[which] then return end
+		counted[which] = true
 		table.insert(open, { E = d.Target, At = os.clock(), Best = 99, Who = "?", Act = m:GetAttribute("ActionName"), React = d.React, Into = os.clock() - acted, Hurt = os.clock() - hurt, Apart = (d.Target.PrimaryPart.Position - m.PrimaryPart.Position).Magnitude, Front = m.PrimaryPart.CFrame:PointToObjectSpace(d.Target.PrimaryPart.Position) })
 	end
 end)

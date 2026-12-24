@@ -162,7 +162,7 @@ end
 
 -- Everything hanging off a limb, followed through its welds and joints from the end away from
 -- the body (measured at rest: the parts of a body the server moves).
-local function measure(model: Model, joint): number
+local function measure(model: Model, joint): (number, { BasePart }?)
 	local neighbours = {}
 	local function link(a, b)
 		if a and b then
@@ -182,9 +182,12 @@ local function measure(model: Model, joint): number
 		return 0
 	end
 	local pivot = (base.CFrame * upper(joint)).Position
-	local seen, stack, longest = { [base] = true, [start] = true }, { start }, 0
+	local seen, stack, longest, parts = { [base] = true, [start] = true }, { start }, 0, {}
 	while #stack > 0 do
 		local part = table.remove(stack)
+		if part.Transparency < 1 then
+			table.insert(parts, part)
+		end
 		local half = part.Size / 2
 		for _, sx in { -1, 1 } do
 			for _, sy in { -1, 1 } do
@@ -200,7 +203,19 @@ local function measure(model: Model, joint): number
 			end
 		end
 	end
-	return longest
+	return longest, parts
+end
+
+-- How far a limb, posed as it is now, reaches past its joint in `direction` (world, unit): a head tipped down or a paw
+-- held high comes nowhere near as far forward as it is long. `segment`: where its first part is about to be drawn.
+local function reachOf(limb, pivot: Vector3, segment: CFrame, direction: Vector3): number
+	local start, furthest = childPart(limb.Joint), 0
+	for _, part in limb.Parts do
+		local at, half = segment * start.CFrame:ToObjectSpace(part.CFrame), part.Size / 2
+		local spread = math.abs(at.RightVector:Dot(direction)) * half.X + math.abs(at.UpVector:Dot(direction)) * half.Y + math.abs(at.LookVector:Dot(direction)) * half.Z
+		furthest = math.max(furthest, (at.Position - pivot):Dot(direction) + spread)
+	end
+	return furthest
 end
 
 -- The rig, built once per body: `motors` is its joints by name.
@@ -241,16 +256,16 @@ local function limbOf(rig, name: string)
 		table.insert(chain, 1, up)
 		part = parentPart(up)
 	end
-	local length = 0
+	local length, parts = 0, nil
 	if names.Sizes then
 		for _, partName in names.Sizes do
 			local piece = rig.Model:FindFirstChild(partName)
 			length += piece and piece.Size.Y or 0
 		end
 	else
-		length = measure(rig.Model, joint)
+		length, parts = measure(rig.Model, joint)
 	end
-	local limb = { Joint = joint, Bend = names[2] and rig.Motors[names[2]] or nil, Wrist = names[3] and rig.Motors[names[3]] or nil, Chain = chain, Length = length }
+	local limb = { Joint = joint, Bend = names[2] and rig.Motors[names[2]] or nil, Wrist = names[3] and rig.Motors[names[3]] or nil, Chain = chain, Length = length, Parts = parts }
 	rig.Limbs[name] = limb
 	return limb
 end
@@ -282,13 +297,17 @@ function FightAim.Apply(def, t: number, rig)
 				local length = limb.Length
 				if strike.Drive and limb.Bend then
 					length = (lower(limb.Joint):Inverse() * upper(limb.Bend)).Position.Magnitude + 0.4
-				elseif strike.Drive then
-					length *= 0.75 -- (to a corner of it; and it doesn't point straight at them)
 				end
 				local point = pointOn(found.Target, found.Root, strike.At, pivot.Position, length)
 				local along = point - pivot.Position
 				local radius = math.max(found.Root.Size.X, found.Root.Size.Z) / 2
 				local gap = along.Magnitude - length - radius * 0.6
+				if strike.Drive and not limb.Bend and limb.Parts then
+					local across = Vector3.new(along.X, 0, along.Z)
+					if across.Magnitude > 0.01 then
+						gap = across.Magnitude - reachOf(limb, pivot.Position, pivot * limb.Joint.Transform * lower(limb.Joint):Inverse(), across.Unit) - radius * 0.6
+					end
+				end
 				-- (nowhere near it: the blow isn't for them; the clip's own swing stands)
 				if along.Magnitude > 0.1 and gap <= MAX_DRIVE + 3 then
 					local direction = pivot:VectorToObjectSpace(along.Unit)
