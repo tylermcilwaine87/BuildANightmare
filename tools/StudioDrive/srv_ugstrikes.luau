@@ -25,11 +25,22 @@ task.spawn(function()
 			task.wait(0.25)
 			local h = bot:FindFirstChildOfClass("Humanoid")
 			local h0 = h.Health
+			-- (_G.US_MOVE = "back" / "side" / "in": the champion walking that way, 14 studs/s, from before the strike till it lands)
+			if _G.US_MOVE then
+				local f = bot.PrimaryPart.CFrame
+				local way = _G.US_MOVE == "side" and f.RightVector or _G.US_MOVE == "in" and f.LookVector or -f.LookVector
+				local from = bot.PrimaryPart.Position
+				local walk = game:GetService("RunService").Heartbeat:Connect(function() h.WalkSpeed = 14 h:MoveTo(from + way * 40) end)
+				task.delay(0.9, function() walk:Disconnect() h:MoveTo(bot.PrimaryPart.Position) end)
+				task.delay(0.6, function() _G.US_WENT = (_G.US_WENT or 0) + (bot.PrimaryPart.Position - from).Magnitude end)
+				task.wait(0.2)
+			end
 			if call("UndergroundFightService", "DevThrow", P, seq) then thrown += 1 else refused += 1 end
 			task.wait(1.15)
 			landed[seq] = (landed[seq] or 0) + (h.Health < h0 and 1 or 0)
 		end
 	end
 	local o = {} for q, n in landed do table.insert(o, q .. " " .. n) end table.sort(o)
+	if _G.US_WENT then print(string.format("[US] the champion had gone %.1f studs 0.6 s on (mean)", _G.US_WENT / math.max(thrown, 1))) _G.US_WENT = nil end
 	print("[US] thrown", thrown, "refused", refused, "| landed:", table.concat(o, ", "))
 end)

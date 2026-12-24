@@ -509,6 +509,7 @@ function withTarget(brain, victims, target: Model?, reach: number)
 end
 
 local PULL_IN = 0.16 -- seconds to haul a grabbed body in to where it's held
+local LEAP_LEAD = 5 -- studs at most a leap aims ahead of somebody on the move
 local THROW_LOAD = 0.26 -- seconds a throw is wound up for, the body carried round with it
 
 -- A body small enough to be grabbed in the clinch: an ordinary enemy the server moves
@@ -622,7 +623,13 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				return
 			end
 			local targetRoot = target and target.Parent and target:FindFirstChild("HumanoidRootPart")
-			local toTarget = targetRoot and Util.FlatUnit(targetRoot.Position - brain.root.Position)
+			-- (at where they'll be when it lands, not where they were: one backing off was left 2 to 5 studs short)
+			local landsOn = targetRoot and targetRoot.Position
+			if targetRoot then
+				local drift = targetRoot.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * leap.Time * speedScale
+				landsOn += drift.Magnitude > LEAP_LEAD and drift.Unit * LEAP_LEAD or drift
+			end
+			local toTarget = landsOn and Util.FlatUnit(landsOn - brain.root.Position)
 			if not toTarget then
 				-- (possessed with nothing to aim at: it leaps straight ahead, Leap.Ahead studs)
 				local look = brain.possessedBy and Util.FlatUnit(brain.root.CFrame.LookVector)
@@ -633,10 +640,10 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			-- (the player steers a possessed body: the server never turns it)
 			if not brain.possessedBy then
-				self:Face(brain, targetRoot.Position)
+				self:Face(brain, landsOn)
 			end
 			local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
-			local gap = Util.FlatDistance(targetRoot.Position, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - (close and 0.6 or reach * 0.4)
+			local gap = Util.FlatDistance(landsOn, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - (close and 0.6 or reach * 0.4)
 			-- (there a little before the blow: players see a body arrive about a tenth of a second after the server
 			-- has it there, but the blow at once, and saw the skull stop a stud short of what it had just hit)
 			local travel = leap.Time * speedScale
@@ -647,15 +654,15 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 	local startedAt = os.clock()
 	for index, hit in hits do
 		-- each blow steps in behind itself, arriving with the fist (not a leap: that's already
-		-- bringing it onto them; not a grab's later beats: they're held)
+		-- bringing it onto them; not once it has hold of them. A clinch that couldn't be taken, on a boss, steps in for its knees)
 		-- (the blows before a leap and after it step in like any other: only the ones it lands on are its own)
 		local leaping = leap and hit[1] >= leap.At and hit[1] <= leap.At + leap.Time + 0.15
-		if target and not brain.possessedBy and not leaping and not (def.Clinch and index > 1) then
+		if target and not brain.possessedBy and not leaping then
 			-- (the opener closes all the way in, however far it started: it's what commits to them)
 			local previous = index > 1 and hits[index - 1][1] or 0
 			local lead = math.min(index == 1 and 0.3 or 0.14, (hit[1] - previous) * 0.8) * speedScale
 			task.delay(hit[1] * speedScale - lead, function()
-				if brains[brain.model] == brain and brain.castToken == castToken and not brain.model:GetAttribute("Ragdolled") then
+				if brains[brain.model] == brain and brain.castToken == castToken and not grabbed and not brain.model:GetAttribute("Ragdolled") then
 					stepIntoRange(brain, target, def.ExtraReach ~= nil, lead, index == 1 and 10 or 4, close)
 				end
 			end)

@@ -62,7 +62,10 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   a leap reached them on screen about 0.1 s after its blow (now it gets there 0.08 s before). The spider's Predator Rush went
   from 4 of 13 to 13 of 17 and its roll is 17 of 17. Last runs, all strings: scrap 74 of 76, hound 56 of 71 (Predator
   Counter alone 44 of 51), spider's leaping strings 63 of 83; before those two changes jelly 92 of 97 and phantom 76 of 90
-  (run again below). Weakest: Beast Pounce, 10 of 17 on the spider and 3 of 8 on the hound; the spider's headbutt 2 of 4.
+  (run again below). Weakest: the spider's headbutt, 2 of 4. Beast Pounce was as weak (hound: landing bite
+  15 of 18, the two shakes 10 of 23) because its own landing knocked them 6 to 9 studs off. It now pins them for the maul
+  and floors them as it tears loose, and every leap aims ahead of somebody on the move: hound 50 of 53 (before the
+  aiming ahead), spider 37 of 43. A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
   What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
 - The Underground's strikes (fixed 2026-12-24; `ugstrikes.sh`, the player's fighter against a winded champion 7 studs off,
   who stands still). Never aimed before: on two legs the launcher, spinning backfist and two-handed slam touched 0 of 6,

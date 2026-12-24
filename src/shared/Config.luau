@@ -418,8 +418,9 @@ Config.Nightmare = {
 		{ Action = "Gym_SpinBackKick", Duration = 1.6, Weight = 1, Tags = { "Kick", "Heavy", "Finisher" }, Legs = true, ExtraReach = 2, Hits = { { 0.56, 2.0, 0, true, { Lift = 34, Push = 22, Spin = 7 } } } },
 		-- BEAST MOVES (NightmarePoses Common): for bodies that can't box. Quad = four legs,
 		-- Head / Tail = needs one. Leap = { At, Time, Max }: the body travels onto them.
-		-- POUNCE: crouch, spring, land on them, maul and tear loose
-		{ Action = "Beast_Pounce", Duration = 1.5, Weight = 3, Tags = { "Beast", "Rush", "Grab" }, Quad = true, Leap = { At = 0.3, Time = 0.28, Max = 12 }, Hits = { { 0.58, 1.3, 0, true }, { 0.82, 0.5 }, { 1.02, 0.7, 18 } } },
+		-- POUNCE: crouch, spring, land on them, maul and tear loose (Clinch: pinned under it while it mauls them,
+		-- floored as it tears loose; knocked down by the landing they were 6-9 studs off by the shakes)
+		{ Action = "Beast_Pounce", Duration = 1.5, Weight = 3, Tags = { "Beast", "Rush", "Grab" }, Quad = true, Clinch = true, Leap = { At = 0.3, Time = 0.28, Max = 12 }, Hits = { { 0.58, 1.3, 0, true }, { 0.82, 0.5 }, { 1.02, 0.7, 18, true } } },
 		-- ROLLING CHARGE: curl up into a ball and roll right into them
 		{ Action = "Beast_Roll", Duration = 1.4, Weight = 2, Tags = { "Beast", "Rush" }, Quad = true, Leap = { At = 0.24, Time = 0.26, Max = 14 }, Hits = { { 0.5, 0.8 }, { 0.68, 1.0, 26 } } },
 		-- TAIL WHIP: spin the whole body round so the tail scythes through them
