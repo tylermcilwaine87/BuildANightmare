@@ -3003,7 +3003,7 @@ POSES.Quadruped.GetUp_SideR = quadSide(-1)
 -- onto its front feet and up)
 POSES.Quadruped.GetUp_Back = getUp(nil, nil, 1.35, { { 0.5, "Land" }, { 0.8, "StepL" }, { 0.95, "StepR" } }, {
 	{ T = 0, Rise = { 0, 0, 0 }, Joint_Core = { 80, 0, 0 }, Joint_Head = { -14, 0, 0 }, Joint_Tail = { 0, 80, 0 } },
-	{ T = 0.22, Rise = { 0, 0, 0 }, Joint_Core = { 88, 0, 0 }, Joint_Head = { 22, 0, 0 }, Joint_Tail = { 0, 80, 0 } },
+	{ T = 0.22, Rise = { 0, 0, 0 }, Joint_Core = { 88, 0, 0 }, Joint_Head = { -2, 0, 0 }, Joint_Tail = { 0, 80, 0 } },
 	{ T = 0.5, Rise = { 0.2, 0, 0 }, Joint_Core = { 30, 0, 0 }, Joint_Head = { -26, 0, 0 }, Joint_Tail = { 0, 45, 0 } },
 	{ T = 0.78, Rise = { 0.65, 0, 0 }, Joint_Core = { -10, 0, 0 }, Joint_Head = { 6, 0, 0 }, Joint_Tail = { 0, -12, 0 } },
 	{ T = 1.05, Rise = { 1, 0, 0 }, Joint_Core = { 3, 0, 0 }, Joint_Head = { 0, 10, 0 } },

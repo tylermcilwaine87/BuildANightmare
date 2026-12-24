@@ -713,11 +713,13 @@ function FightAim.Prop(rig, floorY: number): number
 	local at = rig.Root.CFrame * upper(core) * core.Transform * lower(core):Inverse()
 	local low = math.huge
 	for _, piece in rig.Trunk do
-		-- (a moulded piece as a rounded shape of that size: the corners of its box would hold it up off the
-		-- floor. A boss is built of real blocks, with real corners)
+		-- (a moulded piece half way between its box and a rounded shape of that size: the box's corners would hold a belly up
+		-- off the floor, and rounded, a crate rolled its real corners 0.9 through it. The same lying flat. A boss is built
+		-- of real blocks, with real corners)
 		local c, h = at * piece.At, piece.Half
 		local x, y, z = c.RightVector.Y * h.X, c.UpVector.Y * h.Y, c.LookVector.Y * h.Z
-		low = math.min(low, c.Position.Y - (piece.Square and math.abs(x) + math.abs(y) + math.abs(z) or math.sqrt(x * x + y * y + z * z)))
+		local box = math.abs(x) + math.abs(y) + math.abs(z)
+		low = math.min(low, c.Position.Y - (piece.Square and box or (box + math.sqrt(x * x + y * y + z * z)) / 2))
 	end
 	return low < math.huge and math.max(floorY - SINK - low, 0) or 0
 end

@@ -53,8 +53,10 @@ real throw and real knockouts. All four bosses were run through real encounters 
   fist in its ground slams (its own copies of those clips had lost their mark). Left, standing: about 30 of the hound's
   144 clips have a shin 0.25 to 0.4 in for a moment, and up to 0.5 on the hit of a two-fisted slam (Bastion Quake, Scrap
   Apocalypse), where the fists on the floor were put first; its tail 0.4 in Void Collapse; the jelly shin under 0.3.
-- Getting up: the head goes 0.67 in getting up off its back (hound, spider), a shin or the core 0.3 to 0.55 off its front
-  or side.
+- Getting up (2026-12-24, real falls): the hound and the Beast clean, the Titan as before (a tire 0.6, a foot 0.55 for a
+  moment). A two-legged crate rolling off its side went 0.88 in, now 0.5 at most (measured as a full box, so an upper
+  bound). The hound's head no longer goes in getting up off its back; it never landed on its back in the falls measured,
+  and played on a standing body that clip still has its thighs 0.7 in.
 - A body can come to rest with Roblox saying it stands on nothing (seen twice, by chance, among some thirty parked hounds). Its arms, tail
   and get-up then went up to 1.1 through the floor. The floor is now looked for: clean on one body caught like that and
   on one made so.
@@ -63,8 +65,6 @@ real throw and real knockouts. All four bosses were run through real encounters 
   corners of the Titan's shins 0.4 to 0.65 in a crouch, its feet up to 0.7 and the Beast's claws 0.5 for a few frames.
   On purpose: the Maw's face driven into the ground (Abyss Pools, Ink Tide) and its Burrow, and the Warden hanging
   off its planted blade when broken.
-- Rolling off its side, a two-legged body's core is up to 1 stud in the floor for a moment (measured on boxes
-  round rounded pieces, so an upper bound).
 - The tentacle slam's arm stops 0.7 to 0.8 above the floor because an enemy is in it: thrown for real, the enemy is
   carried up to 7 studs and let go 0.7 above the floor, thrown down (both sides; jelly and hound on the left). The
   companion never threw it with a tentacle on the left arm only; it does now.
