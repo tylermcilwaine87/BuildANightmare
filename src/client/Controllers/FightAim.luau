@@ -309,6 +309,8 @@ function FightAim.Apply(def, t: number, rig)
 						-- (a tail comes round at a slant: its furthest corner isn't what meets them)
 						if strike.Arm == "Tail" then
 							gap += 0.6
+						elseif strike.Arm == "Face" then
+							gap += 0.3 -- (a skull tipped down meets them with its brow, not the corner of its box)
 						end
 					end
 				end

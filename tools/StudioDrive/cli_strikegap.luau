@@ -7,14 +7,24 @@ local m = mine()
 local core, base for _, j in m:GetDescendants() do if j:IsA("Motor6D") and j.Name == "Joint_Core" then core, base = j, j.C0 end end
 local limbs = {}
 for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then table.insert(limbs, p) end end
+local function nearest(part, point)
+	local a, h = part.CFrame:PointToObjectSpace(point), part.Size / 2
+	return part.CFrame:PointToWorldSpace(Vector3.new(math.clamp(a.X, -h.X, h.X), math.clamp(a.Y, -h.Y, h.Y), math.clamp(a.Z, -h.Z, h.Z)))
+end
 local function gapTo(e)
 	local best, who = 99, "?"
 	for _, t in e:GetDescendants() do if t:IsA("BasePart") and t.Transparency < 1 and t.Name ~= "HumanoidRootPart" then
 		for _, p in limbs do
-			local a = t.CFrame:PointToObjectSpace(p.Position)
-			local on = t.CFrame:PointToWorldSpace(Vector3.new(math.clamp(a.X, -t.Size.X / 2, t.Size.X / 2), math.clamp(a.Y, -t.Size.Y / 2, t.Size.Y / 2), math.clamp(a.Z, -t.Size.Z / 2, t.Size.Z / 2)))
-			local b = p.CFrame:PointToObjectSpace(on)
-			local d = (b - Vector3.new(math.clamp(b.X, -p.Size.X / 2, p.Size.X / 2), math.clamp(b.Y, -p.Size.Y / 2, p.Size.Y / 2), math.clamp(b.Z, -p.Size.Z / 2, p.Size.Z / 2))).Magnitude
+			-- (from one box to the other and back till it settles on their nearest points: once, from the middle, read a tilted
+			-- skull that touches as half a stud off)
+			local at, d = p.Position, 0
+			for _ = 1, 12 do
+				local on = nearest(t, at)
+				local back = nearest(p, on)
+				d = (on - back).Magnitude
+				if d < 0.01 or (back - at).Magnitude < 0.005 then break end
+				at = back
+			end
 			if d < best then best, who = d, p.Name end
 		end
 	end end
