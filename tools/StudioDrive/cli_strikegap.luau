@@ -29,6 +29,9 @@ local hurt, byAct = 0, {}
 -- which blow of its string this is, by when it landed (a wide shockwave isn't one: nothing has to touch)
 local moves, counted = {}, {}
 for _, def in require(game.ReplicatedStorage.Shared.Config).Nightmare.Moveset do moves[def.Action] = def.Hits end
+for _, kind in require(game.ReplicatedStorage.Shared.Config).Underground.Fight.Moves do
+	for _, def in kind do moves[def.Action] = moves[def.Action] or def.Hits end -- (the ring's)
+end
 local function blowOf(action, into)
 	local best, off = nil, 0.16
 	for _, hit in moves[action] or {} do

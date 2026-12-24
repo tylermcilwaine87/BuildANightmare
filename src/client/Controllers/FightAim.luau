@@ -306,6 +306,10 @@ function FightAim.Apply(def, t: number, rig)
 					local across = Vector3.new(along.X, 0, along.Z)
 					if across.Magnitude > 0.01 then
 						gap = across.Magnitude - reachOf(limb, pivot.Position, pivot * limb.Joint.Transform * lower(limb.Joint):Inverse(), across.Unit) - radius * 0.6
+						-- (a tail comes round at a slant: its furthest corner isn't what meets them)
+						if strike.Arm == "Tail" then
+							gap += 0.6
+						end
 					end
 				end
 				-- (nowhere near it: the blow isn't for them; the clip's own swing stands)

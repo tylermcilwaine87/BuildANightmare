@@ -23,6 +23,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `turns.sh [Legs]` + `srv_turns.luau` + `cli_turnslip.luau` | the body does nothing but turn: how many steps slid, by kind of turn, and the frame each moved most in ([TURN]; `ROWS=true` prints the frames, `SECS=24`) |
 | `strings.sh` | throws each named string in turn at one enemy that doesn't die and counts, by blow, how many touch it ([GAP]; KEEP_AI=true; `EACH=` seconds each, `WORST=1` lists the misses). A fresh Play for each run: "0 blows" means nothing was measured |
 | `srv_leaplog.luau` | with that running: how far apart the two are through each leap, and how fast it goes in ([LEAP]; `_G.LEAP_FOR={Beast_Roll=true}`, `_G.LEAP_SECONDS`) |
+| `ugstrikes.sh` + `srv_ugstrikes.luau` | every strike of the Underground ring at a champion standing still, by strike, how many touch ([GAP], [US]; `ROUNDS=`, `GAP=` studs, `SEQS='{"LHH","HH"}'`, `ANGLE=` of the camera). A fresh Play each time: the fight ends on its own; a "UG_Victory" row isn't a strike |
 | `cli_bitegap.luau` | with that running: at each bite or headbutt, how high the head is against the enemy's top and how far short of it ([BITE]) |
 | `strikegap.sh` + `cli_strikegap.luau` | a real 40 s fight: do the blows that land touch what they hit, by blow ([GAP]; KEEP_AI=true; `ONE=true` one enemy that doesn't die, else splash on others counts; `STRING='"Combo_BrutalBoxerII"'` throws only that) |
 | `cli_sliptrace.luau` / `cli_starttrace.luau` | frame by frame: a foot sliding on the floor / what the root did when a planted foot jumped |
