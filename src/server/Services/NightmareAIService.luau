@@ -749,7 +749,8 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			-- the hands' height (a small one is lifted off its feet, never more than Hold.Lift);
 			-- on the throw it's slung round to the side it goes flying (Hold.Throw)
 			-- (Hold.Path: carried along a path instead - the tentacle: { x right, height above
-			-- where they stood, z back } per beat - gliding to the next point between beats)
+			-- where they stood, z back } per beat - gliding to the next point between beats; Hold.Hands: no higher than that
+			-- over the holder's own middle)
 			if def.Hold and grabbed and targetRoot then
 				local hold = def.Hold
 				local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
@@ -770,7 +771,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				-- is in front of the body to the next place, eased, turning with the body, arriving on
 				-- the next beat (a plain hold: hauled in over PULL_IN, then slung to Throw as the
 				-- throw is loaded, the last THROW_LOAD of the beat before it)
-				local function carry(offset: Vector3, lifted: number?, duration: number, tilt: number?)
+				local function carry(offset: Vector3, lifted: number?, duration: number, tilt: number?, arc: number?)
 					local heldNow = grabbed
 					task.spawn(function()
 						local from = brain.root.CFrame:ToObjectSpace(target:GetPivot())
@@ -785,7 +786,10 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 								return
 							end
 							local k = math.min(1, (os.clock() - started) / math.max(duration, 0.01))
-							target:PivotTo((brain.root.CFrame * from):Lerp(holdAt(offset, lifted, tilt), k * k * (3 - 2 * k)))
+							local eased = k * k * (3 - 2 * k)
+							-- (`arc`: hoisted out round the holder's face, not up through it)
+							local out = brain.root.CFrame.LookVector * ((arc or 0) * math.sin(math.pi * eased))
+							target:PivotTo((brain.root.CFrame * from):Lerp(holdAt(offset, lifted, tilt), eased) + out)
 							RunService.Heartbeat:Wait()
 						end
 					end)
@@ -799,7 +803,16 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 							-- (set down clear of the holder: two solid fighters let go inside each other burst apart)
 							nextPoint = Vector3.new(nextPoint.X, nextPoint.Y, math.min(nextPoint.Z, -(brain.hitboxSize.Z / 2 + radius + 0.3)))
 						end
-						carry(nextPoint, standing + nextPoint.Y, toNext, hold.Tilt and hold.Tilt[index + 1])
+						local tilt = hold.Tilt and hold.Tilt[index + 1] or 0
+						local up = nextPoint.Y
+						if hold.Hands and up > 0 then
+							-- (no higher than its hands go: its underside that far over the holder's middle. Overhead at one height for
+							-- all, the hands stopped 1.1 studs short of it on two legs and 2.7 on a hound's)
+							local lean = math.rad(tilt)
+							local half = (targetRoot.Size.Y * math.abs(math.cos(lean)) + targetRoot.Size.Z * math.abs(math.sin(lean))) / 2
+							up = math.clamp(brain.root.Position.Y + hold.Hands + half - standing, math.min(up, 2), up)
+						end
+						carry(nextPoint, standing + up, toNext, tilt, hold.Hands and up > 0 and 1.2 or 0)
 					end
 				elseif index == 1 then
 					brain.carry = index

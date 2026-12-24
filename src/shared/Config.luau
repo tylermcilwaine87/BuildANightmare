@@ -803,7 +803,7 @@ Config.Possession = {
 		Grab = {
 			Action = "Rage_GrabSlam", Duration = 1.9, Recovery = 0.4, Display = "Combo_NightmareSlam", Tags = { "Grab", "Finisher", "GuardBreak" },
 			Clinch = true, Grab = true, ExtraReach = 1.5, GrabReach = 2.5,
-			Hold = { Path = { Vector3.new(0, 0, -3.6), Vector3.new(0, 7.5, -0.8), Vector3.new(0, 0, -4.2) } },
+			Hold = { Path = { Vector3.new(0, 0, -3.6), Vector3.new(0, 7.5, -0.8), Vector3.new(0, 0, -4.2) }, Hands = 4.1 },
 			-- (beat 2 is the top of the lift, arms locked out overhead: the body is carried up
 			-- 0.3 -> 0.96 s with the squat and hoist, then driven down in 0.16 s with the slam)
 			Hits = { { 0.3, 0.3 }, { 0.96, 0.2 }, { 1.12, 2.8, 0, true, { Lift = -35, Push = 6, Spin = 3 }, { Radius = 10, Force = true } } },
@@ -1125,7 +1125,7 @@ do
 			-- damage is the old single slam's, 2.4, over the three beats.
 			Clinch = true, GrabFighters = true, ExtraReach = 1, Whiff = 0.5,
 			Floors = 1.1, -- slammed flat: down this long even when the rules don't call it a knockdown (not counted, no points)
-			Hold = { Path = { Vector3.new(0, 0, -3.6), Vector3.new(0, 7.5, -0.8), Vector3.new(0, 0, -4.2) }, Tilt = { 0, 75, 20 } },
+			Hold = { Path = { Vector3.new(0, 0, -3.6), Vector3.new(0, 7.5, -0.8), Vector3.new(0, 0, -4.2) }, Tilt = { 0, 75, 20 }, Hands = 4.1 },
 			Hits = { { 0.3, 0.2 }, { 0.96, 0.1 }, { 1.12, 2.1, 0, true, { Lift = 26, Push = 18, Spin = 2 } } } },
 		UG_ShockJab = { Action = "UG_Jab", Duration = 0.62, Recovery = 0.1, Display = "SHOCK JAB", Cost = 7, Height = "Head", Needs = SHOCK, Hits = { { 0.2, 1.05, 6 } } },
 		UG_LungeStrike = { Action = "Rage_Haymaker", Duration = 1.0, Recovery = 0.16, Display = "LUNGING STRIKE", Cost = 10, Height = "Head", Needs = SHOCK, Hits = { { 0.36, 1.3, 12 } } },

@@ -32,7 +32,10 @@ Walking, running, turning, stopping, jumping and landing (`Gait`); how tails, te
 ## Tested in real play
 A hound, a two-legged and a spider companion fought Training enemies for 40 s each on their own AI: 229 hits, 11
 enemies beaten, 4 knockdowns taken and got up from, no script errors. Underground champion fights were run with a
-real throw and real knockouts. All four bosses were run through real encounters earlier in the work.
+real throw and real knockouts. Heavy Throw (2026-12-24): a guard raised inside the parry window stops a jab but not the
+throw, as designed; a slip beats it. Thrown by two legs and by a hound, the victim was carried at one height for all, up
+to 1.1 and 2.7 studs above the hands: it is now carried as high as the thrower's hands go, out round its face, and the
+hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bosses were run through real encounters earlier in the work.
 
 ## Known and not fixed
 - Feet can still slip a little live, much less than before (2026-12-23: the body is now drawn where its feet were
@@ -84,7 +87,6 @@ real throw and real knockouts. All four bosses were run through real encounters 
 - An idle habit being dropped was measured for an attack, not for a hit or for walking off. The spider's and the
   wisp's self-started habits were not counted.
 - Two real players in an Underground round, and matchmaking across live servers.
-- A timed parry against Heavy Throw; a four-legged fighter throwing one.
 - My own fighter knocked out in the middle of the ring (only in the corner).
 
 ## Before publishing the game
