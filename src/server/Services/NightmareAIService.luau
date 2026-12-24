@@ -466,9 +466,26 @@ local function limbLength(model: Model, slots: { string }): number
 	return longest
 end
 
+-- Where somebody moving away will be `seconds` on, `most` studs further at most. Only away: one walking in stops when
+-- it gets here, and a blow aimed ahead of it fell a stud short.
+local function whereItWillBe(brain, targetRoot: BasePart, seconds: number, most: number): Vector3
+	local away = Util.FlatUnit(targetRoot.Position - brain.root.Position)
+	local drift = targetRoot.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * seconds
+	if not away or drift:Dot(away) <= 0 then
+		return targetRoot.Position
+	end
+	return targetRoot.Position + (drift.Magnitude > most and drift.Unit * most or drift)
+end
+
 -- A BLOW HAS TO LAND ON THE BODY. A real fighter steps in behind the shot: `lead` seconds before
 -- a blow lands the body moves in until that limb will reach them (never into them, never more
 -- than a stride). The server's reach box is generous; this is what closes the air between them.
+-- (there a little before the blow: players see a body arrive about a tenth of a second after the server has it there,
+-- but the blow at once. Timed to arrive with it, the fist was drawn a stud short of what it had just hit)
+local function early(seconds: number): number
+	return math.max(seconds - 0.08, seconds * 0.55)
+end
+
 function stepIntoRange(brain, target: Model, leg: boolean?, lead: number, furthest: number?, close: boolean?)
 	local targetRoot = target.Parent and target:FindFirstChild("HumanoidRootPart")
 	if not targetRoot or brain.possessedBy then
@@ -481,13 +498,15 @@ function stepIntoRange(brain, target: Model, leg: boolean?, lead: number, furthe
 		limb = brain.legLength > 0 and brain.legLength or brain.hitboxSize.Z
 	end
 	local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
-	local distance = Util.FlatDistance(targetRoot.Position, brain.root.Position)
+	-- (still sliding from the blow before: to where it will have slid, half its speed on as it slows)
+	local landsOn = whereItWillBe(brain, targetRoot, lead * 0.5, 2)
+	local distance = Util.FlatDistance(landsOn, brain.root.Position)
 	-- (the shoulder comes forward as the hips turn into it; the blow sinks in a little)
 	-- (`close`: jaws and paws reach no further than the front of the body)
 	local wanted = math.max(close and 0 or limb + 0.5 + radius - 0.3, brain.hitboxSize.Z / 2 + radius + 0.6)
-	local toTarget = Util.FlatUnit(targetRoot.Position - brain.root.Position)
+	local toTarget = Util.FlatUnit(landsOn - brain.root.Position)
 	if toTarget and distance > wanted then
-		pressIn(brain, toTarget, math.min(distance - wanted, furthest or 4), lead)
+		pressIn(brain, toTarget, math.min(distance - wanted, furthest or 4), early(lead))
 	end
 end
 
@@ -624,11 +643,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			local targetRoot = target and target.Parent and target:FindFirstChild("HumanoidRootPart")
 			-- (at where they'll be when it lands, not where they were: one backing off was left 2 to 5 studs short)
-			local landsOn = targetRoot and targetRoot.Position
-			if targetRoot then
-				local drift = targetRoot.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * leap.Time * speedScale
-				landsOn += drift.Magnitude > LEAP_LEAD and drift.Unit * LEAP_LEAD or drift
-			end
+			local landsOn = targetRoot and whereItWillBe(brain, targetRoot, leap.Time * speedScale, LEAP_LEAD)
 			local toTarget = landsOn and Util.FlatUnit(landsOn - brain.root.Position)
 			if not toTarget then
 				-- (possessed with nothing to aim at: it leaps straight ahead, Leap.Ahead studs)
@@ -644,10 +659,8 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 			end
 			local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
 			local gap = Util.FlatDistance(landsOn, brain.root.Position) - radius - brain.hitboxSize.Z / 2 - (close and 0.6 or reach * 0.4)
-			-- (there a little before the blow: players see a body arrive about a tenth of a second after the server
-			-- has it there, but the blow at once, and saw the skull stop a stud short of what it had just hit)
 			local travel = leap.Time * speedScale
-			pressIn(brain, toTarget, math.clamp(gap, 0, leap.Max), math.max(travel - 0.08, travel * 0.55))
+			pressIn(brain, toTarget, math.clamp(gap, 0, leap.Max), early(travel))
 		end)
 	end
 	local logging = RunService:IsStudio() and Config.Dev.LogNightmareCombos == true
@@ -660,7 +673,7 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 		if target and not brain.possessedBy and not leaping then
 			-- (the opener closes all the way in, however far it started: it's what commits to them)
 			local previous = index > 1 and hits[index - 1][1] or 0
-			local lead = math.min(index == 1 and 0.3 or 0.14, (hit[1] - previous) * 0.8) * speedScale
+			local lead = math.min(index == 1 and 0.3 or 0.2, (hit[1] - previous) * 0.8) * speedScale
 			task.delay(hit[1] * speedScale - lead, function()
 				if brains[brain.model] == brain and brain.castToken == castToken and not grabbed and not brain.model:GetAttribute("Ragdolled") then
 					stepIntoRange(brain, target, def.ExtraReach ~= nil, lead, index == 1 and 10 or 4, close)

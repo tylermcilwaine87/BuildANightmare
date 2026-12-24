@@ -65,7 +65,11 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   (run again below). Weakest: the spider's headbutt, 2 of 4. Beast Pounce was as weak (hound: landing bite
   15 of 18, the two shakes 10 of 23) because its own landing knocked them 6 to 9 studs off. It now pins them for the maul
   and floors them as it tears loose, and every leap aims ahead of somebody on the move: hound 50 of 53 (before the
-  aiming ahead), spider 37 of 43. A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
+  aiming ahead; 19 of 20 after), spider 37 of 43. Ordinary step-ins had the leaps' fault: they arrived with the blow, which a player
+  sees a tenth of a second before the body. They now arrive 0.08 s early, and go to where somebody sliding back will be:
+  phantom 44 of 59 to 73 of 77 (its uppercuts 6 of 11 to 15 of 15; 46 of 52 in another run). Left: the Aerial Crusher's launcher and
+  spike stop 0.3 to 0.8 short on about four throws in ten (two legs: 20 of 33 and 16 of 26 touching), the hound's
+  headbutt 2 of 5. A boss can't be pinned: the later blows of a clinch now step in to it (not measured).
   What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
 - The Underground's strikes (fixed 2026-12-24; `ugstrikes.sh`, the player's fighter against a winded champion 7 studs off,
   who stands still). Never aimed before: on two legs the launcher, spinning backfist and two-handed slam touched 0 of 6,
