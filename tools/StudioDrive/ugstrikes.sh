@@ -5,7 +5,9 @@ U="$(dirname "$0")"; L="$LOCALAPPDATA/Roblox/logs/$(ls -t "$LOCALAPPDATA/Roblox/
 bash "$U/cmd.sh" "_G.UG_PARTS = ${BODY:-nil} _G.UG_CASES = {}; $(cat "$U/srv_ugthrow.luau")" Server 0 >/dev/null
 for i in $(seq 1 20); do sleep 1; tail -n +$s "$L" | grep -aq "CreatorOutput\] \[UT\] done" && break; done
 MV=nil; [ -n "$MOVE" ] && MV="\"$MOVE\"" # (MOVE=back|side|in: the champion walks that way as it is struck)
-T=$((${ROUNDS:-2} * 20 + 4))
+# (about 1.9 s a throw: 11 strikes, or the ones named)
+N=11; [ -n "$SEQS" ] && N=$(grep -o ",\\|}" <<< "$SEQS" | wc -l)
+T=$((${ROUNDS:-2} * N * 19 / 10 + 5))
 # (the camera at the ring: over 160 studs off a body isn't animated, and every blow reads the same few studs short)
 bash "$U/cmd.sh" "_G.CAM_HOLD = nil; _G.CAM_SECONDS = 1200; _G.CAM_ANGLE = ${ANGLE:-170}; _G.CAM_DIST = 19; $(cat "$U/cli_cam2.luau")" Place1 0 >/dev/null
 bash "$U/cmd.sh" "_G.GAP_FOR = $T $(cat "$U/cli_strikegap.luau")" Place1 0 >/dev/null

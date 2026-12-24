@@ -32,7 +32,7 @@ task.spawn(function()
 				local from = bot.PrimaryPart.Position
 				local walk = game:GetService("RunService").Heartbeat:Connect(function() h.WalkSpeed = 14 h:MoveTo(from + way * 40) end)
 				task.delay(0.9, function() walk:Disconnect() h:MoveTo(bot.PrimaryPart.Position) end)
-				task.delay(0.6, function() _G.US_WENT = (_G.US_WENT or 0) + (bot.PrimaryPart.Position - from).Magnitude end)
+				task.delay(0.45, function() local d = (bot.PrimaryPart.Position - from).Magnitude _G.US_WENT = (_G.US_WENT or 0) + d print(string.format("[US] %s: gone %.1f, speed %.0f, state %s", seq, d, bot.PrimaryPart.AssemblyLinearVelocity.Magnitude, h:GetState().Name)) end)
 				task.wait(0.2)
 			end
 			if call("UndergroundFightService", "DevThrow", P, seq) then thrown += 1 else refused += 1 end
@@ -41,6 +41,6 @@ task.spawn(function()
 		end
 	end
 	local o = {} for q, n in landed do table.insert(o, q .. " " .. n) end table.sort(o)
-	if _G.US_WENT then print(string.format("[US] the champion had gone %.1f studs 0.6 s on (mean)", _G.US_WENT / math.max(thrown, 1))) _G.US_WENT = nil end
+	if _G.US_WENT then print(string.format("[US] the champion had gone %.1f studs 0.45 s on (mean)", _G.US_WENT / math.max(thrown, 1))) _G.US_WENT = nil end
 	print("[US] thrown", thrown, "refused", refused, "| landed:", table.concat(o, ", "))
 end)
