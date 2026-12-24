@@ -57,6 +57,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
 | `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
+| `ugchampion.sh 2..5 out-prefix` | a champion of the ladder fights the player's fighter: how many of its blows touch, and 40 frames of it (a fresh Play each; `SECS=32`) |
 | `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s) |
 | `cli_kneedip.luau` | the lowest a shin goes in each of `_G.CLIPS`, and how that leg stood then ([KNEE]; `_G.ALL_LEGS`) |
 | `cli_pawtrack.luau` | hip, knee and ankle heights of every leg through `_G.CLIP` on `_G.BODY` ([PAW]) |

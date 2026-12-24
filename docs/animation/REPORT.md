@@ -87,7 +87,9 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   Against a champion on the move (two legs, 2026-12-24): walking in 8 of 8, circling 16 of 16; backing off at 14 studs a second
   from 7 studs, with the player's fighter standing still, only the jab lands (2 of 2 touching) and the rest miss outright.
   With a real tentacle: drag-in 7 of 8 (the other 0.38 short), the bite after it 8 of 8.
-  Not tested in the ring: the champions themselves past the first (they have to be beaten in order).
+  The champions themselves, each fighting the player's fighter for half a minute, their blows that landed (`ugchampion.sh`; a Studio-only
+  switch opens the ladder, nothing is saved): Rustbucket Rex 30 of 30, Mother Mandible 30 of 30, the Grave Baron 22 of 22,
+  Ironjaw 26 of 26 touching. Filmed: footwork, knockdowns, backing off while it gets up.
 - All five bodies after every change above: jelly 77 of 80, phantom 72 of 87. The phantom's Aerial Crusher is its weakest, its
   launcher 11 of 25: it floats higher, and the fist mostly passes 0.3 to 0.6 over a short enemy. Left as it is.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
@@ -130,7 +132,6 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   places arrived after it had been stood up. Held upright on each client now: 0 of 32 as drawn. The Titan, the Beast and
   the player's body never showed it in the falls measured, and it was not tested over a live network.
 - Two real players in an Underground round, and matchmaking across live servers.
-- My own fighter knocked out in the middle of the ring (only in the corner).
 
 ## Before publishing the game
 - 36 monetization ids are still 0, so nothing can be bought.

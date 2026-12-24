@@ -3,7 +3,9 @@
 -- server's place it was being drawn then. [GAP]
 local P, RS = game.Players.LocalPlayer, game:GetService("RunService")
 local function mine() for _, x in game:GetService("CollectionService"):GetTagged("Nightmare") do if x:GetAttribute("OwnerUserId") == P.UserId and x.PrimaryPart then return x end end end
+-- (_G.GAP_BY = "champion": the champion's blows on it instead)
 local m = mine()
+if _G.GAP_BY == "champion" then for _, x in workspace:GetDescendants() do if x:IsA("Model") and x.Name:find("^Champion_") and x.PrimaryPart then m = x end end end
 local core, base for _, j in m:GetDescendants() do if j:IsA("Motor6D") and j.Name == "Joint_Core" then core, base = j, j.C0 end end
 local limbs = {}
 for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then table.insert(limbs, p) end end

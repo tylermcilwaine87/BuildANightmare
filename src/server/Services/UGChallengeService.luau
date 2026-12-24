@@ -157,7 +157,9 @@ function UGChallengeService:Fight(player: Player, index)
 	if fights[player] or services.DuelService:IsInMatch(player) then
 		return { Ok = false, Error = "Finish the fight you're in first." }
 	end
-	if index > best(self, player) + 1 then
+	-- (Studio: a test may open the whole ladder; nothing is saved by it)
+	local open = RunService:IsStudio() and Workspace:GetAttribute("DevLadderOpen") == true
+	if index > best(self, player) + 1 and not open then
 		return { Ok = false, Error = ("Beat %s first."):format(LADDER[best(self, player) + 1].Name) }
 	end
 	local character = player.Character

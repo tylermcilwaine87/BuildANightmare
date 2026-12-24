@@ -10,7 +10,7 @@ task.spawn(function()
 	local mine = call("NightmareSpawnService", "GetNightmare", P)
 	if not (mine and mine:GetAttribute("UGFighter")) then
 		if _G.UG_PARTS then call("NightmareSpawnService", "DevSpawn", P, { Name = "Grabber", Parts = _G.UG_PARTS }) task.wait(2) end
-		local r = call("UGChallengeService", "Fight", P, 1)
+		local r = call("UGChallengeService", "Fight", P, _G.UG_INDEX or 1)
 		print("[UT] fight", r.Ok, r.Error)
 		task.wait(9)
 		mine = call("NightmareSpawnService", "GetNightmare", P)
