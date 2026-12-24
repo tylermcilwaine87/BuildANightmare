@@ -76,7 +76,7 @@ local function weightAt(strike, t: number): number
 		local k = from / lead
 		return k * k * (3 - 2 * k)
 	end
-	local after = t - (strike.T + HOLD)
+	local after = t - (strike.T + (strike.Hold or HOLD))
 	if after <= 0 then
 		return 1
 	elseif after < RELEASE then
@@ -334,7 +334,7 @@ function FightAim.Apply(def, t: number, rig)
 					end
 				end
 			end
-		elseif t > strike.T + HOLD + RELEASE then
+		elseif t > strike.T + (strike.Hold or HOLD) + RELEASE then
 			rig.Found[index] = nil
 		end
 	end

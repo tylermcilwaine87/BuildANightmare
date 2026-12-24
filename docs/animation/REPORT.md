@@ -61,14 +61,20 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   Then all five bodies. Two more causes: the aim guessed how far a head or paw reaches (now taken from its pose), and
   a leap reached them on screen about 0.1 s after its blow (now it gets there 0.08 s before). The spider's Predator Rush went
   from 4 of 13 to 13 of 17 and its roll is 17 of 17. Last runs, all strings: scrap 74 of 76, hound 56 of 71 (Predator
-  Counter alone 44 of 51), spider's leaping strings 63 of 83; before those two changes jelly 92 of 97 and phantom 76 of 90,
-  not run again since. Weakest: Beast Pounce, 10 of 17 on the spider and 3 of 8 on the hound; the spider's headbutt 2 of 4.
+  Counter alone 44 of 51), spider's leaping strings 63 of 83; before those two changes jelly 92 of 97 and phantom 76 of 90
+  (run again below). Weakest: Beast Pounce, 10 of 17 on the spider and 3 of 8 on the hound; the spider's headbutt 2 of 4.
   What still misses is mostly an enemy already further off than the 2.4 studs a body may lean in.
 - The Underground's strikes (fixed 2026-12-24; `ugstrikes.sh`, the player's fighter against a winded champion 7 studs off,
   who stands still). Never aimed before: on two legs the launcher, spinning backfist and two-handed slam touched 0 of 6,
   now 12 of 12 with the body blast; on the hound the rear-up and crash-down 0 of 10, now 11 of 11, and the tail whip 0 of 2,
   now 9 of 9. The jab, cross, hooks, uppercut, overhand and roundhouse already touched, 20 of 20. Filmed side on, two legs.
-  Not tested: against a moving opponent, the part combinations (claw rake, bite, shock jab), the other legs in the ring.
+- The ring's bite played at 29% of its speed, its jaws shutting a second after the damage, and the claw rake at 74% (fixed
+  2026-12-24): both borrow an ability's clip, which is timed by its own "Hit" frame. Now timed by it (`ClipHit`) and aimed:
+  bite 0 of 6, then 8 of 8; rake 0 of 1, then 10 of 10; shock jab, lunging strike and charged finisher 8 of 8 as they were.
+  The companion's own bite is as it was: the aim added nothing to it in six casts (`srv_bitecast.luau`, filmed).
+  Not tested in the ring: a moving opponent, the drag-in on a body that has a tentacle, jelly, phantom and spider legs.
+- All five bodies after every change above: jelly 77 of 80, phantom 72 of 87. The phantom's Aerial Crusher is its weakest, its
+  launcher 11 of 25: it floats higher, and the fist mostly passes 0.3 to 0.6 over a short enemy. Left as it is.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst

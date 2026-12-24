@@ -568,7 +568,9 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 		self:Stop(brain)
 	end
 	-- (the client plays the animation at hitTime / windup = 1 / speedScale)
-	self:PlayAction(brain, def.TentacleHold and brain.model:GetAttribute("RightArmSet") ~= "Tentacle" and def.Action .. "_Left" or def.Action, def.Duration * 0.45 * speedScale, def.Duration * speedScale)
+	-- (ClipHit: an ability's clip is timed by its own "Hit" frame, not by the middle of it. Without this the ring's bite
+	-- played at a third of its speed, the jaws shutting a second after the blow)
+	self:PlayAction(brain, def.TentacleHold and brain.model:GetAttribute("RightArmSet") ~= "Tentacle" and def.Action .. "_Left" or def.Action, (def.ClipHit or def.Duration * 0.45) * speedScale, def.Duration * speedScale)
 
 	local castToken = brain.castToken
 	local services = self.Services

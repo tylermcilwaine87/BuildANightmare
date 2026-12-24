@@ -7,6 +7,8 @@ local function call(s, f, ...) return B:Invoke(s, f, ...) end
 local mine, bot = call("NightmareSpawnService", "GetNightmare", P), nil
 for _, x in workspace:GetDescendants() do if x:IsA("Model") and x ~= mine and x:GetAttribute("DuelId") == mine:GetAttribute("DuelId") and x:FindFirstChild("HumanoidRootPart") and not game.Players:GetPlayerFromCharacter(x) then bot = x end end
 local mid = (mine.PrimaryPart.Position + bot.PrimaryPart.Position) / 2
+-- (the part combinations, SL.. ZL.. TL.., need a biting, an electric and a tentacle part: only the abilities are looked at)
+if _G.US_PARTS then mine:SetAttribute("Ability1Id", "ChargedBite") mine:SetAttribute("Ability2Id", "TentacleLash") end
 task.spawn(function()
 	local landed, thrown, refused = {}, 0, 0
 	for _ = 1, _G.US_ROUNDS or 2 do

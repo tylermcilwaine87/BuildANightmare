@@ -1117,8 +1117,8 @@ do
 	local F = Config.Underground.Fight
 	local BITERS, SHOCK, TENTACLE = { "Bite", "ChargedBite" }, { "ChargedBite", "EnergyOverload" }, { "TentacleLash" }
 	local moves = {
-		UG_ClawRake = { Action = "Ability_RustySlash", Duration = 0.9, Recovery = 0.12, Display = "CLAW RAKE", Cost = 8, Height = "Head", Hits = { { 0.3, 1.1, 8 } } },
-		UG_PredatorBite = { Action = "Ability_Bite", Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = BITERS, Hits = { { 0.3, 1.3, 4 } } },
+		UG_ClawRake = { Action = "Ability_RustySlash", ClipHit = 0.3, Duration = 0.9, Recovery = 0.12, Display = "CLAW RAKE", Cost = 8, Height = "Head", Hits = { { 0.3, 1.1, 8 } } },
+		UG_PredatorBite = { Action = "Ability_Bite", ClipHit = 0.3, Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = BITERS, Hits = { { 0.3, 1.3, 4 } } },
 		UG_HeavyThrow = { Action = "Rage_GrabSlam", Duration = 1.9, Recovery = 0.3, Display = "HEAVY THROW", Cost = 18, Height = "Head", Power = true, Needs = BITERS, Tags = { "Finisher" },
 			-- A REAL GRAB (GrabFighters): caught on 0.3 s, hoisted flat overhead, driven down. A guard or a
 			-- parry can't stop it; a slip does, and a miss leaves the thrower open for Whiff seconds. The
@@ -1130,8 +1130,8 @@ do
 		UG_ShockJab = { Action = "UG_Jab", Duration = 0.62, Recovery = 0.1, Display = "SHOCK JAB", Cost = 7, Height = "Head", Needs = SHOCK, Hits = { { 0.2, 1.05, 6 } } },
 		UG_LungeStrike = { Action = "Rage_Haymaker", Duration = 1.0, Recovery = 0.16, Display = "LUNGING STRIKE", Cost = 10, Height = "Head", Needs = SHOCK, Hits = { { 0.36, 1.3, 12 } } },
 		UG_ChargedFinisher = { Action = "UG_Launcher", Duration = 1.1, Recovery = 0.36, Display = "CHARGED FINISHER", Cost = 20, Height = "Head", Power = true, Needs = SHOCK, Tags = { "Finisher" }, Hits = { { 0.44, 2.5, 0, true, { Lift = 30, Push = 14, Spin = 3 }, { Force = true, Up = 3 } } } },
-		UG_TentaclePull = { Action = "Ability_MagnetPull", Duration = 1.6, Recovery = 0.2, Display = "DRAG IN", Cost = 8, Height = "Body", Needs = TENTACLE, Hits = { { 0.4, 0.8, -10 } } },
-		UG_AbyssBite = { Action = "Ability_Bite", Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = TENTACLE, Hits = { { 0.3, 1.3, 4 } } },
+		UG_TentaclePull = { Action = "Ability_MagnetPull", ClipHit = 0.4, Duration = 1.6, Recovery = 0.2, Display = "DRAG IN", Cost = 8, Height = "Body", Needs = TENTACLE, Hits = { { 0.4, 0.8, -10 } } },
+		UG_AbyssBite = { Action = "Ability_Bite", ClipHit = 0.3, Duration = 2.3, Recovery = 0.25, Display = "BITE", Cost = 10, Height = "Head", Needs = TENTACLE, Hits = { { 0.3, 1.3, 4 } } },
 		UG_AbyssalSlam = { Action = "Combo_TentacleSlam", Duration = 2.2, Recovery = 0.3, Display = "ABYSSAL SLAM", Cost = 18, Height = "Head", Power = true, Needs = TENTACLE, Tags = { "Finisher" },
 			-- the same rules as the Heavy Throw, with the tentacle: wrapped, hauled in, hoisted, smashed down
 			-- (Tentacle: whichever arm it is; the damage is the old single slam's, 2.4, over the four beats)

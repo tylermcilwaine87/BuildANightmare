@@ -2734,7 +2734,7 @@ local function aim(library, name: string, list)
 		def.Aim = {}
 		for _, strike in list do
 			local limb = strike[2] == "L" and "Left" or strike[2] == "R" and "Right" or strike[2]
-			table.insert(def.Aim, { T = strike[1], Arm = limb, Drive = strike[4], At = strike[3] == "B" and "Body" or strike[3] == "F" and "Legs" or "Head" })
+			table.insert(def.Aim, { T = strike[1], Arm = limb, Drive = strike[4], Hold = strike[5], At = strike[3] == "B" and "Body" or strike[3] == "F" and "Legs" or "Head" })
 		end
 	end
 end
@@ -2799,6 +2799,10 @@ aim(POSES.Common, "UG_LiverHook", { { 0.32, "L", "B" } })
 aim(POSES.Common, "UG_Overhand", { { 0.5, "R" } })
 aim(POSES.Common, "UG_BodyBlast", { { 0.42, "R", "B" } })
 aim(POSES.Common, "UG_Launcher", { { 0.44, "R" } })
+-- (the ring's bite and rake: a body its player drives isn't carried in by the server as a companion's is, and the jaws shut
+-- 2.8 studs short. In with the snap, and there through the thrash until the rip)
+aim(POSES.Common, "Ability_Bite", { { 0.3, "Face", "B", true, 1.3 } })
+aim(POSES.Common, "Ability_RustySlash", { { 0.3, "R", "B" }, { 0.62, "R", "B" } })
 aim(POSES.Common, "UG_SpinBackfist", { { 0.5, "R" } })
 aim(POSES.Common, "UG_DoubleSlam", { { 0.52, "R", "B" }, { 0.52, "L", "B" } })
 aim(POSES.Quadruped, "Rage_Uppercut", { { 0.34, "Face", "B", true } })
