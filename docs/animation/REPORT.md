@@ -72,7 +72,11 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   2026-12-24): both borrow an ability's clip, which is timed by its own "Hit" frame. Now timed by it (`ClipHit`) and aimed:
   bite 0 of 6, then 8 of 8; rake 0 of 1, then 10 of 10; shock jab, lunging strike and charged finisher 8 of 8 as they were.
   The companion's own bite is as it was: the aim added nothing to it in six casts (`srv_bitecast.luau`, filmed).
-  Not tested in the ring: a moving opponent, the drag-in on a body that has a tentacle, jelly, phantom and spider legs.
+  The player's fighter built from each other champion's parts, every plain strike twice: Rustbucket Rex 16 of 16, the Grave
+  Baron 18 of 18, Ironjaw 17 of 17, Mother Mandible 14 of 18 (cross rake 0 of 2 and rear-up 2 of 4, all but one under 0.6
+  short; left). The body blast never landed straight after a launcher, the champion getting up; alone it did, 3 of 3.
+  Not tested in the ring: a moving opponent, the champions themselves past the first (they have to be beaten in order), the
+  drag-in on a body that has a tentacle.
 - All five bodies after every change above: jelly 77 of 80, phantom 72 of 87. The phantom's Aerial Crusher is its weakest, its
   launcher 11 of 25: it floats higher, and the fist mostly passes 0.3 to 0.6 over a short enemy. Left as it is.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
