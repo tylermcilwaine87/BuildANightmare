@@ -526,9 +526,18 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local drawn = g.drawn
 	g.drawn = nil
 	if ctx.follow and upright and not ctx.getUp and not root.Anchored then
+		-- (going on only as fast as it has really been getting on: pressed up against an enemy it reports a speed and goes
+		-- nowhere, and was drawn 0.3 into it)
+		local onward = Vector3.new(g.aheadV.X, 0, g.aheadV.Z)
 		if drawn and frameDt < 0.2 then
 			local keep = math.exp(-FOLLOW_RATE * frameDt)
-			local late = (drawn.At + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * frameDt - rootCF.Position) * Vector3.new(1, 0, 1)
+			local gone = flat(nowCF.Position - drawn.From) / max(frameDt, 1e-3)
+			-- (a lunge is believed at once, a standstill only once it has lasted: updates come up to 8 frames apart)
+			drawn.Gone = drawn.Gone:Lerp(gone, min(1, frameDt * (gone.Magnitude > drawn.Gone.Magnitude and 40 or 8)))
+			if onward.Magnitude > 0.1 then
+				onward = onward.Unit * clamp(drawn.Gone:Dot(onward.Unit), 0, onward.Magnitude)
+			end
+			local late = (drawn.At + onward * frameDt - rootCF.Position) * Vector3.new(1, 0, 1)
 			local far = late.Magnitude
 			if far > FOLLOW_JUMP then -- (put somewhere else)
 				drawn = nil
@@ -549,7 +558,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 		local way = rootCF.LookVector
 		local yaw = math.atan2(-way.X, -way.Z)
 		local went = drawn and clamp(((yaw - drawn.Yaw + pi) % TAU - pi) / max(frameDt, 1e-3), -15, 15) or g.turnRate or 0
-		g.drawn = { At = rootCF.Position, Yaw = yaw, Turning = drawn and drawn.Turning + (went - drawn.Turning) * min(1, frameDt * 20) or went }
+		g.drawn = { At = rootCF.Position, From = nowCF.Position, Gone = drawn and drawn.Gone or onward, Yaw = yaw, Turning = drawn and drawn.Turning + (went - drawn.Turning) * min(1, frameDt * 20) or went }
 	end
 	g.rootCF, g.fresh = rootCF, true -- (fresh: this frame's, NightmareAnimator settleRoot)
 	-- A SPIN (a clip turning the whole body round on its feet: a tail whip, a sweep) is the body

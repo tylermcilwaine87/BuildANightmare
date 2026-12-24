@@ -636,12 +636,20 @@ local function floorUnder(state, root: BasePart): number?
 	return humanoid and root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 end
 
+local CATCH_UP = 0.6 -- (how much faster a clip runs making up a hit-stop: 0.04 s in 0.07)
 local function applyPose(state, now: number, dt: number)
 	local pose = state.pose
 	local def = pose.Def
-	-- HIT-STOP: the attacker's clip holds on the contact frame for a moment
+	-- HIT-STOP: the attacker's clip holds on the contact frame for a moment, and then makes that time up before its
+	-- next blow: the server's blows don't wait for it. (Live: left to add up, a six-punch string was 0.2 s behind by its
+	-- last, and that one landed with the fist still wound up, up to 4 studs off.)
 	if state.hitStopUntil and now < state.hitStopUntil then
 		pose.Start += dt
+		pose.Late = (pose.Late or 0) + dt
+	elseif pose.Late then
+		local back = math.min(pose.Late, dt * CATCH_UP)
+		pose.Start -= back
+		pose.Late = pose.Late > back and pose.Late - back or nil
 	end
 	local t = (now - pose.Start) * pose.Speed
 	-- (held on its last frame, or round and round its last part, till something else takes over)

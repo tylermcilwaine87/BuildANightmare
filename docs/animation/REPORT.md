@@ -47,8 +47,10 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   behind for a moment, 0.02 at a usual blow). The simulation never showed it: it measured the ankle, not the sole. It
   does now: slips summed over its 343 rows 620 before, 72 after, no row worse. The hound's first step after a fresh
   start once slid 0.8 and was not caught again.
-- Blows that land without touching (found 2026-12-24, older than the turning fix): in a real fight about half the blows
-  that hurt an enemy have no part of the Nightmare within 0.3 studs of it, one in ten more than 2.5 (`strikegap.sh`).
+- Blows landing before the fist did (fixed 2026-12-24). Each landed blow holds the striker's clip still for 0.04 to 0.075 s,
+  and that was never made up: by the fifth punch of a string the server's blow came with the fist still wound up. Measured
+  in real fights against one enemy (`strikegap.sh`, a blow touches under 0.3 studs): Brutal Boxer II thrown over and over
+  40 of 54 before, its finisher 0 of 5; after 45 of 49 and 4 of 6. Free fights: 48 of 57 before, 50 of 56 after.
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
   instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst

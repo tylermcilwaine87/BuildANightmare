@@ -12,16 +12,33 @@ local char = P.Character
 char:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 16), spot))
 local m = B:Invoke("NightmareSpawnService", "GetNightmare", P)
 m:PivotTo(CFrame.new(spot + Vector3.new(6, 4, 18)))
+-- (_G.PF_STRING: it throws that string every time)
+pcall(function() B:Invoke("NightmareAIService", "DevForceString", P, _G.PF_STRING or nil, _G.PF_STRING and true or nil) end)
 local seen, downs, kills, hits, last, alive = {}, 0, 0, 0, nil, {}
 m:GetAttributeChangedSignal("ActionSeq"):Connect(function() local a = m:GetAttribute("ActionName") or "?" seen[a] = (seen[a] or 0) + 1 end)
 m:GetAttributeChangedSignal("Ragdolled"):Connect(function() if m:GetAttribute("Ragdolled") then downs += 1 end end)
 task.spawn(function()
-	local t0, far = os.clock(), 0
+	local t0, far, one = os.clock(), 0, nil
 	local h = m:FindFirstChildOfClass("Humanoid")
 	while os.clock() - t0 < 40 and m.Parent do
 		local t = os.clock() - t0
 		char.Humanoid:MoveTo(spot + Vector3.new(math.cos(t * 0.4) * 14, 0, math.sin(t * 0.4) * 14))
 		char.Humanoid.Health = char.Humanoid.MaxHealth
+		if _G.PF_ONE then -- (one enemy at a time, that doesn't die: every blow is meant for it)
+			if not one or not one.Parent or not one.PrimaryPart then
+				one = nil
+				local near = math.huge
+				for _, e in CS:GetTagged("Enemy") do
+					local d = e.PrimaryPart and e:GetAttribute("EnemyType") == (_G.PF_KIND or "Scrapling") and (e.PrimaryPart.Position - spot).Magnitude or math.huge
+					if d < near then one, near = e, d end
+				end
+			end
+			for _, e in CS:GetTagged("Enemy") do
+				if e ~= one and e.PrimaryPart and (e.PrimaryPart.Position - spot).Magnitude < 120 then e:Destroy() end
+			end
+			local eh = one and one:FindFirstChildOfClass("Humanoid")
+			if eh then eh.MaxHealth = 1e6 eh.Health = 1e6 alive[one] = 1e6 end
+		end
 		for _, e in CS:GetTagged("Enemy") do
 			local eh = e:FindFirstChildOfClass("Humanoid")
 			if eh and alive[e] and eh.Health < alive[e] then hits += 1 if eh.Health <= 0 then kills += 1 end end
