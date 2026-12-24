@@ -38,15 +38,20 @@ to 1.1 and 2.7 studs above the hands: it is now carried as high as the thrower's
 hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bosses were run through real encounters earlier in the work.
 
 ## Known and not fixed
-- Feet can still slip a little live, much less than before (2026-12-23: the body is now drawn where its feet were
-  fitted). Steps that move more than 0.1 studs, on all five kinds of legs, one 36 s run or more each: running 0 to 4%,
-  walking 0 to 6%, sprinting 0 to 1%, turning 0 to 25% (the two-leg scrap legs are the worst: 3 or 4 of about 15 turning
-  steps; phantom 2 of 13, jelly 2 of 19). A hound sent straight back the way it came slipped 7 of 58 steps in the
-  about-turn, once up to 1.8. The offline simulation (`GAIT_RESULTS.txt`)
-  shows none on player bodies at 60 fps; at 30 fps, walking in a circle, up to 11%.
+- Feet slipping in turns (fixed 2026-12-24). A body made to do nothing but turn (small circles, square corners, straight
+  back the way it came; `turns.sh`): steps that moved more than 0.1 studs were 23 of 173 on the two scrap legs, worst
+  1.15; now 0 of 118, phantom 0 of 106, spider 0 of 333, hound 2 of 489, jelly 2 of 138 (those two before the last
+  part of the fix). Walking, running and sprinting straight on scrap legs: 0. Four causes: a foot lost its twist in one frame as
+  it lifted; it pivoted and rolled about its ankle, not its sole; a leg at full stretch dragged its foot; and a body the
+  server moves arrives in jumps of up to 1.2 studs, its feet with it (it is now drawn gliding through them, up to 1.2
+  behind for a moment, 0.02 at a usual blow). The simulation never showed it: it measured the ankle, not the sole. It
+  does now: slips summed over its 343 rows 620 before, 72 after, no row worse. The hound's first step after a fresh
+  start once slid 0.8 and was not caught again.
+- Blows that land without touching (found 2026-12-24, older than the turning fix): in a real fight about half the blows
+  that hurt an enemy have no part of the Nightmare within 0.3 studs of it, one in ten more than 2.5 (`strikegap.sh`).
 - The Scrap Titan no longer slips on corners: 0 of 22 steps, worst 0.02 (10 of 28, worst 0.54). It turned at 600 degrees
   a second; each boss now has its own turning speed (`TurnRate`), and a boss squaring up to strike is drawn coming round
-  instead of snapping. The Storm Beast still slides a little: 28 of 146 steps over 0.1, worst 0.20 (74 of 137, worst
+  instead of snapping. The Storm Beast still slides a little: 18 of 124 steps over 0.1, worst 0.23 (74 of 137, worst
   1.07). In its sharpest turns, in the simulation, a paw on a long catch-up step can flip across under the hip in a frame.
 - The spinning back kick slides the standing foot 0.11 to 0.14 and the knee clinch 0.04 to 0.12 (six runs each,
   2026-12-23; they were 0.3 to 0.4 before the feet were reworked for the bosses).

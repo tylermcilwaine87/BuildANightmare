@@ -1004,6 +1004,11 @@ end
 -- and the shift gives way, all gone at twice as far. (Not all at once: a body whipped round dropped 6 degrees
 -- in a frame, and its feet went half a stud.)
 local SETTLE_FAR, SETTLE_TURN = 0.4, math.rad(12)
+-- (whether it is drawn where the gait has it: standing on its feet, and moved by the server, not from this screen)
+local function followed(state)
+	local model, g = state.model, state.gait
+	return not (g and g.airborne) and not model:GetAttribute("Ragdolled") and model:GetAttribute("PossessedBy") ~= Players.LocalPlayer.UserId
+end
 local function settleRoot(state, root: BasePart)
 	-- (the server's snap often comes in after the gait's look at it, just before the frame is drawn: missed, the
 	-- boss was drawn turned for that one frame and back again the next)
@@ -1023,10 +1028,11 @@ local function settleRoot(state, root: BasePart)
 	local model = state.model
 	local eased = state.easeYaw and state.easeYaw ~= 0
 	local drawn = eased and CFrame.new(at.Position) * CFrame.Angles(0, state.easeYaw, 0) * at.Rotation or at
-	if fitted and g.legs and not (g.airborne or g.inGetUp or root.Anchored or model:GetAttribute("Ragdolled") or model:GetAttribute("PossessedBy") == Players.LocalPlayer.UserId) then
+	if fitted and (g.legs or g.drawn) and not (g.inGetUp or root.Anchored) and followed(state) then
 		local off = Vector3.new(fitted.X - at.X, 0, fitted.Z - at.Z)
 		local turn = math.acos(math.clamp(fitted.LookVector:Dot(drawn.LookVector), -1, 1))
-		local k = 2 - math.max(off.Magnitude / SETTLE_FAR, turn / SETTLE_TURN, 1)
+		-- (a player's body is let trail further, and brought back, by the gait: Gait.Body FOLLOW)
+		local k = 2 - math.max(off.Magnitude / (g.drawn and SETTLE_FAR * 4 or SETTLE_FAR), g.drawn and not g.boss and 0 or turn / SETTLE_TURN, 1)
 		if k > 0 then
 			drawn = drawn:Lerp(CFrame.new(fitted.X, at.Y, fitted.Z) * fitted.Rotation, k)
 			eased = true
@@ -1183,7 +1189,10 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	-- follow-through (Gait). Bosses move their own way (BossMotion).
 	local gait = nil
 	if GAIT_ON and Gait.Applies(model) and not model:GetAttribute("Ragdolled") then
-		gait = Gait.Body(state, root, dt, now, { stance = state.stance or 0, spin = state.pose ~= nil and isSpin(state.pose.Def), getUp = state.pose ~= nil and state.pose.Def.GetUp and state.pose or nil }, markerEvent)
+		gait = Gait.Body(state, root, dt, now, { follow = followed(state), stance = state.stance or 0, spin = state.pose ~= nil and isSpin(state.pose.Def), getUp = state.pose ~= nil and state.pose.Def.GetUp and state.pose or nil }, markerEvent)
+	end
+	if state.aimRig then
+		state.aimRig.Drawn = state.gait and gait and state.gait.drawn and state.gait.rootCF or nil
 	end
 
 	-- Core

@@ -20,6 +20,8 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `cli_cam2.luau` | client: side camera on the test body (Nightmares far from the camera aren't animated) |
 | `corners.sh [BossId] [speed]` + `srv_titan.luau` + `cli_corner.luau` | a boss with no brain walks a square: how fast it turns at each corner, slips there and on the straights ([CORNER]; `FOR=28`) |
 | `circlefight.sh BossId ...` + `srv_circlefight.luau` + `cli_circlerun.luau` + `cli_drawnturn.luau` | a real fight with the player running round the boss: attacks, hits, how far off its front they were, and how fast its root turned against how fast it was drawn turning (KEEP_AI=true; `ENRAGE=true`: Overdrive) |
+| `turns.sh [Legs]` + `srv_turns.luau` + `cli_turnslip.luau` | the body does nothing but turn: how many steps slid, by kind of turn, and the frame each moved most in ([TURN]; `ROWS=true` prints the frames, `SECS=24`) |
+| `strikegap.sh` + `cli_strikegap.luau` | a real 40 s fight: do the blows that land touch what they hit ([GAP]; KEEP_AI=true) |
 | `cli_sliptrace.luau` / `cli_starttrace.luau` | frame by frame: a foot sliding on the floor / what the root did when a planted foot jumped |
 | `cli_guess.luau` / `cli_latefit.luau` | ways of guessing where the root will be drawn, scored / whether a joint changed just before drawing shows (Transform no, C0 yes) |
 | `cli_cornercam.luau` | camera that follows the lab boss round its corner, for `burst.ps1` |

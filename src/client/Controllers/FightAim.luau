@@ -206,6 +206,12 @@ function FightAim.Rig(model: Model, motors, isHandler: boolean?)
 	return { Model = model, Motors = motors, Root = model:FindFirstChild("HumanoidRootPart"), Names = isHandler and HANDLER or CREATURE, Limbs = {}, Found = {} }
 end
 
+-- Where the body is drawn: its root, or, while it catches up with where the server has it (Gait.Body FOLLOW), a little
+-- off that. A fist aimed from the root itself would miss by as much.
+local function frameOf(rig): CFrame
+	return rig.Drawn or rig.Root.CFrame
+end
+
 local function limbOf(rig, name: string)
 	if rig.Limbs[name] ~= nil then
 		return rig.Limbs[name]
@@ -264,7 +270,7 @@ function FightAim.Apply(def, t: number, rig)
 				limb.Bend.Transform = limb.Bend.Transform:Lerp(CFrame.identity, weight)
 			end
 			if found.Root and found.Root.Parent then
-				local frame = rig.Root.CFrame
+				local frame = frameOf(rig)
 				for _, joint in limb.Chain do
 					frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
 				end
@@ -286,7 +292,7 @@ function FightAim.Apply(def, t: number, rig)
 						drive = math.min(gap, MAX_DRIVE) * weight
 						local flat = Vector3.new(along.X, 0, along.Z)
 						if flat.Magnitude > 0.01 then
-							base.Transform = CFrame.new((rig.Root.CFrame * upper(base)):VectorToObjectSpace(flat.Unit * drive)) * base.Transform
+							base.Transform = CFrame.new((frameOf(rig) * upper(base)):VectorToObjectSpace(flat.Unit * drive)) * base.Transform
 						end
 					end
 					if RunService:IsStudio() and Workspace:GetAttribute("FightAimLog") and t >= strike.T and not found.Logged then
@@ -310,14 +316,14 @@ function FightAim.Grip(rig, held: Model, weight: number, only: string?)
 	if weight <= 0 or not heldRoot or not rig.Root then
 		return
 	end
-	local right = rig.Root.CFrame.RightVector
+	local right = frameOf(rig).RightVector
 	-- the held body's half width across its holder, whichever way it's turned
 	local size = heldRoot.Size
 	local half = math.abs(heldRoot.CFrame.RightVector:Dot(right)) * size.X / 2 + math.abs(heldRoot.CFrame.LookVector:Dot(right)) * size.Z / 2
 	for name, side in { Left = -1, Right = 1 } do
 		local limb = (not only or only == name) and limbOf(rig, name)
 		if limb and limb.Bend then
-			local frame = rig.Root.CFrame
+			local frame = frameOf(rig)
 			for _, joint in limb.Chain do
 				frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
 			end
@@ -399,7 +405,7 @@ end
 -- where a limb's elbow is now (or in `pose`: a joint's turn there), and the corners of all it carries
 local function elbowOf(rig, limb, pose): CFrame
 	limb.Tips = limb.Tips or tips(rig, limb.Bend)
-	local frame = rig.Root.CFrame
+	local frame = frameOf(rig)
 	for _, joint in limb.Chain do
 		frame = frame * upper(joint) * (pose and pose(joint) or joint.Transform) * lower(joint):Inverse()
 	end
@@ -455,12 +461,12 @@ function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats
 		landing.Far = math.min(landing.Far, after > -LAND_HOLD and math.max(low - floorY + SINK, 0) or landing.Far)
 		local far = math.min(landing.Far, most)
 		if base and far > 0 then
-			base.Transform = CFrame.new((rig.Root.CFrame * upper(base)):VectorToObjectSpace(Vector3.new(0, -far * weight, 0))) * base.Transform
+			base.Transform = CFrame.new((frameOf(rig) * upper(base)):VectorToObjectSpace(Vector3.new(0, -far * weight, 0))) * base.Transform
 			-- what it floats on (a flame) is squashed up under it, not pushed through the floor
 			local legs = floats and rig.Motors.Joint_Legs
 			if legs and childPart(legs) then
 				rig.LegTips = rig.LegTips or tips(rig, legs)
-				local socket = rig.Root.CFrame * upper(base) * base.Transform * lower(base):Inverse() * upper(legs)
+				local socket = frameOf(rig) * upper(base) * base.Transform * lower(base):Inverse() * upper(legs)
 				local at, under = socket * legs.Transform * lower(legs):Inverse(), math.huge
 				for _, tip in rig.LegTips do
 					under = math.min(under, (at * tip).Y)
@@ -531,7 +537,7 @@ local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame
 		local out = socket.RightVector * (name == "Right" and 1 or -1)
 		flat = Vector3.new(out.X, 0, out.Z)
 	end
-	local axis = flat.Magnitude > 0.05 and flat.Unit:Cross(Vector3.yAxis) or rig.Root.CFrame.RightVector
+	local axis = flat.Magnitude > 0.05 and flat.Unit:Cross(Vector3.yAxis) or frameOf(rig).RightVector
 	local floor = floorY - SINK - socket.Position.Y
 	if level then
 		-- (hung from a shoulder that is down at the floor itself it lies level with it, no higher)
@@ -573,7 +579,7 @@ end
 
 -- where a joint of a limb hangs from now
 local function socketOf(rig, limb, to): CFrame
-	local frame = rig.Root.CFrame
+	local frame = frameOf(rig)
 	for _, joint in limb.Chain do
 		frame = frame * upper(joint) * joint.Transform * lower(joint):Inverse()
 	end
@@ -710,7 +716,7 @@ function FightAim.Prop(rig, floorY: number): number
 			end
 		end
 	end
-	local at = rig.Root.CFrame * upper(core) * core.Transform * lower(core):Inverse()
+	local at = frameOf(rig) * upper(core) * core.Transform * lower(core):Inverse()
 	local low = math.huge
 	for _, piece in rig.Trunk do
 		-- (a moulded piece half way between its box and a rounded shape of that size: the box's corners would hold a belly up

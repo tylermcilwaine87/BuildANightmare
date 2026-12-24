@@ -91,6 +91,10 @@ local function footWorld(state, root, leg)
 	local legs = core * (m.Joint_Legs.C0 * m.Joint_Legs.Transform * m.Joint_Legs.C1:Inverse())
 	local hip = root.CFrame * legs * leg.sub.C0 * leg.sub.Transform
 	local k = leg.knee
+	if k and k.ankle and leg.sole then -- (and the ankle, to the middle of the sole: as high as the ankle is off its place)
+		local at = hip * k.motor.C0 * k.motor.Transform * k.ankle.C0 * k.ankle.Transform * leg.square:Inverse() * leg.sole
+		return at - Vector3.new(0, leg.sole.Y, 0)
+	end
 	if k then -- (through the bent knee, to the claw or the ankle)
 		return hip * k.motor.C0 * k.motor.Transform * k.shin
 	end

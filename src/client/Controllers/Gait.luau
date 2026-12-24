@@ -61,6 +61,10 @@ local STEP_MARKER = { R = "StepR", L = "StepL", FR = "StepR", BR = "StepR", FL =
 local DEFAULT_LEG = { Biped = 3.0, Quadruped = 2.0 }
 local GIVE_ON_LANDING = false
 local LAND_LOCK = 0.75 -- (how far through a swing its landing spot is fixed in the world)
+-- (a body drawn catching up with where the server has it: how fast, a second; how far behind at most; further than this it was
+-- put there; how fast it is drawn turning, rad/s)
+local FOLLOW_RATE, FOLLOW_FAR, FOLLOW_JUMP, FOLLOW_TURN = 12, 1.2, 4, 10
+local SWING_RUSH = 2.5 -- (how much faster than its usual time a swing can be hurried to its end)
 local AIM_SPEED = 5 -- (how fast that spot can be brought round before then, leg lengths a second)
 local DEBUG_ON = game:GetService("RunService"):IsStudio() -- (the GaitDebug attribute: see Gait.Legs)
 
@@ -214,6 +218,52 @@ local function footFlat(leg, shin: CFrame, turn: number, pitch: number, spin: CF
 	return flatFoot
 end
 
+-- THE FOOT: flat on the floor, facing the way it was set down; swinging, the toes trail as it leaves the floor and come
+-- up to land on the heel. Returns how far it is turned and pitched off the body, and how far its ankle moves over for it:
+-- a foot rolls and pivots on the part of it that is down, and it is the ankle that goes round. (Turned about the ankle
+-- instead, live, the sole swept 0.04 a frame round a tight turn and the toes scraped 0.1 to 0.4 pushing off.)
+local function footTurn(g, leg): (number, number, Vector3)
+	local knee, look = leg.knee, g.rootCF.LookVector
+	local facing = math.atan2(-look.X, -look.Z)
+	local function off(way: number)
+		return (way - facing + pi) % (2 * pi) - pi
+	end
+	if leg.planted then
+		leg.facing = leg.facing or facing
+		leg.liftFacing = leg.facing
+		local round = off(leg.facing)
+		local turn = clamp(round, -0.7, 0.7)
+		leg.pivot = leg.sole and round ~= turn and flat(CFrame.Angles(0, round, 0) * leg.sole - CFrame.Angles(0, turn, 0) * leg.sole) or Vector3.zero
+		return turn, 0, leg.pivot
+	end
+	-- (it lifts still turned as it stood, and comes round on its way to where the body will be facing half way through
+	-- the step it is setting out on. Square to the body the moment it lifted, and the moment it landed: live, turning,
+	-- its sole jumped 0.18 as it left the floor, and dragged once the body had turned further over it than an ankle goes)
+	local k = g.airborne and 1 or smooth((leg.s - 0.1) / 0.75)
+	local turn = clamp(off(leg.liftFacing or facing), -0.7, 0.7) * (1 - k) + (g.airborne and 0 or g.stepTurn or 0) * k
+	leg.facing = facing + turn
+	if g.airborne then
+		return turn, -0.35, Vector3.zero
+	end
+	local rise = max(leg.pos.Y - leg.floor, 0)
+	local go, pitch = g.footAhead or 0, 0
+	local early, late = 1 - smooth((leg.s - 0.35) / 0.35), smooth((leg.s - 0.6) / 0.3)
+	local down = math.asin(clamp(0.9 * rise / knee.toe, 0, 0.6))
+	local up = min(0.25, math.asin(clamp(0.9 * rise / knee.heel, 0, 1)))
+	-- (neither the toes nor the heel go lower than the floor)
+	if go >= 0 then
+		pitch = (up * late - down * early) * go
+	else -- (backing up it leaves by the heel and lands on the toes)
+		pitch = (up * early - min(down, 0.3) * late) * -go
+	end
+	local over = (leg.pivot or Vector3.zero) * (1 - k)
+	if leg.sole then
+		local tip = Vector3.new(0, leg.sole.Y, pitch < 0 and -knee.toe or knee.heel)
+		over += flat(CFrame.Angles(0, turn, 0) * (tip - CFrame.Angles(pitch, 0, 0) * tip))
+	end
+	return turn, pitch, over
+end
+
 -- How far below its ankle a foot's toes or heel come (and its side, rolled), for a shin turned `shin` and an ankle
 -- turned `held`.
 local function dips(leg, shin: CFrame, held: CFrame): number
@@ -275,7 +325,7 @@ local function buildLegs(state, g)
 				return left and Vector3.new(-v.X, v.Y, v.Z) or v
 			end
 			local rest = mirrored(footRight)
-			local knee = nil
+			local knee, sole = nil, nil
 			if typeof(kneeRight) == "Vector3" then
 				local ankle = typeof(ankleRight) == "Vector3" and mirrored(ankleRight) or nil
 				knee = buildKnee(motors, side, left, mirrored(kneeRight), ankle or rest, ankle and rest - ankle, g.archetype == "Quadruped")
@@ -286,6 +336,7 @@ local function buildLegs(state, g)
 					-- (the bosses' clips were fitted to their own legs, piece by piece)
 					knee.fat = ankle and not g.boss and shinFat(model, knee.motor.Part1, abs(rest.Y - ankle.Y)) or 0
 				end
+				sole = knee and ankle and rest - ankle
 				rest = knee and ankle or rest
 			end
 			local hip = hipFrame(motors, sub, CFrame.identity, CFrame.identity)
@@ -308,6 +359,7 @@ local function buildLegs(state, g)
 				name = sub.Name,
 				rest = rest, -- the foot in the hip joint's frame, standing
 				restDir = rest.Unit,
+				sole = sole and hip:VectorToWorldSpace(sole) or nil, -- (from the ankle to the middle of its sole, standing: root frame)
 				square = hip.Rotation, -- (which way the hip, and so the foot, sits standing: root frame)
 				L = rest.Magnitude,
 				neutral = Vector3.new(foot.X, 0, foot.Z), -- where the foot stands (root frame)
@@ -467,6 +519,38 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	g.lastLook, g.lastStep = upright and look or nil, frameDt
 	local rootCF = ctx.getUp and nowCF
 		or CFrame.new(nowCF.Position + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * ahead) * CFrame.Angles(0, turn, 0) * nowCF.Rotation
+	-- A body the server moves comes over the network unevenly: it stands a few frames and then makes up a stud, or 25
+	-- degrees, in one, and its planted feet went with it. It is drawn going on as it was going, and brought to where it
+	-- really is within a few frames (NightmareAnimator settleRoot draws it here). Its turn too, and that no faster than feet
+	-- can step round: the server swings a body about in a tenth of a second. (Not a body simulated here.)
+	local drawn = g.drawn
+	g.drawn = nil
+	if ctx.follow and upright and not ctx.getUp and not root.Anchored then
+		if drawn and frameDt < 0.2 then
+			local keep = math.exp(-FOLLOW_RATE * frameDt)
+			local late = (drawn.At + Vector3.new(g.aheadV.X, 0, g.aheadV.Z) * frameDt - rootCF.Position) * Vector3.new(1, 0, 1)
+			local far = late.Magnitude
+			if far > FOLLOW_JUMP then -- (put somewhere else)
+				drawn = nil
+			else
+				late *= keep * min(1, FOLLOW_FAR / max(far * keep, 1e-3))
+				local way = rootCF.LookVector
+				local yaw = math.atan2(-way.X, -way.Z)
+				local round = 0
+				if not g.boss then -- (a boss has a turning speed of its own, and easeFacing)
+					local gap = (drawn.Yaw + (g.turnRate or 0) * frameDt - yaw + pi) % TAU - pi
+					local step = (yaw + gap * keep - drawn.Yaw + pi) % TAU - pi
+					local most = FOLLOW_TURN * frameDt
+					round = (drawn.Yaw + clamp(step, -most, most) - yaw + pi) % TAU - pi
+				end
+				rootCF = CFrame.new(rootCF.Position + late) * CFrame.Angles(0, round, 0) * rootCF.Rotation
+			end
+		end
+		local way = rootCF.LookVector
+		local yaw = math.atan2(-way.X, -way.Z)
+		local went = drawn and clamp(((yaw - drawn.Yaw + pi) % TAU - pi) / max(frameDt, 1e-3), -15, 15) or g.turnRate or 0
+		g.drawn = { At = rootCF.Position, Yaw = yaw, Turning = drawn and drawn.Turning + (went - drawn.Turning) * min(1, frameDt * 20) or went }
+	end
 	g.rootCF, g.fresh = rootCF, true -- (fresh: this frame's, NightmareAnimator settleRoot)
 	-- A SPIN (a clip turning the whole body round on its feet: a tail whip, a sweep) is the body
 	-- turning, to the feet: they step round with it, as they do turning on the spot, instead of
@@ -492,7 +576,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	local vLocal = rootCF:VectorToObjectSpace(velocity)
 	local planar = flat(vLocal)
 	local speed = planar.Magnitude
-	local yawRate = (g.turnRate or root.AssemblyAngularVelocity.Y) + (g.spinRate or 0)
+	local yawRate = (g.drawn and g.drawn.Turning or g.turnRate or root.AssemblyAngularVelocity.Y) + (g.spinRate or 0) -- (as it is drawn turning)
 	g.accel = g.accel:Lerp((vLocal - g.prevVel) / dt, min(1, dt * 8))
 	g.prevVel = vLocal
 
@@ -580,6 +664,7 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 	end
 	local stanceTime = duty * strideLen / max(effective, 0.1)
 	local swingTime = (1 - duty) * strideLen / max(effective, 0.1)
+	g.stepTurn = moving and not g.boss and clamp(yawRate * stanceTime / 2, -0.5, 0.5) or 0 -- (a boss: the Storm Beast slid more for it)
 	local lift = (p and p.Lift or 0.2) * (1 - 0.35 * bulk) * (0.6 + 0.4 * max(moveFrac, clamp(abs(yawRate) / 4, 0, 1))) -- (a step on the spot still clears the floor, not a shuffle)
 
 	-- (spun round too fast to step, it goes up on its toes: past 10 rad/s, down again under 6;
@@ -740,11 +825,9 @@ function Gait.Body(state, root: BasePart, dt: number, now: number, ctx, markerEv
 				-- swinging: from where it lifted to where the body will be, clearing the floor
 				if moving and not leg.forced and p then
 					local u = (g.phase + (p.Offsets[leg.side] or 0)) % 1
-					if u < duty then
-						leg.s = 1
-					else
-						leg.s = max(leg.s, (u - duty) / (1 - duty))
-					end
+					-- (never all at once: the beat shifts as the body changes speed, and in an about-turn a foot just off
+					-- the floor was told it had landed, and went a stud along it in a frame)
+					leg.s = min(max(leg.s, u < duty and 1 or (u - duty) / (1 - duty)), g.boss and 1 or leg.s + SWING_RUSH * dt / max(swingTime, 0.1))
 				else
 					leg.s = min(1, leg.s + dt / leg.swingTime)
 				end
@@ -1369,6 +1452,10 @@ function Gait.Legs(state, skip, fade, now: number)
 		local clipTransform = type(clipShare) == "number" and sub.Transform or nil
 		local hip = hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil)
 		local L = leg.L
+		local turn, pitch, over = 0, 0, nil
+		if knee and knee.ankle and g.rootCF and clipShare ~= true then
+			turn, pitch, over = footTurn(g, leg)
+		end
 		local d = (raised or posOf(leg)) - hip.Position
 		if clipTransform then
 			-- partly the clip's (a kick going out or coming back): the FOOT goes between the clip's
@@ -1396,6 +1483,9 @@ function Gait.Legs(state, skip, fade, now: number)
 		-- spinning low at the end of its maul)
 		if knee and knee.ankle and not raised then
 			d += Vector3.new(0, knee.tuck or 0, 0)
+		end
+		if over and not raised and not clipTransform then
+			d += spinD and spinD:VectorToWorldSpace(over) or over
 		end
 		-- (a knee makes the leg whatever length this takes, within what the two bones can do)
 		if knee then
@@ -1429,6 +1519,10 @@ function Gait.Legs(state, skip, fade, now: number)
 				-- down there: live, rolling off its side, a top foot dragged 0.47 along the floor, and
 				-- reaching straight for its spot the hound's top legs swung 155 degrees through its body)
 				vec = hangToward(d, L)
+			elseif not g.boss then
+				-- (further off than the leg goes: coming down, it is on its way there till the body has come up behind it; left
+				-- behind, it comes up off the floor. Either way it is not dragged along it)
+				vec = d.Unit * L
 			else
 				horiz = horiz.Unit * reach -- (out of reach: the leg leans at it)
 				vec = Vector3.new(horiz.X, -below, horiz.Z)
@@ -1480,38 +1574,15 @@ function Gait.Legs(state, skip, fade, now: number)
 		sub.Transform = transform
 		if knee then
 			knee.motor.Transform = bend
+			if clipShare == true then -- (the clip turns it: set down again it faces with the body)
+				leg.facing, leg.liftFacing = nil, nil
+			end
 			if knee.ankle and clipShare == true then
 				knee.ankle.Transform = footFlat(leg, hip.Rotation * transform.Rotation * bend, 0, 0, spinD)
 				local need = dips(leg, hip.Rotation * transform.Rotation * bend, knee.ankle.Transform)
 				knee.tuck = need > 0.04 and (knee.tuck or 0) * 0.4 + 0.6 * need or 0
 			elseif knee.ankle then
-				-- THE FOOT: flat on the floor, facing the way it was set down; swinging, the toes trail
-				-- as it leaves the floor and come up to land on the heel
-				local turn, pitch = 0, 0
-				if g.rootCF then
-					local look = g.rootCF.LookVector
-					local facing = math.atan2(-look.X, -look.Z)
-					if leg.planted then
-						leg.facing = leg.facing or facing
-						turn = clamp((leg.facing - facing + pi) % (2 * pi) - pi, -0.7, 0.7)
-					else
-						leg.facing = nil
-						local rise = max(leg.pos.Y - leg.floor, 0)
-						local go = g.footAhead or 0
-						local early, late = 1 - smooth((leg.s - 0.35) / 0.35), smooth((leg.s - 0.6) / 0.3)
-						local down = math.asin(clamp(0.9 * rise / knee.toe, 0, 0.6))
-						local up = min(0.25, math.asin(clamp(0.9 * rise / knee.heel, 0, 1)))
-						-- (neither the toes nor the heel go lower than the floor)
-						if go >= 0 then
-							pitch = (up * late - down * early) * go
-						else -- (backing up it leaves by the heel and lands on the toes)
-							pitch = (up * early - min(down, 0.3) * late) * -go
-						end
-						if g.airborne then
-							pitch = -0.35
-						end
-					end
-				end
+				-- (THE FOOT: see footTurn)
 				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch, spinD)
 				local shin = hip.Rotation * transform.Rotation * bend
 				local up = hip.Position.Y + vec.Y + give - leg.floor
