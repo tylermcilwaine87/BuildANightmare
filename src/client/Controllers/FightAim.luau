@@ -22,6 +22,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Outline = require(script.Parent:WaitForChild("Outline"))
+
 local FightAim = {}
 
 local RANGE = 11 -- studs round the striker to look for what it's hitting
@@ -402,7 +404,7 @@ local FOLD_MAX = math.rad(110)
 -- radians a second: into the floor with the arm's own swing (at 22 a slammed hammer was 1.2 studs through
 -- it for a frame), out of it easily
 local FOLD_IN, FOLD_OUT = 60, 14
--- the corners of everything a joint carries, in the frame of the part it hangs from
+-- the outermost points of everything a joint carries (their real shape: Outline), in the frame of the part it hangs from
 local function tips(rig, joint)
 	local start = childPart(joint)
 	if not start then
@@ -426,9 +428,9 @@ local function tips(rig, joint)
 	while #stack > 0 do
 		local part = table.remove(stack)
 		if part.Transparency < 1 then
-			local at, half = start.CFrame:ToObjectSpace(part.CFrame), part.Size / 2
-			for i = 0, 7 do
-				table.insert(out, at * Vector3.new(i % 2 == 0 and -half.X or half.X, i % 4 < 2 and -half.Y or half.Y, i < 4 and -half.Z or half.Z))
+			local at = start.CFrame:ToObjectSpace(part.CFrame)
+			for _, p in Outline.Of(rig.Model, part) do
+				table.insert(out, at * p)
 			end
 		end
 		for _, other in links[part] or {} do
@@ -438,7 +440,7 @@ local function tips(rig, joint)
 			end
 		end
 	end
-	return out
+	return Outline.Prune(out)
 end
 
 -- where a limb's elbow is now (or in `pose`: a joint's turn there), and the corners of all it carries
@@ -473,11 +475,73 @@ end
 -- them at their feet). `floorY` is the floor under it; `most`, how far it can go; `poseAt(joint, t)`, the clip.
 -- (How far is measured on the clip's own hit frame: measured on the arm as it swings down, a hound whose
 -- fist reaches the floor by itself went 1.2 studs through it.)
+-- (Short arms on short legs don't reach the floor however far it squats: a jelly's shoulders are still 4.2 up then. It bends
+-- forward at the hips for the rest, as anything would: LEAN at most.)
 local LAND_LEAD, LAND_HOLD, LAND_RISE = 0.2, 0.18, 0.45
-function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats: boolean, poseAt)
-	if not rig.Root then
-		return
+local LEAN, LEAN_BOW, LEAN_ARM = 0.7, 0.2, 0.94 -- (radians, on two legs and on four; how much of the arm's length it counts on)
+local DIP, DIP_BOW = 0.26, 0.15 -- (radians: how far that shoulder dips, and it bows further, for the last of it)
+-- is that hand on its way into the floor, on it, or coming up from it?
+local function slamming(def, name: string, t: number): boolean
+	for _, blow in def.Ground do
+		if blow[name] and t >= blow.T - LAND_LEAD and t < blow.T + LAND_HOLD + LAND_RISE then
+			return true
+		end
 	end
+	return false
+end
+
+-- how far a body has to bend at the hips, in its pose at the hit and `drop` lower, for its fists to reach the floor
+local function leanFor(rig, blow, pose, drop: number, floorY: number): number
+	local legs, most = rig.Motors.Joint_Legs, 0
+	if not legs then
+		return 0
+	end
+	-- (four legs only bow: further, and the back feet come off the floor)
+	local far = rig.Model:GetAttribute("Archetype") == "Quadruped" and LEAN_BOW or LEAN
+	local look = rig.Root.CFrame.LookVector
+	for _, name in { "Left", "Right" } do
+		local limb = blow[name] and limbOf(rig, name)
+		if not limb or not limb.Bend then
+			continue
+		end
+		local core = limb.Chain[1]
+		local hip = frameOf(rig) * upper(core) * pose(core) * lower(core):Inverse() * upper(legs)
+		local shoulder = frameOf(rig)
+		for _, joint in limb.Chain do
+			shoulder = shoulder * upper(joint) * pose(joint) * lower(joint):Inverse()
+		end
+		shoulder = shoulder * upper(limb.Joint)
+		if not limb.Longest then -- (the whole arm, held straight)
+			limb.Tips = limb.Tips or tips(rig, limb.Bend)
+			local out, far = lower(limb.Joint):Inverse() * upper(limb.Bend) * lower(limb.Bend):Inverse(), 0
+			for _, tip in limb.Tips do
+				far = math.max(far, (out * tip).Magnitude)
+			end
+			limb.Longest = far
+		end
+		local v = shoulder.Position - hip.Position
+		local up, ahead = v.Y, v:Dot(look)
+		local need = shoulder.Position.Y - drop - (floorY - SINK) - limb.Longest * LEAN_ARM
+		local angle = 0
+		while need > 0 and angle < far and up - (up * math.cos(angle) - ahead * math.sin(angle)) < need do
+			angle += 0.02
+		end
+		most = math.max(most, angle)
+	end
+	return most
+end
+function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats: boolean, poseAt): (number, boolean)
+	if not rig.Root then
+		return 0, false
+	end
+	-- (blows one on another: the deepest of them, not one drop on top of the last. Live, a hound's front went 0.3 through its room)
+	local drop, base, lean, roll = 0, nil, 0, 0
+	local landings = rig.Landing
+	if not landings or landings.Def ~= def or t < landings.T then
+		landings = { Def = def, T = t }
+		rig.Landing = landings
+	end
+	landings.T = t
 	for index, blow in def.Ground do
 		local from, after = t - (blow.T - LAND_LEAD), t - (blow.T + LAND_HOLD)
 		if from <= 0 or after >= LAND_RISE then
@@ -486,36 +550,78 @@ function FightAim.Land(def, t: number, rig, floorY: number, most: number, floats
 		local k = after > 0 and 1 - after / LAND_RISE or math.min(from / LAND_LEAD, 1)
 		-- (falling: slow, then fast into it; rising: eased at both ends)
 		local weight = after > 0 and k * k * (3 - 2 * k) or k * k
-		local low, base = lowOf(rig, blow, nil)
-		local landing = rig.Landing
-		if not landing or landing.Def ~= def or landing.Index ~= index or t < landing.T then
+		local low, carrier = lowOf(rig, blow, nil)
+		local landing = landings[index]
+		if not landing then
 			local hit = lowOf(rig, blow, function(joint)
 				return poseAt(joint, blow.T)
 			end)
-			landing = { Def = def, Index = index, Far = hit - floorY + SINK }
-			rig.Landing = landing
+			landing = { Far = hit - floorY + SINK }
+			landing.Lean = floats and 0 or leanFor(rig, blow, function(joint)
+				return poseAt(joint, blow.T)
+			end, math.clamp(landing.Far, 0, most), floorY)
+			landings[index] = landing
 		end
-		landing.T = t
 		-- (and never on through it: following through, or coming up again)
 		landing.Far = math.min(landing.Far, after > -LAND_HOLD and math.max(low - floorY + SINK, 0) or landing.Far)
-		local far = math.min(landing.Far, most)
-		if base and far > 0 then
-			base.Transform = CFrame.new((frameOf(rig) * upper(base)):VectorToObjectSpace(Vector3.new(0, -far * weight, 0))) * base.Transform
-			-- what it floats on (a flame) is squashed up under it, not pushed through the floor
-			local legs = floats and rig.Motors.Joint_Legs
-			if legs and childPart(legs) then
-				rig.LegTips = rig.LegTips or tips(rig, legs)
-				local socket = frameOf(rig) * upper(base) * base.Transform * lower(base):Inverse() * upper(legs)
-				local at, under = socket * legs.Transform * lower(legs):Inverse(), math.huge
-				for _, tip in rig.LegTips do
-					under = math.min(under, (at * tip).Y)
-				end
-				if under < floorY + 0.1 then
-					legs.Transform = CFrame.new(socket:VectorToObjectSpace(Vector3.new(0, floorY + 0.1 - under, 0))) * legs.Transform
+		if carrier then
+			base, drop = carrier, math.max(drop, math.min(landing.Far, most) * weight)
+			-- (and still short of it with the arm right out, Reach: the shoulder it strikes with comes down, then more of a bow)
+			if after <= 0 and t >= blow.T and not floats then
+				landing.More = math.min((landing.More or 0) + 0.4 * (rig.Short or 0), DIP + DIP_BOW)
+			end
+			local one = blow.Left ~= blow.Right
+			local dip = one and math.min(landing.More or 0, DIP) or 0
+			-- (an enemy in that hand: it is what meets the floor. For the rest of the blow too, or it would dive after it as it lets go)
+			landing.Held = landing.Held or rig.Gripping
+			if landing.Held then
+				continue
+			end
+			lean = math.max(lean, (landing.Lean + math.min((landing.More or 0) - dip, DIP_BOW)) * weight)
+			roll = math.abs(dip * weight) > math.abs(roll) and (blow.Right and 1 or -1) * dip * weight or roll
+		end
+	end
+	local legs = rig.Motors.Joint_Legs
+	rig.Short = nil
+	if base and roll ~= 0 and legs then
+		local socket = frameOf(rig) * upper(base)
+		local hip = (socket * base.Transform * lower(base):Inverse() * upper(legs)).Position
+		local bend = CFrame.new(hip) * CFrame.fromAxisAngle(rig.Root.CFrame.LookVector, roll) * CFrame.new(-hip)
+		base.Transform = socket:Inverse() * bend * socket * base.Transform
+	end
+	if base and lean > 0 and legs then
+		local socket = frameOf(rig) * upper(base)
+		local core = socket * base.Transform * lower(base):Inverse()
+		local at = core * upper(legs)
+		-- (its foremost hips stay where they are: six legs' front knees went 0.2 in under a body bent about its middle)
+		local hip, ahead = at.Position, -math.huge
+		for name, joint in rig.Motors do
+			if name:sub(1, 9) == "Sub_Legs_" then
+				local p = (at * legs.Transform * lower(legs):Inverse() * upper(joint)).Position
+				if p:Dot(rig.Root.CFrame.LookVector) > ahead then
+					hip, ahead = p, p:Dot(rig.Root.CFrame.LookVector)
 				end
 			end
 		end
+		local bend = CFrame.new(hip) * CFrame.fromAxisAngle(rig.Root.CFrame.RightVector, -lean) * CFrame.new(-hip)
+		base.Transform = socket:Inverse() * bend * socket * base.Transform
 	end
+	if base and drop > 0 then
+		base.Transform = CFrame.new((frameOf(rig) * upper(base)):VectorToObjectSpace(Vector3.new(0, -drop, 0))) * base.Transform
+		-- what it floats on (a flame) is squashed up under it, not pushed through the floor
+		if floats and legs and childPart(legs) then
+			rig.LegTips = rig.LegTips or tips(rig, legs)
+			local socket = frameOf(rig) * upper(base) * base.Transform * lower(base):Inverse() * upper(legs)
+			local at, under = socket * legs.Transform * lower(legs):Inverse(), math.huge
+			for _, tip in rig.LegTips do
+				under = math.min(under, (at * tip).Y)
+			end
+			if under < floorY + 0.1 then
+				legs.Transform = CFrame.new(socket:VectorToObjectSpace(Vector3.new(0, floorY + 0.1 - under, 0))) * legs.Transform
+			end
+		end
+	end
+	return base and drop or 0, lean > 0 or roll ~= 0 -- (how far it came down; whether it bent for it)
 end
 
 -- everything that moves with `joint`: each joint from it outward (an elbow, a wrist with a blade on it), in
@@ -536,9 +642,9 @@ local function outward(rig, joint)
 end
 
 -- What `joint` carries (`links`: outward) would be under the floor: it is swung up about `socket` till it lies along
--- it, no further than that takes, and let go again at REST_RATE. `limb[slot]` keeps how far it is up.
+-- it, no further than that takes, and let go again at REST_RATE. `limb[slot]` keeps how far it is up. Returns how deep it still is.
 local REST_MOST, REST_RATE = math.rad(150), 14 -- (radians a second)
-local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame, links, floorY: number, dt: number, fresh: boolean, level: boolean?)
+local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame, links, floorY: number, dt: number, fresh: boolean, level: boolean?): number
 	-- (nowhere near the floor: most of the time)
 	if not links.Reach then
 		links.Reach = 0
@@ -551,7 +657,7 @@ local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame
 		end
 	end
 	if socket.Position.Y - links.Reach > floorY and not (limb[slot] and limb[slot] > 0) then
-		return
+		return 0
 	end
 	-- where every corner of it is now, from the shoulder
 	local frames, points, sum = {}, {}, Vector3.zero
@@ -569,7 +675,7 @@ local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame
 		end
 	end
 	if #points == 0 then
-		return
+		return 0
 	end
 	local flat = Vector3.new(sum.X, 0, sum.Z) / #points
 	if flat.Magnitude < 0.3 then
@@ -614,6 +720,7 @@ local function lift(rig, limb, slot: string, name: string, joint, socket: CFrame
 	if rest > 1e-3 then
 		joint.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), rest) * joint.Transform
 	end
+	return math.max(floor - lowest(rest), 0)
 end
 
 -- where a joint of a limb hangs from now
@@ -635,7 +742,8 @@ end
 -- blade: until this counted it, an overhead cut left the Mirror Warden's a stud in the ground). An arm that is all
 -- joints, a tentacle of the Abyssal Maw's, lies along the floor instead. `planted` ("Left" | "Right"): this clip means that
 -- hand to be down there, a blade stuck in the floor holding its owner up.
-function FightAim.Clear(rig, floorY: number, dt: number, planted: string?)
+-- `def`, `t`: a clip that slams the ground, and where it is in it. The arm it does that with is Reach's.
+function FightAim.Clear(rig, floorY: number, dt: number, planted: string?, def, t: number?)
 	if not rig.Root then
 		return
 	end
@@ -655,7 +763,7 @@ function FightAim.Clear(rig, floorY: number, dt: number, planted: string?)
 		local bend, inner = limb.Bend.Transform, lower(limb.Bend):Inverse()
 		local fold = limb.Fold or 0
 		local want = 0
-		if frame.Position.Y - limb.Length < floorY or fold > 0 then
+		if not (def and slamming(def, name, t :: number)) and (frame.Position.Y - limb.Length < floorY or fold > 0) then
 			local function lowest(angle: number): number
 				local at, low = frame * CFrame.Angles(angle, 0, 0) * bend * inner, math.huge
 				for _, tip in limb.Tips do
@@ -697,6 +805,132 @@ function FightAim.Clear(rig, floorY: number, dt: number, planted: string?)
 		if limb.Wrist and planted ~= name then
 			limb.Held = limb.Held or outward(rig, limb.Wrist)
 			lift(rig, limb, "Tipped", name, limb.Wrist, socketOf(rig, limb, limb.Wrist), limb.Held, floorY, dt, false)
+		end
+	end
+end
+
+-- A BLOW INTO THE FLOOR ENDS ON IT, whoever's arm it is. Too short for it, where the legs can fold no further (Gait.Room): the
+-- elbow straightens, the arm swings down from the shoulder, and what those can't make up the shoulder gives. Too long for it (a
+-- low hound with a hammer): it stops on the floor by the shoulder, further out in front. Only for the last bit: a clip that has
+-- its fist up in the air again is left alone. (Live, a jelly's fist stopped a whole stud up: its short fat legs are folded right
+-- up by then. The hound's elbow had to fold right up in a frame or two, and was late: 0.9 in. Called after Clear: it has the last word.)
+local REACH_FAR, REACH_LET, REACH_TURN, REACH_GIVE, REACH_RATE = 2.6, 3.4, 1.3, 0.35, 15
+local REACH_LIFT, REACH_BACK = 1.35, 6 -- how far up the floor may push it, and how fast it comes down from there
+function FightAim.Reach(def, t: number, rig, floorY: number, dt: number)
+	if not rig.Root then
+		return
+	end
+	for _, name in { "Left", "Right" } do
+		local limb = limbOf(rig, name)
+		if not limb or not limb.Bend then
+			continue
+		end
+		local weight, near = 0, slamming(def, name, t)
+		for _, blow in def.Ground do
+			local after = t - (blow.T + LAND_HOLD)
+			if blow[name] and t >= blow.T - 0.08 and after < LAND_RISE then
+				local k = 1 - math.max(after, 0) / LAND_RISE
+				weight = math.max(weight, k * k * (3 - 2 * k)) -- (let go of as the body comes back up)
+			end
+		end
+		local reach, give, straight = limb.Reached or 0, limb.Dropped or 0, limb.Straight or 0
+		if not near and math.abs(reach) <= 1e-3 and math.abs(give) <= 1e-3 and straight <= 1e-3 then
+			limb.Reached, limb.Dropped, limb.Straight = 0, 0, 0
+			continue
+		end
+		limb.Tips = limb.Tips or tips(rig, limb.Bend)
+		local socket = socketOf(rig, limb, limb.Joint)
+		local elbow, bent, inner = elbowOf(rig, limb), limb.Bend.Transform, lower(limb.Bend):Inverse()
+		local points, axis
+		local floor = floorY - SINK - socket.Position.Y
+		-- the arm with its elbow straightened by `share`; its lowest point
+		local function pose(share: number): number
+			local at = elbow * bent:Lerp(CFrame.identity, share) * inner
+			local low, out = math.huge, Vector3.zero
+			points = {}
+			for i, tip in limb.Tips do
+				points[i] = at * tip - socket.Position
+				if points[i].Y < low then
+					low, out = points[i].Y, points[i]
+				end
+			end
+			local away = Vector3.new(out.X, 0, out.Z)
+			if low < floor then
+				-- (up off the floor it goes forward: which way an arm that hangs straight down leans is chance. Live, one of a pair
+				-- went inward and got nowhere, half a stud in)
+				local ahead = rig.Root.CFrame.LookVector
+				away += Vector3.new(ahead.X, 0, ahead.Z).Unit
+			end
+			axis = away.Magnitude > 0.2 and Vector3.yAxis:Cross(away.Unit) or limb.ReachAxis or socket.RightVector
+			return low
+		end
+		local function lowest(angle: number): number
+			local turn, least = CFrame.fromAxisAngle(axis, angle), math.huge
+			for _, p in points do
+				least = math.min(least, (turn * p).Y)
+			end
+			return least
+		end
+		-- the least turn that puts it on the floor (down: over 0; up off it: under 0), and how low that gets it
+		local function solve(low: number): (number, number)
+			local up = low < floor
+			local most, best = 0, low
+			local last = up and -REACH_LIFT or REACH_TURN
+			for i = 1, 9 do
+				local least = lowest(last * i / 9)
+				if up and least >= floor or not up and least <= floor then
+					local short, past = last * (i - 1) / 9, last * i / 9
+					for _ = 1, 5 do
+						local mid = (short + past) / 2
+						if (lowest(mid) < floor) == up then
+							short = mid
+						else
+							past = mid
+						end
+					end
+					return up and past or short, floor
+				elseif not up and least >= best then
+					break -- (past straight under the shoulder it would only come up again)
+				elseif up == (least > best) then
+					most, best = last * i / 9, least
+				end
+			end
+			return most, best
+		end
+		local low = pose(0)
+		local share = weight * math.clamp((REACH_LET - (low - floor)) / (REACH_LET - REACH_FAR), 0, 1)
+		local want = 0
+		if share > 0 and low > floor then
+			local least = math.huge
+			for i = 0, 4 do
+				local _, best = solve(pose(i / 4))
+				if best < least - 0.02 then
+					want, least = i / 4, best
+				end
+				if best <= floor then
+					break
+				end
+			end
+		end
+		straight += math.clamp(want * share - straight, -REACH_RATE * 0.35 * dt, REACH_RATE * dt)
+		low = pose(straight)
+		limb.ReachAxis = axis
+		local most, best = solve(low)
+		-- (eased, so that it neither snaps to the floor nor off it; and never on through it)
+		local goal = most > 0 and most * share or most
+		reach += math.clamp(goal - reach, -REACH_RATE * 0.35 * dt, (reach < 0 and REACH_BACK or REACH_RATE) * dt)
+		reach = math.min(reach, most)
+		give += math.clamp(math.clamp(best - floor, 0, REACH_GIVE) * share - give, -REACH_RATE * 0.35 * dt, REACH_RATE * dt)
+		give = math.min(math.max(give, 0), lowest(reach) - floor) -- (or up, if it can't be turned out of it)
+		limb.Reached, limb.Dropped, limb.Straight = reach, give, straight
+		if weight > 0.99 and goal - reach < 0.05 then
+			rig.Short = math.max(rig.Short or 0, lowest(reach) - give - floor - 0.03) -- (Land, next frame)
+		end
+		if straight > 1e-3 then
+			limb.Bend.Transform = bent:Lerp(CFrame.identity, straight)
+		end
+		if math.abs(reach) > 1e-3 or math.abs(give) > 1e-3 then
+			limb.Joint.Transform = CFrame.new(socket:VectorToObjectSpace(Vector3.new(0, -give, 0))) * CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), reach) * limb.Joint.Transform
 		end
 	end
 end
@@ -743,30 +977,35 @@ function FightAim.TrailTip(rig, floorY: number)
 				local block = joints[d.Part0] and d.Part0 or joints[d.Part1] and d.Part1
 				local piece = block and (block == d.Part0 and d.Part1 or d.Part0)
 				if piece and piece.Transparency < 1 then
-					table.insert(pieces, { Path = joints[block], At = block.CFrame:ToObjectSpace(piece.CFrame), Half = piece.Size / 2 })
+					table.insert(pieces, { Path = joints[block], At = block.CFrame:ToObjectSpace(piece.CFrame), Far = piece.Size.Magnitude / 2, Points = Outline.Of(rig.Model, piece) })
 				end
 			end
 		end
 		rig.TailPieces = pieces
 	end
 	local socket = socketOf(rig, limb, first)
-	local root = socket * first.Transform * lower(first):Inverse()
-	local deep, out = 0, Vector3.zero
-	for _, piece in rig.TailPieces do
-		local at = root
-		for _, joint in piece.Path do
-			at = at * upper(joint) * joint.Transform * lower(joint):Inverse()
+	for _ = 1, 2 do -- (the second for what a big swing leaves)
+		local root = socket * first.Transform * lower(first):Inverse()
+		local deep, out = 0, Vector3.zero
+		for _, piece in rig.TailPieces do
+			local at = root
+			for _, joint in piece.Path do
+				at = at * upper(joint) * joint.Transform * lower(joint):Inverse()
+			end
+			at = at * piece.At
+			if at.Position.Y - piece.Far < floorY - SINK - deep then
+				for _, p in piece.Points do
+					local point = at * p
+					if floorY - SINK - point.Y > deep then
+						deep, out = floorY - SINK - point.Y, point - socket.Position
+					end
+				end
+			end
 		end
-		at = at * piece.At
-		local h = piece.Half
-		local x, y, z = at.RightVector.Y * h.X, at.UpVector.Y * h.Y, at.LookVector.Y * h.Z
-		local low = at.Position.Y - (math.abs(x) + math.abs(y) + math.abs(z) + math.sqrt(x * x + y * y + z * z)) / 2
-		if floorY - SINK - low > deep then
-			deep, out = floorY - SINK - low, at.Position - socket.Position
+		local away = Vector3.new(out.X, 0, out.Z)
+		if deep <= 0.01 or away.Magnitude <= 0.3 then
+			break
 		end
-	end
-	local away = Vector3.new(out.X, 0, out.Z)
-	if deep > 0.01 and away.Magnitude > 0.3 then
 		local axis = away.Unit:Cross(Vector3.yAxis)
 		first.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), math.min(deep / away.Magnitude, 0.6)) * first.Transform
 	end
@@ -796,13 +1035,13 @@ function FightAim.Prop(rig, floorY: number): number
 				if piece and not moved[piece] and piece.Transparency < 1 then
 					local volume = piece.Size.X * piece.Size.Y * piece.Size.Z
 					most = math.max(most, volume)
-					table.insert(pieces, { At = block.CFrame:ToObjectSpace(piece.CFrame), Half = piece.Size / 2, Volume = volume, Square = piece:IsA("Part") and piece.Shape == Enum.PartType.Block })
+					table.insert(pieces, { At = block.CFrame:ToObjectSpace(piece.CFrame), Points = Outline.Of(rig.Model, piece), Volume = volume })
 				end
 			end
 		end
 		if block.Transparency < 1 then
 			most = math.max(most, block.Size.X * block.Size.Y * block.Size.Z)
-			table.insert(pieces, { At = CFrame.identity, Half = block.Size / 2, Volume = block.Size.X * block.Size.Y * block.Size.Z, Square = block:IsA("Part") and block.Shape == Enum.PartType.Block })
+			table.insert(pieces, { At = CFrame.identity, Points = Outline.Of(rig.Model, block), Volume = block.Size.X * block.Size.Y * block.Size.Z })
 		end
 		rig.Trunk = {}
 		for _, piece in pieces do
@@ -814,29 +1053,34 @@ function FightAim.Prop(rig, floorY: number): number
 	local at = frameOf(rig) * upper(core) * core.Transform * lower(core):Inverse()
 	local low = math.huge
 	for _, piece in rig.Trunk do
-		-- (a moulded piece half way between its box and a rounded shape of that size: the box's corners would hold a belly up
-		-- off the floor, and rounded, a crate rolled its real corners 0.9 through it. The same lying flat. A boss is built
-		-- of real blocks, with real corners)
-		local c, h = at * piece.At, piece.Half
-		local x, y, z = c.RightVector.Y * h.X, c.UpVector.Y * h.Y, c.LookVector.Y * h.Z
-		local box = math.abs(x) + math.abs(y) + math.abs(z)
-		low = math.min(low, c.Position.Y - (piece.Square and box or (box + math.sqrt(x * x + y * y + z * z)) / 2))
+		-- (its real outline: by the box's corners a belly was held up off the floor, and rounded, a crate rolled its corners 0.9 through it)
+		local c = at * piece.At
+		local a, b, d, y = c.RightVector.Y, c.UpVector.Y, -c.LookVector.Y, math.huge
+		for _, p in piece.Points do
+			y = math.min(y, a * p.X + b * p.Y + d * p.Z)
+		end
+		low = math.min(low, c.Position.Y + y)
 	end
 	return low < math.huge and math.max(floorY - SINK - low, 0) or 0
 end
 
--- and an arm (or a tail) that would be under the floor lies along it: swung up from the shoulder
-function FightAim.Rest(rig, floorY: number, dt: number, fresh: boolean)
+-- and an arm (or a tail) that would be under the floor lies along it: swung up from the shoulder. Returns how far an arm is
+-- in it all the same: one it lies on, that much thicker than its shoulder is high. The body comes up by it, and lies ON the arm.
+-- (Live, a hammer was 0.33 in as its owner rolled off its side.)
+function FightAim.Rest(rig, floorY: number, dt: number, fresh: boolean): number
+	local under = 0
 	if not rig.Root then
-		return
+		return under
 	end
 	for _, name in { "Left", "Right", "Tail", "Trunk" } do
 		local limb = limbOf(rig, name)
 		if limb then
 			limb.Outward = limb.Outward or outward(rig, limb.Joint)
-			lift(rig, limb, "Rest", name, limb.Joint, socketOf(rig, limb, limb.Joint), limb.Outward, floorY, dt, fresh)
+			local deep = lift(rig, limb, "Rest", name, limb.Joint, socketOf(rig, limb, limb.Joint), limb.Outward, floorY, dt, fresh)
+			under = (name == "Left" or name == "Right") and math.max(under, deep) or under
 		end
 	end
+	return under
 end
 
 return FightAim

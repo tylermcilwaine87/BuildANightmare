@@ -786,11 +786,26 @@ local function applyPose(state, now: number, dt: number)
 	if floorY and state.motors.Joint_Core then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
 		local core = state.motors.Joint_Core
-		local up = FightAim.Prop(state.aimRig, floorY) + Gait.KneeLift(state.gait)
+		local up = FightAim.Prop(state.aimRig, floorY)
 		if up > 0 then
 			core.Transform = CFrame.new((state.model.PrimaryPart.CFrame * core.C0):VectorToObjectSpace(Vector3.new(0, up, 0))) * core.Transform
 		end
-		FightAim.Rest(state.aimRig, floorY, dt, not pose.Rested)
+		-- (eased in: a jelly rolled on its side popped a stud up in the first frame)
+		-- (from as high as the limp body lay: a spider's was let down onto its knees again, 0.7 in)
+		local want = Gait.KneeLift(state)
+		if not pose.Lift then
+			local part = if core:IsA("Motor6D") then core.Part1 else nil
+			pose.Lift = part and math.clamp(part.Position.Y - (state.model.PrimaryPart.CFrame * core.C0 * core.Transform * core.C1:Inverse()).Position.Y, 0, want) or 0
+		end
+		up = math.min(want, pose.Lift + 8 * dt)
+		pose.Lift = up
+		if up > 0 then
+			core.Transform = CFrame.new((state.model.PrimaryPart.CFrame * core.C0):VectorToObjectSpace(Vector3.new(0, up, 0))) * core.Transform
+		end
+		local under = math.min(FightAim.Rest(state.aimRig, floorY, dt, not pose.Rested), 0.6)
+		if under > 0 then
+			core.Transform = CFrame.new((state.model.PrimaryPart.CFrame * core.C0):VectorToObjectSpace(Vector3.new(0, under, 0))) * core.Transform
+		end
 		pose.Rested = true
 	end
 	-- a spin turns on the foot it stands on (def.Pivot = "L" | "R"), not round the body's middle:
@@ -1441,14 +1456,17 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		-- (a clip made for a taller body can push a low one's knees through the floor: live, the hound's
 		-- hammer slam, 0.7. It holds its body up off them)
 		local core, room = motors.Joint_Core, 0
-		if core and state.pose and not state.pose.Def.GetUp and not state.pose.Def.Legs and state.gait and not state.gait.airborne then
+		if core and state.pose and not state.pose.Def.GetUp and state.gait and not state.gait.airborne then
 			local laid, rise, tipped = core.Transform, 0, 0
+			local laidY, laidPitch = (core.C0 * laid).Position.Y, (laid:ToEulerAnglesYXZ())
 			local function held(up: number, tip: number): CFrame
 				return CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, up, 0))) * CFrame.Angles(tip, 0, 0) * laid
 			end
-			for _ = 1, 3 do -- (tipped, its hips have moved a little too)
+			local whole = state.pose.Def.Legs -- (a kick: its legs are all the clip's, only held up by how deep they went)
+			state.gait.legsClip = whole
+			for pass = 1, whole and 0 or 3 do -- (tipped, its hips have moved a little too)
 				local tip
-				room, tip = Gait.Room(state, slam ~= nil)
+				room, tip = Gait.Room(state, false, pass > 1)
 				if room >= 0 and tip == 0 then
 					break
 				end
@@ -1457,19 +1475,64 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			end
 			-- (eased up and let down: a foot coming near the floor asks for it all at once. Live, a stud in one frame)
 			local was = state.heldUp
-			if was and now - was.At < 0.1 then
-				local most = HELD_RATE * dt
-				rise = math.clamp(rise, was.Rise - most, was.Rise + most)
-				tipped = math.clamp(tipped, was.Tip - most, was.Tip + most)
+			local deep = state.gait.clipDeep
+			if was and now - was.At < 0.1 and deep then
+				-- (a leg the clip moves: from how deep it was, and how high the body was held then)
+				local least = was.Rise - was.Drop + deep
+				rise = math.max(rise, least)
+				room = math.min(room, rise - least)
 				core.Transform = held(rise, tipped)
 			end
-			state.heldUp = { At = now, Rise = rise, Tip = tipped }
+			if was and now - was.At < 0.1 then
+				-- (but stopped as fast as the clip itself brings it down: that is no jump. Live, shins 0.2 to 0.4 in for the frame or
+				-- two of a slam's landing)
+				local most, asked = HELD_RATE * dt, rise
+				rise = math.clamp(rise, was.Rise - most, was.Rise + most + math.max(was.Y - laidY, 0))
+				room -= math.max(asked - rise, 0) -- (not up there yet: that much less to come down)
+				tipped = math.clamp(tipped, was.Tip - most, was.Tip + most + math.max(was.Pitch - laidPitch, 0))
+				core.Transform = held(rise, tipped)
+			end
+			state.heldUp = { At = now, Rise = rise, Tip = tipped, Drop = 0, Y = laidY, Pitch = laidPitch }
 		end
-		if slam and room > 0 and floorUnder(state, root) then
+		if slam and state.gait and not state.gait.airborne and floorUnder(state, root) then
 			state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
-			FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, floorUnder(state, root), room, false, clipPose(state))
+			state.aimRig.Gripping = (state.gripWeight or 0) > 0
+			local drop, bent = FightAim.Land(state.pose.Def, state.pose.LastT, state.aimRig, floorUnder(state, root), math.max(room, 0), false, clipPose(state))
+			if state.heldUp then
+				state.heldUp.Drop = drop
+			end
+			room -= drop
+			-- (bent forward too, its knees point somewhere else: what is left now. Live, 0.24 in at the hit)
+			local after = (drop > 0 or bent) and Gait.Room(state, true, true) or 0
+			if after < 0 then
+				core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, -after, 0))) * core.Transform
+				room = 0
+			end
+		end
+		if slam and state.gait and not state.gait.airborne and floorUnder(state, root) then
+			-- (nor its belly: a hound leaping down onto its fists, 0.22 in)
+			state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
+			local belly = FightAim.Prop(state.aimRig, floorUnder(state, root))
+			if belly > 0 then
+				core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, belly, 0))) * core.Transform
+				room = 0
+			end
+		end
+		if state.gait and state.heldUp and state.heldUp.At == now and not state.pose.Def.Legs then
+			state.gait.shinRoom = math.max(room, 0) -- (what is left of it)
 		end
 		Gait.Legs(state, skip, state.fade, now)
+		-- (lying down for good, no foot to keep where it stands: up off what is under it there and then. Rolling onto its side the
+		-- Storm Beast's thigh was a frame late, 0.37 in)
+		local lies = state.pose and state.pose.Def.Lies
+		local under = lies and state.pose.LastT >= lies and state.gait and state.gait.clipDeep or 0
+		if core and under > 0 then
+			core.Transform = CFrame.new(core.C0.Rotation:VectorToObjectSpace(Vector3.new(0, math.min(under, 1), 0))) * core.Transform
+			if state.heldUp then
+				state.heldUp.Rise += math.min(under, 1)
+				state.gait.clipDeep = 0
+			end
+		end
 	end
 	if slam and floating and humanoidOf(state) then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
@@ -1487,8 +1550,13 @@ local function animate(state, root: BasePart, dt: number, now: number)
 			local stuck = state.pose and state.pose.Def.Planted
 			trailFloor = floor
 			FightAim.Trail(state.aimRig, floor, dt, state.pose and state.pose.Def.Chin)
-			FightAim.Clear(state.aimRig, floor, dt, stuck and state.pose.LastT >= stuck[1] and state.pose.LastT <= stuck[2] and stuck[3] or nil)
+			FightAim.Clear(state.aimRig, floor, dt, stuck and state.pose.LastT >= stuck[1] and state.pose.LastT <= stuck[2] and stuck[3] or nil, slam and state.pose.Def or nil, slam and state.pose.LastT or nil)
+			if slam then
+				FightAim.Reach(state.pose.Def, state.pose.LastT, state.aimRig, floor, dt)
+			end
 		end
+	elseif state.pose and state.pose.Def.GetUp and not model:GetAttribute("Ragdolled") then
+		trailFloor = floorUnder(state, root) -- (live, a tail went 0.37 in under a body coming up off its back)
 	end
 	-- and what it trails follows all of that: tail, tentacle, wingtips (a limp body's are the physics')
 	if not model:GetAttribute("Ragdolled") then

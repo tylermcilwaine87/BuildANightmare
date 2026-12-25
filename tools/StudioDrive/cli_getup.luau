@@ -5,9 +5,11 @@ local P = game.Players.LocalPlayer
 local m
 for _, x in workspace:GetDescendants() do if x:IsA("Model") and x:GetAttribute("OwnerUserId") == P.UserId and x:GetAttribute("BodyParts") then local r = x.PrimaryPart or x:FindFirstChild("HumanoidRootPart"); if not m or (r and r.Position.Y > 500) then m = x end end end
 if _G.BODY then m = workspace:FindFirstChild(_G.BODY, true) end
+local Outline = require(P.PlayerScripts.Client.Controllers.Outline) -- (each piece by its real outline)
+local tips = {}
 local watch, all = {}, {}
 for _, p in m:GetDescendants() do
-	if p:IsA("BasePart") and p.Transparency < 1 then table.insert(all, p) end
+	if p:IsA("BasePart") and p.Transparency < 1 then table.insert(all, p) tips[p] = Outline.Of(m, p) end
 	if p:IsA("BasePart") and (p.Name == "Torso" or p.Name == "Head" or p.Name:find("Core") or p.Name == "Pelvis") then table.insert(watch, p) end
 end
 task.spawn(function() for _ = 1, _G.GU_TIMES or 1 do
@@ -16,7 +18,7 @@ task.spawn(function() for _ = 1, _G.GU_TIMES or 1 do
 	local t0, last, worst, deep = os.clock(), {}, {}, {}
 	for _, p in watch do last[p] = p.CFrame end
 	while os.clock() - t0 < 3 do
-		game:GetService("RunService").RenderStepped:Wait()
+		game:GetService("RunService").PreAnimation:Wait() -- (just after the frame is drawn: what was on the screen)
 		local t = os.clock() - t0
 		for _, p in watch do
 			local d = (p.Position - last[p].Position).Magnitude
@@ -24,10 +26,8 @@ task.spawn(function() for _ = 1, _G.GU_TIMES or 1 do
 			last[p] = p.CFrame
 		end
 		for _, p in all do
-			local c, s = p.CFrame, p.Size
-			local h = (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2
-			if p:IsA("Part") and p.Shape == Enum.PartType.Ball then h = s.X / 2 end
-			local y = c.Position.Y - h - 601
+			local c, y = p.CFrame, math.huge
+			for _, v in tips[p] do y = math.min(y, (c * v).Y - 601) end
 			if y < (deep[p.Name] and deep[p.Name][1] or -(_G.GU_LEAST or 0.3)) then deep[p.Name] = { y, t } end
 		end
 	end

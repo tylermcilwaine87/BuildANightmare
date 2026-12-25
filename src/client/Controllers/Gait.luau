@@ -49,6 +49,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MotionProfiles = require(Shared:WaitForChild("MotionProfiles"))
+local Outline = require(script.Parent:WaitForChild("Outline"))
 
 local Gait = {}
 
@@ -298,21 +299,31 @@ local function offFloor(leg, shin: CFrame, held: CFrame, flatFoot: CFrame, up: n
 	return held
 end
 
--- How much higher than its ankle a knee must stay for the thick of the shin to clear the floor, lying nearly flat on it
--- (`up`: how high the ankle is). From the biggest piece on it. (Live: the round jelly shin and the hound's, 0.26 in.)
--- (Four legs lie flatter: with two's share the hound's, by its real outline, was still 0.25 to 0.4 in in 15 clips.)
-local function shinFat(model: Model, shin: BasePart?, up: number, share: number): (number, number)
-	local most, thick = 0, 0
-	for _, d in shin and model:GetDescendants() or {} do
-		if (d:IsA("Weld") or d:IsA("WeldConstraint")) and (d.Part0 == shin or d.Part1 == shin) then
-			local piece = d.Part0 == shin and d.Part1 or d.Part0
-			local size = piece and piece.Transparency < 1 and piece.Size
-			if size and size.X * size.Y * size.Z > most then
-				most, thick = size.X * size.Y * size.Z, (size.X + size.Z) / 4
+-- The real outline of all a joint of a leg carries, in that joint's frame (Outline): what must not go through the floor. (Guessed
+-- from how thick the shin is, the hound's was still a third of a stud in on the hit of its biggest slams.)
+local PRESS = 0.08 -- (how far it may press in)
+local function carried(model: Model, joint: Motor6D): { Vector3 }?
+	local start = joint.Part1
+	if not start then
+		return nil
+	end
+	local points = {}
+	local home = joint.C1:Inverse()
+	local function add(piece: BasePart)
+		if piece.Transparency < 1 then
+			local at = home * start.CFrame:ToObjectSpace(piece.CFrame)
+			for _, p in Outline.Of(model, piece) do
+				table.insert(points, at * p)
 			end
 		end
 	end
-	return clamp(share * thick - 2 * up, 0, 0.45), thick
+	add(start)
+	for _, d in model:GetDescendants() do
+		if (d:IsA("Weld") or d:IsA("WeldConstraint")) and d.Part0 and d.Part1 and (d.Part0 == start or d.Part1 == start) then
+			add(d.Part0 == start and d.Part1 or d.Part0)
+		end
+	end
+	return #points > 0 and Outline.Prune(points) or nil
 end
 
 local function buildLegs(state, g)
@@ -349,8 +360,7 @@ local function buildLegs(state, g)
 					knee.toe = max(model:GetAttribute("ToeLength") or 1, 0.1)
 					knee.heel = max(model:GetAttribute("HeelLength") or 0.5, 0.1)
 					knee.side = model:GetAttribute("FootSide") or 0.35 * knee.toe -- (half its width)
-					knee.fat, knee.round = shinFat(model, knee.motor.Part1, ankle and abs(rest.Y - ankle.Y) or 0, g.archetype == "Quadruped" and 2.8 or 2.3)
-					knee.fat = ankle and knee.fat or 0
+					knee.thighTips, knee.shinTips = carried(model, sub), carried(model, knee.motor)
 				end
 				sole = knee and ankle and rest - ankle
 				rest = knee and ankle or rest
@@ -1299,6 +1309,85 @@ local function hangToward(d: Vector3, L: number): Vector3
 	return (dir.Magnitude > 1e-4 and dir.Unit or d.Unit) * L
 end
 
+-- THE STRUT: the hip's turn and the knee's bend that put the foot (`d` from the hip, root frame) where it is asked to be. Also
+-- where it really comes, how far the hip gives for it, and the length of leg used.
+local function strut(g, leg, hip: CFrame, d: Vector3): (CFrame, CFrame?, Vector3, number, number)
+	local knee, L = leg.knee, leg.L
+	-- (a knee makes the leg whatever length this takes, within what the two bones can do)
+	if knee then
+		L = clamp(d.Magnitude, knee.minL, knee.maxL)
+	end
+	-- a rigid leg: if the foot is nearer the hip than the leg is long, the hip gives (the
+	-- leg rides up into the body, as a knee would bend) so the foot stays exactly put
+	local give = 0
+	local dist2 = d:Dot(d)
+	if dist2 < L * L then
+		local b = -d.Y -- (how far the foot is below the hip)
+		give = clamp(-b + sqrt(b * b + L * L - dist2), 0, L * MotionProfiles.MaxGive)
+		d -= Vector3.new(0, give, 0)
+	end
+	-- still too near (past the give): the foot swings out to the side to make up the
+	-- length at the same height (a wide, bow-legged plant, never through the floor)
+	local below = -d.Y
+	local horiz = flat(d)
+	local vec
+	if below < L then
+		local reach = sqrt(L * L - below * below)
+		local h = horiz.Magnitude
+		if h < reach then
+			local outward = Vector3.new(leg.out, 0, 0)
+			local dir = horiz + outward * (reach - h)
+			horiz = (dir.Magnitude > 1e-4 and dir.Unit or outward) * reach
+			vec = Vector3.new(horiz.X, -below, horiz.Z)
+		elseif g.inGetUp or leg == g.liftStretched then
+			-- (getting up, a hip up out of reach of its spot lifts its foot off the floor rather than
+			-- drag it, and the leg hangs, swinging toward the spot as the body comes over it, to set
+			-- down there: live, rolling off its side, a top foot dragged 0.47 along the floor, and
+			-- reaching straight for its spot the hound's top legs swung 155 degrees through its body)
+			vec = hangToward(d, L)
+		else
+			-- (a boss's too: leant at its spot instead, one waiting to come down skimmed 0.4 to 1.3 along the floor)
+			-- (further off than the leg goes: coming down, it is on its way there till the body has come up behind it; left
+			-- behind, it comes up off the floor. Either way it is not dragged along it)
+			vec = d.Unit * L
+		end
+	else
+		-- can't reach the floor at all (lifted): hang toward it
+		vec = g.inGetUp and hangToward(d, L) or d.Unit * L
+	end
+	local want = hip:VectorToObjectSpace(vec).Unit
+	local from = leg.restDir
+	local axis = from:Cross(want)
+	local transform
+	if axis.Magnitude < 1e-5 then
+		transform = CFrame.identity
+	else
+		transform = CFrame.fromAxisAngle(axis.Unit, acos(clamp(from:Dot(want), -1, 1)))
+	end
+	local bend = nil
+	if knee then
+		local thigh
+		thigh, bend = bendFor(knee, L)
+		transform *= thigh
+	end
+	return transform, bend, vec, give, L
+end
+
+-- How far the thigh or the shin of a leg turned like that is under the floor (below zero: how far over it).
+local function sunk(leg, hip: CFrame, transform: CFrame, bend: CFrame, give: number): number
+	local knee, low = leg.knee, math.huge
+	local up = hip.Position.Y + give
+	local thigh = hip.Rotation * transform
+	for _, p in knee.thighTips or {} do
+		low = min(low, up + (thigh * p).Y)
+	end
+	local shin = thigh * CFrame.new(knee.at) * bend
+	for _, p in knee.shinTips or {} do
+		low = min(low, up + (shin * p).Y)
+	end
+	return leg.floor + (leg.sole and leg.sole.Y or 0) - low -- (its `floor` is where its ankle stands)
+end
+
 -- how far the body can still come down over its planted feet before its legs are folded right up, or a
 -- knee is on the floor. Below zero: it is already that much too low.
 -- (Four legs, second: how far its front must tip up as well, radians. Pitched nose down over a crouch its front legs
@@ -1307,7 +1396,8 @@ end
 -- clips were fitted to their own legs: tipped, the Storm Beast's claws went 0.7 in)
 local ends = { F = { room = 0, slack = 0, z = 0 }, B = { room = 0, slack = 0, z = 0 } }
 -- `level`: lifted only. A blow into the floor needs its lean: tipped, the hammer slam's fist stopped 0.3 to 0.6 over it.
-function Gait.Room(state, level: boolean?): (number, number)
+-- `shins`: only as far as it takes to have them out of the floor, however far the legs are folded (Gait.KneeLift).
+function Gait.Room(state, level: boolean?, again: boolean?, shins: boolean?): (number, number)
 	local g, motors = state.gait, state.motors
 	local core, legsJoint = motors.Joint_Core, motors.Joint_Legs
 	if not g or not g.legs or g.floating or not core then
@@ -1330,8 +1420,35 @@ function Gait.Room(state, level: boolean?): (number, number)
 		local out = flat((leg.planted or (not g.boss and leg.pos.Y - leg.floor < 0.3 and not leg.clipWorld)) and d or leg.neutral - hip)
 		local aside = out:Dot(out)
 		room = min(room, hip.Y - leg.pos.Y - sqrt(max(0, short * short - aside)))
+		if shins then
+			room, out = 0, flat(d)
+		end
 		local k = leg.knee
-		if k then
+		if k and k.shinTips then
+			-- (its real shape, in the pose the leg is about to be put in: the highest the body can be let down to that keeps it out)
+			local turned = hipFrame(motors, leg.sub, core.Transform, legsJoint and legsJoint.Transform or nil).Rotation
+			local function deep(by: number): number
+				local at = Vector3.new(hip.X, hip.Y - by, hip.Z)
+				local transform, bend, _, give = strut(g, leg, turned + at, out + (leg.over or Vector3.zero) + Vector3.new(0, d.Y + by + (k.tuck or 0), 0))
+				return sunk(leg, turned + at, transform, bend, give) - PRESS
+			end
+			room = clamp(room, -1.2, 1.2)
+			if deep(room) > 0 then
+				local under, over = room, room
+				while over > -1.2 and deep(over) > 0 do
+					under, over = over, over - 0.15
+				end
+				for _ = 1, 4 do
+					local mid = (under + over) / 2
+					if deep(mid) > 0 then
+						under = mid
+					else
+						over = mid
+					end
+				end
+				room = over
+			end
+		elseif k then
 			local points = leg.square * k.e2
 			while room > -1.2 do
 				local to = out + Vector3.new(0, d.Y + room, 0)
@@ -1340,8 +1457,7 @@ function Gait.Room(state, level: boolean?): (number, number)
 				local side = points - along * points:Dot(along)
 				local turn = acos(clamp((k.a * k.a + r * r - k.b * k.b) / (2 * k.a * r), -1, 1))
 				local kneeY = along.Y * k.a * math.cos(turn) + (side.Magnitude > 0.01 and side.Unit.Y or 0) * k.a * math.sin(turn)
-				-- (a knee is about as thick as an ankle is high, and a fat shin more)
-				if kneeY >= to.Y + (k.fat or 0) then
+				if kneeY >= to.Y then -- (a knee is about as thick as an ankle is high)
 					break
 				end
 				room -= 0.06
@@ -1349,7 +1465,7 @@ function Gait.Room(state, level: boolean?): (number, number)
 		end
 		least = min(least, room)
 		local e = ends[leg.side:sub(1, 1)]
-		if e and g.archetype == "Quadruped" and not g.boss then
+		if e and g.archetype == "Quadruped" and not g.boss and not leg.lastShare then -- (one the clip has goes where the clip says)
 			e.room, e.z = min(e.room, room), hip.Z
 			if leg.planted then -- (how far this end can rise before a foot of its leaves the floor)
 				e.slack = min(e.slack, sqrt(max(leg.maxL * leg.maxL - aside, 0)) - (hip.Y - leg.pos.Y))
@@ -1361,11 +1477,16 @@ function Gait.Room(state, level: boolean?): (number, number)
 	end
 	local front, back = ends.F, ends.B
 	local span = back.z - front.z
-	if not level and least < 0 and front.room < 0 and span > 0.5 and -front.room > back.slack then
-		-- up by r and tipped by t: the front hips (a ahead) rise r + a t, the back ones r - b t
-		local up = min(-front.room, 1.2)
-		local t = min((up - max(back.slack, 0)) / span, 0.6)
-		return -(up + front.z * t), t
+	-- How far each end is to come down. The front: no further than it has room. The back: as far as its feet are out of reach (the
+	-- body is pulled down for them, Gait.Legs, and the front's shins went in with it: live, a hound's stood 0.2 deep through half its
+	-- clips); or up by no more than they reach. Where the two don't agree, the body tips. (`again`: that pull is taken once)
+	if not level and span > 0.5 and back.slack < math.huge then
+		local pull = back.slack < 0 and (again and 0 or min(-back.slack, 0.5)) or -back.slack
+		local f = max(min(front.room, max(pull, 0)), -1.2)
+		local t = min((max(pull, f) - f) / span, 0.6)
+		if t > 0.01 then -- (the front hips, a ahead, go up by r + a t, the back ones by r - b t)
+			return f - front.z * t, t
+		end
 	end
 	return max(-1.2, least), 0
 end
@@ -1415,7 +1536,7 @@ function Gait.Legs(state, skip, fade, now: number)
 	-- give), and the body moves to the nearest height inside them all. Measured live: the
 	-- stance's roll lifted a biped's hip 0.05 at a walk; its crouch maxed a hound's give.
 	g.overStretched, g.liftStretched = nil, nil
-	local kneeDeep = -math.huge
+	local clipDeep = -math.huge
 	-- (also while a clip blends out: planted feet aren't blended now, and without it the body rose
 	-- off a standing foot 0.2 as the one-two-low ended)
 	if not (skip and skip.Joint_Core) and not g.inGetUp then
@@ -1446,6 +1567,8 @@ function Gait.Legs(state, skip, fade, now: number)
 				end
 			end
 		end
+		-- (nor lower than its shins have room for: Gait.Room, this frame)
+		hi = min(hi, g.shinRoom or math.huge)
 		local drop
 		if lo <= hi then
 			drop = clamp(max(0, landing), lo, hi)
@@ -1503,7 +1626,12 @@ function Gait.Legs(state, skip, fade, now: number)
 				if fresh or now - prevAt > 1e-3 then
 					local speed = fresh and 0 or flat(footAt - prev).Magnitude / (now - prevAt)
 					-- (and a kneeling foot, its shin too flat for the ankle to lay it down, is up on its toes: knee.tuck)
-					local clear = max(min(speed * 0.04, 0.12 * leg.L), knee and knee.ankle and knee.tuck or 0)
+					local clear = min(speed * 0.04, 0.12 * leg.L)
+					if knee and knee.ankle then
+						local shin = hip.Rotation * sub.Transform.Rotation * clipKnee
+						clear = max(clear, knee.tuck or 0, dips(leg, shin, footFlat(leg, shin, 0, 0, spinD)) - 0.04)
+						leg.clear = clear
+					end
 					local under = leg.pos.Y + clear - footAt.Y
 					if under > 1e-3 and knee then
 						raised = footAt + Vector3.new(0, under, 0) -- (the knee bends for it)
@@ -1524,6 +1652,9 @@ function Gait.Legs(state, skip, fade, now: number)
 					knee.ankle.Transform = offFloor(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, held, flatFoot, up)
 					local need = dips(leg, hip.Rotation * sub.Transform.Rotation * clipKnee, flatFoot)
 					knee.tuck = need > 0.04 and tuckFor(g, knee, need, now) or 0
+				end
+				if knee and knee.shinTips then
+					clipDeep = max(clipDeep, sunk(leg, hipFrame(motors, sub, core.Transform, legsJoint and legsJoint.Transform or nil), sub.Transform, clipKnee, 0) - PRESS)
 				end
 				continue
 			end
@@ -1572,76 +1703,48 @@ function Gait.Legs(state, skip, fade, now: number)
 		if knee and knee.ankle and not raised then
 			d += Vector3.new(0, knee.tuck or 0, 0)
 		end
+		leg.over = nil
 		if over and not raised and not clipTransform then
-			d += spinD and spinD:VectorToWorldSpace(over) or over
+			leg.over = spinD and spinD:VectorToWorldSpace(over) or over -- (Gait.Room, next frame)
+			d += leg.over
 		end
-		-- (a knee makes the leg whatever length this takes, within what the two bones can do)
-		if knee then
-			L = clamp(d.Magnitude, knee.minL, knee.maxL)
-		end
-		-- a rigid leg: if the foot is nearer the hip than the leg is long, the hip gives (the
-		-- leg rides up into the body, as a knee would bend) so the foot stays exactly put
-		local give = 0
-		local dist2 = d:Dot(d)
-		if dist2 < L * L then
-			local b = -d.Y -- (how far the foot is below the hip)
-			give = clamp(-b + sqrt(b * b + L * L - dist2), 0, L * MotionProfiles.MaxGive)
-			d -= Vector3.new(0, give, 0)
-		end
-		-- still too near (past the give): the foot swings out to the side to make up the
-		-- length at the same height (a wide, bow-legged plant, never through the floor)
-		local below = -d.Y
-		local horiz = flat(d)
-		local vec
-		if below < L then
-			local reach = sqrt(L * L - below * below)
-			local h = horiz.Magnitude
-			if h < reach then
-				local outward = Vector3.new(leg.out, 0, 0)
-				local dir = horiz + outward * (reach - h)
-				horiz = (dir.Magnitude > 1e-4 and dir.Unit or outward) * reach
-				vec = Vector3.new(horiz.X, -below, horiz.Z)
-			elseif g.inGetUp or leg == g.liftStretched then
-				-- (getting up, a hip up out of reach of its spot lifts its foot off the floor rather than
-				-- drag it, and the leg hangs, swinging toward the spot as the body comes over it, to set
-				-- down there: live, rolling off its side, a top foot dragged 0.47 along the floor, and
-				-- reaching straight for its spot the hound's top legs swung 155 degrees through its body)
-				vec = hangToward(d, L)
-			else
-				-- (a boss's too: leant at its spot instead, one waiting to come down skimmed 0.4 to 1.3 along the floor)
-				-- (further off than the leg goes: coming down, it is on its way there till the body has come up behind it; left
-				-- behind, it comes up off the floor. Either way it is not dragged along it)
-				vec = d.Unit * L
+		local transform, bend, vec, give, used = strut(g, leg, hip, d)
+		-- THE FOOT (see footTurn): flat, and how far its toes or heel would still be in the floor. That much higher it rides, this
+		-- very frame (a frame late, the Titan's toes were 0.4 to 0.5 through the floor each time it folded fast).
+		local flatFoot, held, shin, up = nil, nil, nil, 0
+		if knee and knee.ankle and (raised or clipShare ~= true) then
+			-- (not a planted foot of a player's: Gait.Room keeps its shin steep enough. Lifted, the shin only lay flatter and
+			-- the foot was lifted more: a hound knelt through the eyes' whole beam with its front paws in the air)
+			local rides = raised or g.inGetUp or (skip and not g.airborne and (leg.planted and g.boss or clipTransform)) or false
+			for try = 1, 4 do
+				shin = hip.Rotation * transform.Rotation * bend
+				flatFoot = footFlat(leg, shin, turn, pitch, spinD, not raised and (g.boss or not clipTransform) and ANKLE_DOWN or nil)
+				up = hip.Position.Y + vec.Y + give - leg.floor
+				-- (going out to the clip or coming back it is square to the shin by its share, but its toes never
+				-- point through the floor: live, both of the Scrap Titan's stomps came down toes first, 1.3 under)
+				held = clipTransform and offFloor(leg, shin, flatFoot:Lerp(CFrame.identity, clipShare), flatFoot, up) or flatFoot
+				local tuck = raised and leg.clear or knee.tuck or 0
+				local need = dips(leg, shin, held) - ((raised or g.inGetUp) and 0 or max(up - tuck, 0))
+				if not rides then -- (a swinging foot's toes are the swing's business, and a run's: kept, it hovered 0.2 over every landing)
+					knee.tuck = leg.planted and not g.airborne and tuck > 0.02 and tuck * 0.4 or 0
+					break
+				elseif need <= tuck + 0.02 or try == 4 then
+					-- (let down again bit by bit, from the next frame)
+					knee.tuck = need > 0.04 and max(tuck * 0.4 + 0.6 * need, 0) or tuck > 0.02 and tuck * 0.4 or 0
+					break
+				end
+				knee.tuck, leg.clear = need, need
+				d += Vector3.new(0, need - tuck, 0)
+				transform, bend, vec, give, used = strut(g, leg, hip, d)
 			end
-		else
-			-- can't reach the floor at all (lifted): hang toward it
-			vec = g.inGetUp and hangToward(d, L) or d.Unit * L
 		end
-		local want = hip:VectorToObjectSpace(vec).Unit
-		local from = leg.restDir
-		local axis = from:Cross(want)
-		local transform
-		if axis.Magnitude < 1e-5 then
-			transform = CFrame.identity
-		else
-			transform = CFrame.fromAxisAngle(axis.Unit, acos(clamp(from:Dot(want), -1, 1)))
-		end
-		local bend = nil
-		if knee then
-			local thigh
-			thigh, bend = bendFor(knee, L)
-			transform *= thigh
-		end
-		if g.inGetUp and knee and knee.round then
-			-- (a knee folded under a body getting up, held off the floor by its thickness: the body comes up for it, see kneeLift)
-			kneeDeep = max(kneeDeep, leg.floor + knee.round - 0.15 - (hip.Position.Y + give + hip:VectorToWorldSpace(transform:VectorToWorldSpace(knee.at)).Y))
-		end
+		L = used
 		if give > 1e-4 then
 			transform = CFrame.new(hip:VectorToObjectSpace(Vector3.new(0, give, 0))) * transform
 		end
 		if DEBUG_ON and state.model and state.model:GetAttribute("GaitDebug") and leg.planted then
 			-- (Studio only: why a planted foot isn't where it was put)
-			local over = sqrt(dist2) - L
+			local over = d.Magnitude - L
 			if over > 0.02 or (fadeK and fade.From[leg.name]) then
 				local n = state.model:GetAttribute("GaitDebug")
 				if n > 0 then
@@ -1667,50 +1770,32 @@ function Gait.Legs(state, skip, fade, now: number)
 			end
 		end
 		sub.Transform = transform
+		if knee and knee.shinTips and (clipShare or leg.fromClip or g.legsClip) then
+			clipDeep = max(clipDeep, sunk(leg, hip, transform, bend, 0) - PRESS)
+		end
 		if knee then
 			knee.motor.Transform = bend
 			if clipShare == true then -- (the clip turns it: set down again it faces with the body)
 				leg.facing, leg.liftFacing = nil, nil
 			end
-			if knee.ankle and clipShare == true then
-				knee.ankle.Transform = footFlat(leg, hip.Rotation * transform.Rotation * bend, 0, 0, spinD)
-				local need = dips(leg, hip.Rotation * transform.Rotation * bend, knee.ankle.Transform)
-				knee.tuck = need > 0.04 and tuckFor(g, knee, need, now) or 0
-			elseif knee.ankle then
-				-- (THE FOOT: see footTurn)
-				local flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch, spinD, (g.boss or not clipTransform) and ANKLE_DOWN or nil)
-				local shin = hip.Rotation * transform.Rotation * bend
-				local up = hip.Position.Y + vec.Y + give - leg.floor
-				if clipTransform then
-					-- (going out to the clip or coming back it is square to the shin by its share, but its toes never
-					-- point through the floor: live, both of the Scrap Titan's stomps came down toes first, 1.3 under)
-					knee.ankle.Transform = offFloor(leg, shin, flatFoot:Lerp(CFrame.identity, clipShare), flatFoot, up)
-				else
-					knee.ankle.Transform = flatFoot
+			if held then
+				if fadeK and leg.fromClip and not raised then -- (brought back out of a clip, above: its shin is not where it was)
+					flatFoot = footFlat(leg, hip.Rotation * transform.Rotation * bend, turn, pitch, spinD, (g.boss or not clipTransform) and ANKLE_DOWN or nil)
+					held = clipTransform and offFloor(leg, hip.Rotation * transform.Rotation * bend, flatFoot:Lerp(CFrame.identity, clipShare), flatFoot, up) or flatFoot
 				end
-				-- (what the ankle can't make up, the foot rides higher by; next frame, eased)
-				local over = dips(leg, shin, knee.ankle.Transform) - (g.inGetUp and 0 or max(up - (knee.tuck or 0), 0))
-				if g.inGetUp or (over > 0.04 and skip and not g.airborne and (leg.planted and g.boss or clipTransform)) then
-					-- (not a planted foot of a player's: Gait.Room keeps its shin steep enough. Lifted, the shin only lay flatter and
-					-- the foot was lifted more: a hound knelt through the eyes' whole beam with its front paws in the air)
-					knee.tuck = tuckFor(g, knee, over, now)
-				else -- (a swinging foot's toes are the swing's business, and a run's: kept, it hovered 0.2 over every landing)
-					knee.tuck = leg.planted and not g.airborne and (knee.tuck or 0) > 0.02 and knee.tuck * 0.4 or 0
-				end
+				knee.ankle.Transform = held
 			end
 		end
 	end
-	if g.inGetUp and kneeDeep > -math.huge then
-		g.kneeLift = clamp((g.kneeLift or 0) + clamp(0.4 * kneeDeep, -0.04, 0.12), 0, 0.7)
-	else
-		g.kneeLift = nil
-	end
+	g.shinRoom = nil
+	-- (Gait.Room knows where a leg the clip has a share in is only from here: how deep it was, for the next frame)
+	g.clipDeep = clipDeep > -math.huge and clipDeep or nil
 end
 
--- How far a body getting up comes up for the knees folded under it (found by the legs, each frame for the next): live, a hound's
--- thigh went 0.5 through the floor for a third of a second as it rolled off its back.
-function Gait.KneeLift(g): number
-	return g and g.inGetUp and g.kneeLift or 0
+-- How far a body getting up comes up for the knees folded under it, as it is posed now: live, a hound's thigh went 0.5 through the
+-- floor for a third of a second as it rolled off its back.
+function Gait.KneeLift(state): number
+	return state.gait and state.gait.inGetUp and max(-Gait.Room(state, true, true, true), 0) or 0
 end
 
 -- Does this model use the gait? (player-built Nightmares, and the bosses that walk on planted feet)

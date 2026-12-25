@@ -1,6 +1,5 @@
 -- client: plays _G.CLIPS { { name, windup, duration }, ... } on _G.BODY one after another and prints, for each,
 -- what went furthest under the gait floor (601), how far the body's middle moved in its worst frame, and
--- (_G.HULLS = { Legs_3 = { {x,y,z}, ... } }: a rounded piece's own outline, x its size, instead of its box)
 -- the lowest the hands' ends came at each Hit / Strike. Prints [DEEP]
 local P = game.Players.LocalPlayer
 local m = _G.BODY and workspace:FindFirstChild(_G.BODY, true)
@@ -11,16 +10,14 @@ m = m or workspace:FindFirstChild("LabBoss", true)
 local joint = m:FindFirstChild("Joint_Core", true)
 local all, core = {}, m:FindFirstChild("Core_Root", true) or joint and joint.Part1
 for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 1 then table.insert(all, p) end end
+local Outline = require(P.PlayerScripts.Client.Controllers.Outline) -- (each piece by its real outline)
+local tips = {}
+for _, p in all do tips[p] = Outline.Of(m, p) end
 local function low(p)
-	if p:IsA("Part") and p.Shape == Enum.PartType.Ball then return p.Position.Y - p.Size.X / 2 - 601 end
-	local c, s = p.CFrame, p.Size
-	local hull = _G.HULLS and _G.HULLS[p.Name]
-	if hull then
-		local y = math.huge
-		for _, v in hull do y = math.min(y, c.RightVector.Y * v[1] * s.X + c.UpVector.Y * v[2] * s.Y - c.LookVector.Y * v[3] * s.Z) end
-		return c.Position.Y + y - 601
-	end
-	return c.Position.Y - (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2 - 601
+	local c, y = p.CFrame, math.huge
+	local a, b, d = c.RightVector.Y, c.UpVector.Y, -c.LookVector.Y
+	for _, v in tips[p] do y = math.min(y, a * v.X + b * v.Y + d * v.Z) end
+	return c.Position.Y + y - 601
 end
 task.spawn(function()
 	for _, c in _G.CLIPS do
@@ -33,7 +30,7 @@ task.spawn(function()
 			for _, p in all do local y = low(p) if y < math.min(-0.15, deep[p.Name] and deep[p.Name][1] or 0) then deep[p.Name] = { y, os.clock() - t0 } end end
 		end
 		local o = {}
-		for n, d in deep do table.insert(o, string.format("%s %.1f@%.2f", n, d[1], d[2])) end
+		for n, d in deep do table.insert(o, string.format("%s %.2f@%.2f", n, d[1], d[2])) end
 		print(string.format("[DEEP] %-15s jump %.2f under: %s", c[1], jump, #o > 0 and table.concat(o, ", ") or "nothing"))
 	end
 	print("[DEEP] done")

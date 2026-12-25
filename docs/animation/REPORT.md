@@ -120,28 +120,23 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
   and ankle; `footjumps.sh` follows both now. Measured on two legs only.
 - Every clip against the floor on the hound, the jelly and the spider (2026-12-24; pieces measured a little large). Fixed:
   a hound's front legs folded flat under it while its back ones stood at full stretch, so its shins went 0.3 to 0.5 in
-  and, in Thousand Eye Glare, its front paws hung in the air through the beam. Fixed: the hound never came down onto its
-  fist in its ground slams (its own copies of those clips had lost their mark). Left, standing: about 30 of the hound's
-  144 clips have a shin 0.25 to 0.4 in for a moment, and up to 0.5 on the hit of a two-fisted slam (Bastion Quake, Scrap
-  Apocalypse), where the fists on the floor were put first; its tail 0.4 in Void Collapse; the jelly shin under 0.3.
-  Better since (2026-12-25), and measured by the real outline of the moulded pieces (`hulls.luau`), not a guess: 4 standing clips
-  over 0.25 left (Scrap Apocalypse 0.33, Crystal Cataclysm 0.31, both Meteor Fists 0.26), for a frame or two on the hit; the jelly
-  0.26 at most. The tail is kept off the floor after its whip is laid on, and is clean. The hound's hammer slam now stops 0.25 over
-  the floor (0.1 before), its other fists as they were.
-- Ground slams: the fists come to the floor on the hound and within 0.2 to 0.5 on two legs. The spider's stopped a full
-  stud over it; now 0 to 0.5, and 0.7 in Crystal Cataclysm: its legs fold no further.
-- Getting up (2026-12-24, real falls): the hound and the Beast clean, the Titan as before (a tire 0.6, a foot 0.55 for a
-  moment). A two-legged crate rolling off its side went 0.88 in, now 0.5 at most (measured as a full box, so an upper
-  bound). The hound's head no longer goes in getting up off its back; it never landed on its back in the falls measured,
-  and played on a standing body that clip still had its thighs 0.7 in.
-  Since (2026-12-25) the body comes up for a knee folded under it: those thighs are clear (a claw 0.39 for a moment), the other
-  get-ups 0.32 at most on hound, jelly, phantom and scrap legs (0.45 before). 48 real falls of the hound: nothing jumps on
-  screen. `falls.sh` can show a jump of 3 to 5 studs at 0.2 s: it reads mid-frame, before old places from the network are
-  put right; `getupjump.sh mine` shows both.
+  and, in Thousand Eye Glare, its front paws hung in the air through the beam.
+- Into the floor, and short of it: finished 2026-12-25. Measured by the real outline of every moulded piece (`PartOutlines`,
+  `Outline`), which the game itself now goes by too. All the standing clips (117 to 122 a body) on scrap, phantom, jelly, hound and
+  spider legs (`sweep.sh`, limit 0.13; a fist landing presses in 0.12 on purpose): one clip over, the hound's shin 0.17 for a
+  moment as Crystal Cataclysm ends. The body tips and comes up for its shins, thighs and belly in the same frame.
+- Ground slams reach the floor on all five (they stopped 0.2 to 0.9 over it): a body too tall for its arms bends at the hips, dips the
+  shoulder it strikes with and straightens the arm; one too low is stopped at the floor by the shoulder. The most left
+  is 0.11 (the hound's Crystal Barrier). On four legs the rage smash, leap and grab slam land with the front paws, the arms on guard.
+  With an enemy in the hand (tentacle slam) none of that: it is held to 0.03 of the floor.
+- Getting up, after real falls (2026-12-25, `falls.sh`, limit 0.15): scrap clean but for 0.02; hound and jelly an arm 0.18, a jelly shin 0.19,
+  a phantom's clean; the spider's shins 0.21 in the first frame. Before: a claw 0.39, a crate 0.5, shins 0.32. The body lies on the arm
+  under it, not through it, and its tail is kept out too. 16 falls: nothing jumps on screen (`getupjump.sh mine`).
 - A blow no longer lands from across the room (fixed 2026-12-25). Held up on its way in (by the training pit's fence, in the tests)
   while the enemy walked off, the companion's blows still hurt it 5 to 6 studs away, 3 of 111. Beyond its longest limb and a
   stride (3 studs) a companion's blow now misses. Not for bosses as targets, shockwaves, or a player's own blows. In
   the open: 59 of 61 blows touch, worst 0.37.
+  After the floor work (2026-12-25): six free fights 130 of 147; at one enemy that doesn't move off, the hound's strings 58 of 59, scrap's 43 of 43.
 - A body can come to rest with Roblox saying it stands on nothing (seen twice, by chance, among some thirty parked hounds). Its arms, tail
   and get-up then went up to 1.1 through the floor. The floor is now looked for: clean on one body caught like that and
   on one made so.
@@ -153,12 +148,11 @@ hands stay on it (0 to 0.5). The same for the companion's grab slam. All four bo
 - Boss clips against the floor, all 53 of the four bosses, breaks and deaths included (fixed 2026-12-23: feet were up to
   1.4 under, the Warden's blade 1.3, the Maw's tentacles 2.3 and its jaws 8 while it lay broken or dead). Left: the
   corners of the Titan's shins 0.4 to 0.65 in a crouch, its feet up to 0.7 and the Beast's claws 0.5 for a few frames.
-  Since (2026-12-25; its shins are a little slimmer and it stoops with its feet): every attack of both clean but Thunder Maul, a shin
-  0.33 for 0.05 s. Left: the Titan's knee 0.36 while broken, its feet 0.35 to 0.5 for a frame or three dying and recovering, the
-  Beast's claws 0.6 for two frames dying.
+  Since (2026-12-25): a foot rides up off its toes in the same frame, not the next. All 53 clean (limit 0.3) but the Titan's foot 0.32 for
+  one frame as it breaks and, one run in five, the Beast's paw 0.38 for one frame in Storm Charge.
   On purpose: the Maw's face driven into the ground (Abyss Pools, Ink Tide) and its Burrow, and the Warden hanging
   off its planted blade when broken.
-- The tentacle slam's arm stops 0.7 to 0.8 above the floor because an enemy is in it: thrown for real, the enemy is
+- The tentacle slam's arm, thrown at someone, stops 0.7 to 0.8 above the floor because an enemy is in it: thrown for real, the enemy is
   carried up to 7 studs and let go 0.7 above the floor, thrown down (both sides; jelly and hound on the left). The
   companion never threw it with a tentacle on the left arm only; it does now.
 - Boss attacks that seemed to miss were traced (2026-12-23). Kaleidoscope and Thunder Maul had been aimed at the

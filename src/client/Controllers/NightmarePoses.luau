@@ -2825,7 +2825,8 @@ for name, list in GROUND do
 	-- (four legs have their own copy of most: left out, a hound never came down onto its fist)
 	for _, library in { POSES.Common, POSES.Quadruped, POSES.Biped } do
 		local def = library[name]
-		if def then
+		-- (but a rage's smash, leap and grab slam it does with its front paws, its arms up on guard: seen in film, they were dragged down)
+		if def and not (library == POSES.Quadruped and name:sub(1, 5) == "Rage_") then
 			def.Ground = {}
 			for _, blow in list do
 				table.insert(def.Ground, { T = blow[1], Left = blow[2] ~= "R", Right = blow[2] ~= "L" })

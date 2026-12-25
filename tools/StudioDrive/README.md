@@ -50,11 +50,11 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `srv_titan.luau` | server: a boss with no brain on the test floor (`_G.BOSS`, any of the four), named `LabBoss`; `_G.WALK` / `_G.WALK_SPEED` walk it round a square |
 | `labfilm.sh prefix ms "client Luau"` | films it doing something set off on the client (24 frames; `m` = the boss) |
 | `labdown.sh prefix back\|front\|left\|right` | floors it as a real fight would, films the fall and the get-up |
-| `cli_deep.luau` | plays `_G.CLIPS` on `_G.BODY`: what goes under the floor in each, and when; the biggest jump in a frame (`_G.HULLS`: rounded pieces by their own outline) |
+| `cli_deep.luau` | plays `_G.CLIPS` on `_G.BODY`: what goes under the floor in each, and when; the biggest jump in a frame (by the real outline of each piece) |
 | `bossdeep.sh [BossId ...]` | every clip of all four bosses at once, against the floor (srv_labs + cli_bossdeep, [BD]); `ONLY=pattern`, `KEEP=1`: the copies are up already. Not the get-ups: `falls.sh` |
 | `getupdeep.sh` | the five get-ups on the test body, against the floor |
 | `lie.sh BossId ... mine` + `srv_lie.luau` | floors a body all four ways: how far over it is every 0.2 s and which get-up it is given ([LIE]) |
-| `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]). Read mid-frame: check a jump at 0.2 s with `getupjump.sh` |
+| `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]). |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
 | `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
 | `live.sh Gait FightAim ...` | is Play running the files on disk? Rojo's server can close or its plugin drop without a word, and every test after runs old code |
@@ -62,7 +62,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `footjumps.sh Clip seconds [R/L]` + `cli_footframes.luau` | the biggest one-frame move of a foot in a clip, on the floor and in the air |
 | `tick.sh [Poison/Burn/Shock]` + `srv_tick.luau` + `cli_tick.luau` | how far each tick of a status rocks the player's Nightmare ([TICK]; a fresh Play, no KEEP_AI) |
 | `ugchampion.sh 2..5 out-prefix` | a champion of the ladder fights the player's fighter: how many of its blows touch, and 40 frames of it (a fresh Play each; `SECS=32`) |
-| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s). `HANDS=true`: how near the floor its arms come, too. Moulded leg and tail pieces by their real outline: `hulls.luau`, made by `hulls.pl build/knees/KneeMeshes.obj build/chain/ChainMeshes.obj` |
+| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s). `HANDS=true`: how near the floor its arms come, too. Moulded leg and tail pieces by their real outline: `src/shared/PartOutlines.luau`, made by `hulls.pl build/knees/KneeMeshes.obj build/chain/ChainMeshes.obj` (`LEAST=` the limit, `HANDS=true` how near the fists come). Name real parts: `MangyHoundLegs`, `VenomousSpiderLegs`; a wrong name gives a two-legged body |
 | `cli_kneedip.luau` | the lowest a shin goes in each of `_G.CLIPS`, and how that leg stood then ([KNEE]; `_G.ALL_LEGS`) |
 | `cli_pawtrack.luau` | hip, knee and ankle heights of every leg through `_G.CLIP` on `_G.BODY` ([PAW]) |
 | `cli_armlow.luau` | how near the floor the arms come on the hit of each of `_G.CLIPS`, the lean, the lowest leg piece ([ARM]). Compare this when a change lifts or tips the body |
@@ -78,6 +78,9 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `fightlist.sh BossId seconds Attack ...` | a real fight with just those attacks, and when each hit landed on the player and on their Nightmare (N); `STILL=true`, `PIN=1.5` (against the wall) |
 | `slamlow.sh Right\|Left [Action] [Legs]` + `cli_slamlow.luau` | a real grab with a tentacle on that side: how near the floor it brings the enemy it holds ([SLAM]) |
 | `srv_fight.luau` | server: a REAL encounter with `_G.BOSS`: every attack in turn on the player, when each hit lands against its clip, then kills it (`_G.KILL_IN` an attack, `_G.KILL_AIR` in mid-leap) |
+| `cli_armtrace.luau` / `cli_shintrace.luau` / `cli_slamtrace.luau` | frame by frame round a hit, on the lab bodies: arms (`_G.PAWS=true`: feet) against the floor / leg pieces under it / the body's height through a slam ([AT] [SH] [ST]) |
+| `hulls.pl` | makes `src/shared/PartOutlines.luau` from the forge's OBJ files; run it again when a part's model changes |
+| `srv_stall.luau` / `srv_wallreach.luau` / `srv_whymiss.luau` | why a boss stopped attacking / how close to the arena's wall a body can stand / where the player stood at each of a boss's blows ([STALL] [WALL] [WHY]) |
 | `burst.ps1` / `contact.ps1` | grab ~15 frames a second from one window / tile them into a contact sheet |
 
 Call the scripts by a `C:/...` path (not `/c/...`): PowerShell reads the paths they hand it.
