@@ -10,6 +10,7 @@
 	  sink       the deepest any foot went below the floor (0 = never)
 	  hover      the highest a PLANTED foot floated above the floor
 	  swingClear the lowest a swinging foot came mid-swing (must stay above 0)
+	  jolt       the furthest the body rose or dropped in one frame
 	  steps/s    footfalls per second;  heave  how far the body rose/sank
 
 	The rigs are stand-ins with plausible hip positions and leg lengths, not the real part
@@ -115,6 +116,7 @@ local function run(kind, label, duration, drive)
 	local pos = Vector3.new(0, 5, 0)
 	local s = { drift = 0, sink = 0, hover = 0, clear = math.huge, steps = 0, slips = 0, low = math.huge, high = -math.huge, touches = 0, skims = 0 }
 	local plantedAt, wasPlanted, slipped, byHeight = {}, {}, {}, {}
+	local lastY, jolt = nil, 0 -- (the furthest the body rises or drops in one frame)
 	local lastFoot, snap = {}, 0 -- (the furthest a foot goes in one frame over what the body and a brisk swing carry it)
 	for _ = 1, 30 do -- (stand a moment first)
 		Gait.Body(state, root, dt, t, { stance = 0 }, nil)
@@ -132,15 +134,28 @@ local function run(kind, label, duration, drive)
 		root.AssemblyAngularVelocity = Vector3.new(0, yawRate or 0, 0)
 		humanoid.FloorMaterial = air and Enum.Material.Air or Enum.Material.Plastic
 
-		local out = Gait.Body(state, root, dt, t, { stance = 0 }, nil)
+		-- (a boss is moved by the server and drawn where its gait has it: NightmareAnimator settleRoot)
+		local boss = state.model:GetAttribute("BossId") ~= nil
+		local out = Gait.Body(state, root, dt, t, { stance = 0, follow = boss }, nil)
 		-- (LEAN: what the animator layers on after the gait, e.g. the fight stance's crouch and lean)
 		state.motors.Joint_Core.Transform = LEAN and CFrame.new(0, -0.25, 0) * out.core * CFrame.Angles(-0.033, 0, -0.06) or out.core
+		-- (the Storm Beast is laid low over its feet: BossMotion, which tells the gait by how much)
+		if state.model:GetAttribute("BossId") == "StormBeast" then
+			local low = 0.35 + 0.35 * out.moveFrac
+			state.gait.stoop = low
+			state.motors.Joint_Core.Transform *= CFrame.new(0, -low, 0)
+		end
 		state.motors.Joint_Legs.Transform = out.legsRoot
 		Gait.Legs(state, nil, nil, t)
 		yaw += (yawRate or 0) * dt
 		rot = CFrame.Angles(0, yaw, 0)
 		pos += Vector3.new(worldVel.X, air and worldVel.Y or 0, worldVel.Z) * dt
 		root.CFrame = CFrame.new(pos) * rot
+		local drawn = root
+		if boss and state.gait.rootCF then
+			local at = state.gait.rootCF
+			drawn = { CFrame = CFrame.new(at.Position.X, pos.Y, at.Position.Z) * at.Rotation }
+		end
 		for key, v in out do -- (every value the animator is handed, not just the legs)
 			if (type(v) == "number" and v ~= v) or (type(v) == "table" and v.r and isNaN(v)) then
 				NANS += 1
@@ -153,13 +168,18 @@ local function run(kind, label, duration, drive)
 			end
 		end
 
+		local bodyY = state.motors.Joint_Core.Transform.Y
+		if lastY and dt < 0.03 and t > 0.6 and not air then
+			jolt = math.max(jolt, math.abs(bodyY - lastY))
+		end
+		lastY = bodyY
 		local g = state.gait
 		s.low, s.high = math.min(s.low, g.heave + g.dip), math.max(s.high, g.heave + g.dip)
 		if air then
 			wasPlanted, byHeight = {}, {}
 		elseif t > 0.6 then
 			for _, leg in g.legs or {} do
-				local f = footWorld(state, root, leg)
+				local f = footWorld(state, drawn, leg)
 				local h = f.Y - (root.CFrame.Y + leg.floor)
 				if lastFoot[leg] and dt < 0.03 then
 					local jump = Vector3.new(f.X - lastFoot[leg].X, 0, f.Z - lastFoot[leg].Z).Magnitude
@@ -212,9 +232,9 @@ local function run(kind, label, duration, drive)
 			dt = (seed % 100 < 5) and 0.1 or (1 / 60 + (seed % 7) / 1000)
 		end
 	end
-	print(string.format("%-7s %-28s slips>0.1 %3d%%  by-height %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f  quickest %.2f",
+	print(string.format("%-7s %-28s slips>0.1 %3d%%  by-height %3d%%  drift %.3f  sink %.3f  hover %.3f  swingClear %s  steps/s %5.2f  heave %.2f..%.2f  quickest %.2f  jolt %.2f",
 		kind, label, math.floor(100 * s.slips / math.max(s.steps, 1) + 0.5), math.floor(100 * s.skims / math.max(s.touches, 1) + 0.5), s.drift, s.sink, s.hover,
-		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high, snap))
+		s.clear == math.huge and "  -  " or string.format("%.3f", s.clear), s.steps / duration, s.low, s.high, snap, jolt))
 end
 
 local function const(speed, yawRate, strafe)

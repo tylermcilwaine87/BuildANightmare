@@ -263,6 +263,7 @@ function BossMotion.StormBeast(state, motors, _root, dt: number, now: number, _s
 	b.breath += dt * (2.4 + 2.6 * move + 1.4 * over)
 	local breath = math.sin(b.breath)
 	local roll = math.sin(phase + 1) * 2.6 * move
+	g.stoop = b.low - breath * 0.07 -- (the gait fits its next frame to it)
 	add(motors.Joint_Core, CFrame.new(0, -b.low + breath * 0.07, 0)
 		* angles(-1.5 + breath * 0.7 * idle, math.sin(phase) * 3 * move, roll + shake * 2))
 

@@ -527,6 +527,22 @@ function withTarget(brain, victims, target: Model?, reach: number)
 	return victims
 end
 
+-- BUT NOT FROM ACROSS THE ROOM: held up on its way in (a wall, somebody in between) while they walked off, its blows still
+-- landed, 5 to 6 studs short of them (3 of 111, live). Is `target` further than any limb it has, and a stride, can get to? Never
+-- a boss (its root says little of where its body is), nor for a player's own blows (nothing steps those in).
+local STRIDE = 3
+local function outOfTouch(brain, target: Model?): boolean
+	local targetRoot = target and target.Parent and target:FindFirstChild("HumanoidRootPart")
+	if not targetRoot or brain.possessedBy or CollectionService:HasTag(target, "Boss") then
+		return false
+	end
+	brain.armLength = brain.armLength or limbLength(brain.model, { "RightArm", "LeftArm" })
+	brain.legLength = brain.legLength or limbLength(brain.model, { "Legs_L", "Legs_R", "Legs_FL", "Legs_FR" })
+	local radius = math.max(targetRoot.Size.X, targetRoot.Size.Z) / 2
+	local most = math.max(brain.armLength, brain.legLength, brain.hitboxSize.Z / 2 + 0.6) + radius + STRIDE
+	return Util.FlatDistance(targetRoot.Position, brain.root.Position) > most
+end
+
 local PULL_IN = 0.16 -- seconds to haul a grabbed body in to where it's held
 local LEAP_LEAD = 5 -- studs at most a leap aims ahead of somebody on the move
 local THROW_LOAD = 0.26 -- seconds a throw is wound up for, the body carried round with it
@@ -878,6 +894,13 @@ function NightmareAIService:StartString(brain, def, target: Model?, now: number)
 				victims = services.HitDetectionService:QueryBox(boxCFrame, Vector3.new(hitbox.X + 2, hitbox.Y + 2 + up, reach), ignoreList(brain), brain.root.Position)
 			end
 			victims = withTarget(brain, victims, target, reach)
+			-- (a shockwave reaches whoever is in it, and what it holds is in its hands)
+			if not options.Radius and not grabbed and outOfTouch(brain, target) then
+				local at = table.find(victims, target)
+				if at then
+					table.remove(victims, at)
+				end
+			end
 			if logging then
 				local names = {}
 				for _, v in victims do

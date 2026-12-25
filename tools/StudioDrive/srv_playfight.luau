@@ -6,12 +6,16 @@ local B = game.ServerStorage.DevBridge
 local CS = game:GetService("CollectionService")
 local spot
 for _, e in CS:GetTagged("Enemy") do
-	if e:GetAttribute("EnemyType") == (_G.PF_KIND or "Scrapling") and e.PrimaryPart then spot = e.PrimaryPart.Position break end
+	if e:GetAttribute("EnemyType") == (_G.PF_KIND or "Scrapling") and e.PrimaryPart then spot = e.PrimaryPart.Position _G.PF_FOE = e break end
 end
+-- (all inside the training pit's cage: placed 18 studs apart they fought through its fence, and its blows fell short)
+local mat = workspace:FindFirstChild("PitMat", true)
+local pit = mat and _G.PF_ONE
+if pit then spot = Vector3.new(mat.Position.X, spot.Y, mat.Position.Z) _G.PF_FOE:PivotTo(CFrame.new(spot + Vector3.new(0, 1, 0))) end
 local char = P.Character
-char:PivotTo(CFrame.new(spot + Vector3.new(0, 3, 16), spot))
+char:PivotTo(CFrame.new(spot + (pit and Vector3.new(0, 3, 10) or Vector3.new(0, 3, 16)), spot))
 local m = B:Invoke("NightmareSpawnService", "GetNightmare", P)
-m:PivotTo(CFrame.new(spot + Vector3.new(6, 4, 18)))
+m:PivotTo(CFrame.new(spot + (pit and Vector3.new(6, 2, 6) or Vector3.new(6, 4, 18))))
 -- (_G.PF_STRING: it throws that string every time)
 pcall(function() B:Invoke("NightmareAIService", "DevForceString", P, _G.PF_STRING or nil, _G.PF_STRING and true or nil) end)
 local seen, downs, kills, hits, last, alive = {}, 0, 0, 0, nil, {}
@@ -28,7 +32,7 @@ task.spawn(function()
 			B:Invoke("NightmareAIService", "DevForceString", P, list[thrown], true)
 		end
 		if list then h.Health = h.MaxHealth end
-		char.Humanoid:MoveTo(spot + Vector3.new(math.cos(t * 0.4) * 14, 0, math.sin(t * 0.4) * 14))
+		char.Humanoid:MoveTo(spot + Vector3.new(math.cos(t * 0.4) * (pit and 9 or 14), 0, math.sin(t * 0.4) * (pit and 9 or 14)))
 		char.Humanoid.Health = char.Humanoid.MaxHealth
 		if _G.PF_ONE then -- (one enemy at a time, that doesn't die: every blow is meant for it)
 			if not one or not one.Parent or not one.PrimaryPart then

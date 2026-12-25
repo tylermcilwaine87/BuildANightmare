@@ -54,7 +54,7 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `bossdeep.sh [BossId ...]` | every clip of all four bosses at once, against the floor (srv_labs + cli_bossdeep, [BD]); `ONLY=pattern`, `KEEP=1`: the copies are up already. Not the get-ups: `falls.sh` |
 | `getupdeep.sh` | the five get-ups on the test body, against the floor |
 | `lie.sh BossId ... mine` + `srv_lie.luau` | floors a body all four ways: how far over it is every 0.2 s and which get-up it is given ([LIE]) |
-| `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]) |
+| `falls.sh BossId\|mine` | the same falls, measured through each get-up: biggest jump, what goes under the floor ([GU]). Read mid-frame: check a jump at 0.2 s with `getupjump.sh` |
 | `srv_enemyko.luau` | finishes one Training enemy of each kind: how it lies ([EKO]) |
 | `clonelab.sh LEGS ...` | parks a copy of the test body on each kind of legs side by side (`Lab_<legs>`), to measure or film them together. `COPIES=7`: that many of each (8 at most), to share the clips of a sweep |
 | `live.sh Gait FightAim ...` | is Play running the files on disk? Rojo's server can close or its plugin drop without a word, and every test after runs old code |
@@ -62,18 +62,18 @@ screenshots. Built for the animation overhaul's live gait tests.
 | `footjumps.sh Clip seconds [R/L]` + `cli_footframes.luau` | the biggest one-frame move of a foot in a clip, on the floor and in the air |
 | `tick.sh [Poison/Burn/Shock]` + `srv_tick.luau` + `cli_tick.luau` | how far each tick of a status rocks the player's Nightmare ([TICK]; a fresh Play, no KEEP_AI) |
 | `ugchampion.sh 2..5 out-prefix` | a champion of the ladder fights the player's fighter: how many of its blows touch, and 40 frames of it (a fresh Play each; `SECS=32`) |
-| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s) |
+| `sweep.sh "^UG_" ...` + `cli_sweep.luau` | plays every clip matching those names on all the `Lab_` bodies at once: what goes under the floor ([SWEEP]). Every clip: `COPIES=7 clonelab.sh MangyHoundLegs JellyLegs`, then `sweep.sh ""` (~45 s). `HANDS=true`: how near the floor its arms come, too. Moulded leg and tail pieces by their real outline: `hulls.luau`, made by `hulls.pl build/knees/KneeMeshes.obj build/chain/ChainMeshes.obj` |
 | `cli_kneedip.luau` | the lowest a shin goes in each of `_G.CLIPS`, and how that leg stood then ([KNEE]; `_G.ALL_LEGS`) |
 | `cli_pawtrack.luau` | hip, knee and ankle heights of every leg through `_G.CLIP` on `_G.BODY` ([PAW]) |
 | `cli_armlow.luau` | how near the floor the arms come on the hit of each of `_G.CLIPS`, the lean, the lowest leg piece ([ARM]). Compare this when a change lifts or tips the body |
 | `cli_jump.luau` | the frames a body jumps in, through a clip ([JMP]) |
 | `reelof.sh` / `reactfilm.sh` / `habitreel.sh` | film a named body doing a list of clips / taking a heavy blow of each kind / its idle habits |
 | `cli_habitown.luau` | leaves the `Lab_` bodies alone for 45 s and counts the habits they start themselves ([HOWN]); start it when none is mid-habit |
-| `srv_playfight.luau` | 40 s of real play: the companion fights Training enemies on its own AI ([PF]; KEEP_AI=true) |
+| `srv_playfight.luau` | 40 s of real play: the companion fights Training enemies on its own AI ([PF]; KEEP_AI=true). With one enemy (`strings.sh`, `ONE=true strikegap.sh`), inside the pit's cage: across its fence blows fall short |
 | `bosssnap.sh` + `cli_bosssnap.luau` | the biggest one-frame turn of wrists, heads, tails, arms and ankles in the boss clips that reach the floor ([SNAP]) |
 | `cli_habitcut.luau` | an attack cutting off an idle habit: the biggest turn of a joint in one frame ([HCUT]) |
 | `srv_habitstop.luau` + `cli_habitstop.luau` | the same for a real blow and a real order to walk ([HSTOP]; start the client one first) |
-| `getupjump.sh BossId` + `cli_getuplag.luau` | sixteen falls, and the frames round any jump over 2 studs as it gets up ([LAG]), about 75 s |
+| `getupjump.sh BossId\|mine` + `cli_getuplag.luau` | sixteen falls, and the frames round any jump over 2 studs as it gets up, as drawn ([LAG]; mid-frame jumps, which nobody sees, in brackets), about 75 s |
 | `cli_getup.luau` / `srv_yawdown.luau` | jumps and dips through a get-up / how far a body turns while it is down |
 | `fightlist.sh BossId seconds Attack ...` | a real fight with just those attacks, and when each hit landed on the player and on their Nightmare (N); `STILL=true`, `PIN=1.5` (against the wall) |
 | `slamlow.sh Right\|Left [Action] [Legs]` + `cli_slamlow.luau` | a real grab with a tentacle on that side: how near the floor it brings the enemy it holds ([SLAM]) |

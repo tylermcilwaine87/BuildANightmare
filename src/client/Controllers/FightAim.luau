@@ -716,6 +716,62 @@ function FightAim.Trail(rig, floorY: number, dt: number, face: boolean?)
 	end
 end
 
+-- And the tail as it is really bent (Chains lays its whip on last of all): a tip flicked through the floor is swung up from the
+-- root of the tail by as much. Live, a scorpion tail went 0.3 to 0.45 in as its hound reared back.
+function FightAim.TrailTip(rig, floorY: number)
+	local limb = rig.Root and limbOf(rig, "Tail")
+	local first = limb and limb.Joint
+	if not first or not childPart(first) then
+		return
+	end
+	if not rig.TailPieces then
+		local pieces, joints = {}, { [childPart(first)] = {} }
+		-- (each length of it, by the joints from the first one down)
+		for _ = 1, 8 do
+			for name, joint in rig.Motors do
+				local child = childPart(joint)
+				local above = joints[parentPart(joint)]
+				if name:sub(1, 11) == "Chain_Tail_" and child and above and not joints[child] then
+					local path = table.clone(above)
+					table.insert(path, joint)
+					joints[child] = path
+				end
+			end
+		end
+		for _, d in rig.Model:GetDescendants() do
+			if (d:IsA("Weld") or d:IsA("WeldConstraint")) and d.Part0 and d.Part1 then
+				local block = joints[d.Part0] and d.Part0 or joints[d.Part1] and d.Part1
+				local piece = block and (block == d.Part0 and d.Part1 or d.Part0)
+				if piece and piece.Transparency < 1 then
+					table.insert(pieces, { Path = joints[block], At = block.CFrame:ToObjectSpace(piece.CFrame), Half = piece.Size / 2 })
+				end
+			end
+		end
+		rig.TailPieces = pieces
+	end
+	local socket = socketOf(rig, limb, first)
+	local root = socket * first.Transform * lower(first):Inverse()
+	local deep, out = 0, Vector3.zero
+	for _, piece in rig.TailPieces do
+		local at = root
+		for _, joint in piece.Path do
+			at = at * upper(joint) * joint.Transform * lower(joint):Inverse()
+		end
+		at = at * piece.At
+		local h = piece.Half
+		local x, y, z = at.RightVector.Y * h.X, at.UpVector.Y * h.Y, at.LookVector.Y * h.Z
+		local low = at.Position.Y - (math.abs(x) + math.abs(y) + math.abs(z) + math.sqrt(x * x + y * y + z * z)) / 2
+		if floorY - SINK - low > deep then
+			deep, out = floorY - SINK - low, at.Position - socket.Position
+		end
+	end
+	local away = Vector3.new(out.X, 0, out.Z)
+	if deep > 0.01 and away.Magnitude > 0.3 then
+		local axis = away.Unit:Cross(Vector3.yAxis)
+		first.Transform = CFrame.fromAxisAngle(socket:VectorToObjectSpace(axis), math.min(deep / away.Magnitude, 0.6)) * first.Transform
+	end
+end
+
 -- GETTING UP: what it lies on is ON the floor, not in it, whichever side that is. The clips turn the body and
 -- are made for one build: live, the Scrap Titan came up off its side with a whole arm (8 studs) under the
 -- floor, the Storm Beast off its back with its chest 2.5 under. Returns how far the body must come up.

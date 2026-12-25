@@ -786,7 +786,7 @@ local function applyPose(state, now: number, dt: number)
 	if floorY and state.motors.Joint_Core then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
 		local core = state.motors.Joint_Core
-		local up = FightAim.Prop(state.aimRig, floorY)
+		local up = FightAim.Prop(state.aimRig, floorY) + Gait.KneeLift(state.gait)
 		if up > 0 then
 			core.Transform = CFrame.new((state.model.PrimaryPart.CFrame * core.C0):VectorToObjectSpace(Vector3.new(0, up, 0))) * core.Transform
 		end
@@ -1061,7 +1061,7 @@ local function unsettle(state)
 	end
 end
 
-local HELD_RATE = 14 -- (studs, and radians, a second)
+local HELD_RATE = 22 -- (studs, and radians, a second)
 local function animate(state, root: BasePart, dt: number, now: number)
 	holdStood(state, root, now)
 	easeFacing(state, root, dt, now)
@@ -1477,6 +1477,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	end
 	-- and no hand goes through the floor it stands on (a body in the air or lying down is on its own)
 	local g = state.gait
+	local trailFloor = nil
 	local lying = model:GetAttribute("Ragdolled") or (state.pose and state.pose.Def.GetUp)
 	if not (g and g.airborne) and not lying and not (state.gripWeight and state.gripWeight > 0) then
 		state.aimRig = state.aimRig or FightAim.Rig(state.model, state.motors)
@@ -1484,6 +1485,7 @@ local function animate(state, root: BasePart, dt: number, now: number)
 		if floor then
 			-- (a clip's Planted { from, to, hand }: that hand is down there on purpose then)
 			local stuck = state.pose and state.pose.Def.Planted
+			trailFloor = floor
 			FightAim.Trail(state.aimRig, floor, dt, state.pose and state.pose.Def.Chin)
 			FightAim.Clear(state.aimRig, floor, dt, stuck and state.pose.LastT >= stuck[1] and state.pose.LastT <= stuck[2] and stuck[3] or nil)
 		end
@@ -1492,6 +1494,9 @@ local function animate(state, root: BasePart, dt: number, now: number)
 	if not model:GetAttribute("Ragdolled") then
 		Chains.Step(state, root.CFrame, dt, now)
 		state.trail = nil
+		if trailFloor then
+			FightAim.TrailTip(state.aimRig, trailFloor)
+		end
 	end
 end
 
